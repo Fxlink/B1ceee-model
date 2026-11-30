@@ -138,11 +138,30 @@ def cmd_build(args):
     package_name = f'{base}.zip'
     package_path = os.path.join(rel_dir, package_name)
 
+    # 先打一个「离线种子包」：与主包内容一致，但去掉 deploy_in/（避免无限递归），
+    # 用作发布包内自带的离线兜底包，让服务器解压后即使断网也能直接离线部署。
+    seed_payload = [(rel, full) for rel, full in files if not rel.startswith('deploy_in/')]
+    seed_bytes = None
+    if seed_payload:
+        import io
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+            for rel, full in seed_payload:
+                z.write(full, 'xiaobing/' + rel)
+        # 计算种子包自身 SHA256 并写入 PACKAGE.sha256（与主包一致，保证 verify_extracted 通过）
+        seed_sha = hashlib.sha256(buf.getvalue()).hexdigest()
+        with zipfile.ZipFile(buf, 'a') as z:
+            z.writestr('xiaobing/PACKAGE.sha256', seed_sha + '\n')
+        seed_bytes = buf.getvalue()
+
     # 打 zip（顶层目录固定为 xiaobing/，避免中文目录在个别工具里乱码）
     tmp = package_path + '.tmp'
     with zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for rel, full in files:
             z.write(full, 'xiaobing/' + rel)
+        # 注入离线兜底包到 xiaobing/deploy_in/，供断网时一键离线部署
+        if seed_bytes:
+            z.writestr(f'xiaobing/deploy_in/{package_name}', seed_bytes)
 
     pkg_sha = sha256_of(tmp)
     # 写入包内 SHA256 校验文件（清单不包含它自己，由外层 .sha256 文件校验整包）
@@ -647,10 +666,60 @@ def cmd_rollback(args):
     return 0 if ok else 1
 
 
-# ---------- 更新（从 GitHub） ----------
+# ---------- 更新（多源：国内镜像优先，失败自动降级本地离线包） ----------
 
 # 默认 GitHub 仓库（已按你的仓库预配置；也可用 --repo 参数或环境变量 XIAOBING_REPO 覆盖）
 DEFAULT_REPO = 'Fxlink/B1ceee-model'
+
+
+def _repo_sources(repo):
+    """生成候选拉取源（按优先级）：国内可直达的镜像在前，GitHub 原始地址在后。
+
+    jsDelivr 是 GitHub 官方文件 CDN，国内一般可直连，且自带 cache 刷新机制。
+    ghproxy 等第三方代理不稳定，故默认不启用；可通过环境变量 XIAOBING_MIRROR 追加。
+    """
+    srcs = []
+    # 1) jsDelivr CDN（国内可达，raw 内容）
+    srcs.append(f'https://cdn.jsdelivr.net/gh/{repo}@main')
+    # 2) GitHub raw 原始地址（最后兜底，可能超时）
+    srcs.append(f'https://raw.githubusercontent.com/{repo}/main')
+    # 3) 用户自定义镜像（可选，例如公司内网可达的 HTTP 地址，或 ghproxy 等代理前缀）
+    extra = os.environ.get('XIAOBING_MIRROR', '').strip()
+    if extra:
+        for m in [x.strip() for x in extra.split(';') if x.strip()]:
+            srcs.append(m.rstrip('/'))
+    # 去重保序
+    seen = set()
+    out = []
+    for s in srcs:
+        if s not in seen:
+            seen.add(s)
+            out.append(s)
+    return out
+
+
+def _http_fetch(url, timeout):
+    """用标准库拉取 URL，返回 bytes；失败抛异常。"""
+    import urllib.request
+    req = urllib.request.Request(url, headers={
+        'User-Agent': 'xiaobing-deploy/1.0',
+    })
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def _download_with_fallback(urls, timeout):
+    """按顺序尝试多个源下载，返回 (bytes, 命中的 url)；全部失败抛异常。"""
+    last_err = None
+    for u in urls:
+        try:
+            print(f'      尝试 {u}')
+            data = _http_fetch(u, timeout)
+            return data, u
+        except Exception as e:
+            last_err = e
+            print(f'      [x] 失败：{e}')
+    raise RuntimeError(f'所有源均拉取失败（最后错误：{last_err}）')
 
 
 def cmd_update(args):
@@ -659,14 +728,33 @@ def cmd_update(args):
     if not repo:
         print('[!] 未指定 GitHub 仓库。用法：--repo <owner>/<name>，或设环境变量 XIAOBING_REPO')
         return 1
-    base = f'https://raw.githubusercontent.com/{repo}/main'
-    import urllib.request
-    print(f'从 {base} 拉取最新版本信息……')
+
+    sources = _repo_sources(repo)
+    print('从以下源拉取最新版本信息（逐个尝试）……')
+    latest = None
+    latest_from = None
     try:
-        with urllib.request.urlopen(base + '/release/latest.json', timeout=20) as r:
-            latest = json.loads(r.read().decode('utf-8'))
+        for src in sources:
+            try:
+                print(f'      尝试 {src}/release/latest.json')
+                raw = _http_fetch(f'{src}/release/latest.json', 15)
+                latest = json.loads(raw.decode('utf-8'))
+                latest_from = src
+                break
+            except Exception as e:
+                print(f'      [x] 失败：{e}')
     except Exception as e:
         print('[!] 拉取 latest.json 失败：' + str(e))
+
+    # 离线兜底：GitHub/镜像全部不可达时，直接用 deploy_in/ 里的本地 zip
+    if latest is None:
+        print()
+        print('[i] 在线源均不可达，自动切换到本地离线包部署……')
+        local_zip = find_inbox_zip(root)
+        if local_zip and os.path.exists(local_zip):
+            print(f'      使用本地包 {os.path.basename(local_zip)}')
+            return cmd_deploy(argparse.Namespace(_from=local_zip))
+        print('[!] 未找到本地安装包（deploy_in/*.zip），且在线源不可达，无法部署。')
         return 1
 
     new_ver = args.version or latest.get('version')
@@ -681,18 +769,28 @@ def cmd_update(args):
     print(f'发现新版本 v{new_ver}（当前 v{cur}），开始下载……')
 
     pkg_name = latest.get('package') or f'xiaobing-v{new_ver}.zip'
-    url = f'{base}/release/{pkg_name}'
+    # 下载也用多源（同一 base 的镜像），逐个尝试
+    pkg_urls = [f'{s}/release/{pkg_name}' for s in sources]
     inbox = os.path.join(root, 'deploy_in')
     os.makedirs(inbox, exist_ok=True)
     target = os.path.join(inbox, pkg_name)
     try:
-        with urllib.request.urlopen(url, timeout=120) as r, open(target, 'wb') as f:
-            shutil.copyfileobj(r, f)
+        data, hit = _download_with_fallback(pkg_urls, 120)
+        with open(target, 'wb') as f:
+            f.write(data)
     except Exception as e:
         print('[!] 下载失败：' + str(e))
-        return 1
+        # 下载也失败时，若本地已有同名包则直接本地部署兜底
+        if os.path.exists(target) and os.path.getsize(target) > 0:
+            print('[i] 检测到本地已有同名包，改用本地包部署……')
+        else:
+            local_zip = find_inbox_zip(root)
+            if local_zip and os.path.exists(local_zip):
+                print(f'[i] 在线下载失败，改用本地包 {os.path.basename(local_zip)} 部署……')
+                return cmd_deploy(argparse.Namespace(_from=local_zip))
+            return 1
 
-    # 校验下载包 SHA256
+    # 校验下载包 SHA256（latest.json 有才校验）
     expected = latest.get('package_sha256')
     ok, sha = verify_package(target, expected)
     if not ok:
