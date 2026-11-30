@@ -87,6 +87,11 @@ echo.
 echo ============================================
 if "%RC%"=="0" (
   echo   部署完成 [OK]
+  echo.
+  echo   [i] 正在放行防火墙 8765 端口（供内网访问）…
+  powershell -ExecutionPolicy Bypass -File "部署\防火墙放行.ps1" -RemoteAddress 192.168.60.0/24,10.0.0.0/8,172.16.0.0/12 >nul 2>nul
+  echo   [i] 防火墙已处理（若被拦截请以管理员身份重跑本脚本）
+  echo.
   echo   内网访问：http://^<服务器IP^>:8765
 ) else (
   echo   部署失败或已回滚，请查看上方日志（错误码 %RC%）

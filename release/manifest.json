@@ -1,9 +1,9 @@
 {
   "product": "小冰模型",
-  "version": "1.14.6",
-  "package": "xiaobing-v1.14.6.zip",
-  "package_sha256": "fe3ade20feb36b480208985abe1c822a566bc992c3a33207032b2a063832ce81",
-  "built_at": "2026-11-30T14:38:27",
+  "version": "1.14.7",
+  "package": "xiaobing-v1.14.7.zip",
+  "package_sha256": "d4adeb91831e559855bcf20395bab9f740fc4fe020793aa139e6dbcd76a9ea18",
+  "built_at": "2026-11-30T14:55:46",
   "file_count": 260,
   "files": {
     ".cur_tail.json": {
@@ -32,7 +32,7 @@
     },
     "VERSION": {
       "size": 6,
-      "sha256": "547cb175fb3cc82172917efb69c2844447d7d18c4c1be689768b1237292b33b9"
+      "sha256": "065d6fc96bd6e0f3fd317e43640f22e9a3ffd4372b1be8e3183466a4a9ec76e4"
     },
     "_fix_env_bat.py": {
       "size": 3267,
@@ -563,8 +563,8 @@
       "sha256": "d858df7a82f64e6d557b00049c5552c8a895f53094feb2ab6fba02ee5c5c9912"
     },
     "deploy.py": {
-      "size": 34049,
-      "sha256": "e09496505f50b9db7aa0caddc7892a2671739201e10e40768f13b2ceaf854979"
+      "size": 35373,
+      "sha256": "59cfb20a03114217b58e7d9a70a4f0eb57ebeb1a649c9a8a4f3575a204d65480"
     },
     "index.html": {
       "size": 23196,
@@ -763,8 +763,8 @@
       "sha256": "e4f454871b7818e4867f0040cb55ca7e57c511a7ce7915cdaddf04fc1d9f9549"
     },
     "server/tdx_bridge.py": {
-      "size": 86929,
-      "sha256": "b84cfc32b6b8b7365fc105eba2d76b24fa3564ccb22a7f020576911cc0b1b70e"
+      "size": 86998,
+      "sha256": "9436c5ae8670661322ecb34d12fe48642a689a7050ccd9fcc88264f7ed2b761d"
     },
     "server/test_auction.js": {
       "size": 6789,
@@ -887,8 +887,8 @@
       "sha256": "74401d738dd3e03ee5dfb3b6841210fe2c4ead8a960c4011ca4ba0b78a9fd8f3"
     },
     "一键部署.bat": {
-      "size": 4025,
-      "sha256": "bc6dd72ed0cf218b89473f52a6ed97f37cad4ea9bb066443c895aac8199164a6"
+      "size": 4294,
+      "sha256": "5b119e39f8c0090ffb5a337e6d3605ca126eb855b9f3066dcc8dc1dd7c0618bd"
     },
     "卸载开机自启.bat": {
       "size": 300,
@@ -1019,8 +1019,8 @@
       "sha256": "798b3506cf4a3f3e5b90178a1bff18f815f068440eef25a9f9ab8b039163d92a"
     },
     "服务器部署手册.md": {
-      "size": 5018,
-      "sha256": "dbc9dc37e25d2f10908cf52f958dbaf9a53b2494ce43724c3626c1c72f39ccb1"
+      "size": 5976,
+      "sha256": "38a096b54cd354d548f5b0cc89b48b2e49a80e4b5b0cb3f40213c851a85aa64a"
     },
     "服务器部署改造方案.md": {
       "size": 10264,

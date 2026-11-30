@@ -22,8 +22,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TDX_ZXG = conf('WORKBENCH_TDX_ZXG') or r'D:\tdx\T0002\blocknew\zxg.blk'
 CACHE_FILE = os.path.join(ROOT, 'data', 'market-snapshot.json')
 
-# 服务器部署参数：本机独占时保持默认；上服务器改 server/server.conf 即可。
-HOST = conf('WORKBENCH_HOST', '127.0.0.1') or '127.0.0.1'
+# 服务器部署参数：默认监听 0.0.0.0（供内网/VPN 访问）。
+# 若只想本机独占访问，在 server/server.conf 里设 WORKBENCH_HOST=127.0.0.1 即可。
+HOST = conf('WORKBENCH_HOST', '0.0.0.0') or '0.0.0.0'
 ACCESS_TOKEN = conf('WORKBENCH_TOKEN', '').strip()
 ALLOWED_ORIGINS = tuple(x.strip() for x in conf('WORKBENCH_ALLOWED_ORIGINS', '').split(',') if x.strip())
 
