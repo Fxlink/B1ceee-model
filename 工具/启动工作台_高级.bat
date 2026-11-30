@@ -1,10 +1,10 @@
 @echo off
-chcp 65001 >nul
-title å°å†°ç¬¬ä¸€æ­¥ å¯åŠ¨å™¨
+chcp 936 >nul
+title Ð¡±ùµÚÒ»²½ Æô¶¯Æ÷
 cd /d "%~dp0.."
 
 rem ============================================================
-rem  è‡ªåŠ¨æŽ¢æµ‹ Python å’Œ Edgeï¼Œé¿å…æ¢ç”µè„‘åŽè·¯å¾„å¤±æ•ˆ
+rem  ×Ô¶¯Ì½²â Python ºÍ Edge£¬±ÜÃâ»»µçÄÔºóÂ·¾¶Ê§Ð§
 rem ============================================================
 set "PY="
 where python >nul 2>nul && set "PY=python"
@@ -35,31 +35,31 @@ for %%E in (
 
 if not defined PY (
   echo ============================================
-  echo   æ²¡æ‰¾åˆ° Python
+  echo   Ã»ÕÒµ½ Python
   echo ============================================
   echo.
-  echo  å°å†°ç¬¬ä¸€æ­¥éœ€è¦ Python 3.8 ä»¥ä¸Šï¼ˆåªç”¨æ ‡å‡†åº“ï¼‰ã€‚
-  echo  ä¸‹è½½ï¼š https://www.python.org/downloads/
-  echo  å®‰è£…æ—¶åŠ¡å¿…å‹¾é€‰ "Add python.exe to PATH"
+  echo  Ð¡±ùµÚÒ»²½ÐèÒª Python 3.8 ÒÔÉÏ£¨Ö»ÓÃ±ê×¼¿â£©¡£
+  echo  ÏÂÔØ£º https://www.python.org/downloads/
+  echo  °²×°Ê±Îñ±Ø¹´Ñ¡ "Add python.exe to PATH"
   echo.
   pause
   exit /b 1
 )
 
 echo ============================================
-echo   å°å†°ç¬¬ä¸€æ­¥
+echo   Ð¡±ùµÚÒ»²½
 echo ============================================
 echo.
 echo  Python: %PY%
-if defined EDGE (echo  Edge  : %EDGE%) else (echo  Edge  : æœªæ‰¾åˆ°ï¼Œå°†ç”¨é»˜è®¤æµè§ˆå™¨æ‰“å¼€)
+if defined EDGE (echo  Edge  : %EDGE%) else (echo  Edge  : Î´ÕÒµ½£¬½«ÓÃÄ¬ÈÏä¯ÀÀÆ÷´ò¿ª)
 echo.
-echo   1 = ç‹¬ç«‹çª—å£æ¨¡å¼ï¼ˆå®Œæ•´åŠŸèƒ½ï¼ŒæŽ¨èæ—¥å¸¸ä½¿ç”¨ï¼‰
-echo   2 = é€šè¾¾ä¿¡è”åŠ¨æ¨¡å¼ï¼ˆè‡ªåŠ¨åŒæ­¥é€šè¾¾ä¿¡è‡ªé€‰è‚¡ï¼‰
-echo   3 = æ‚¬æµ®çª—æ¨¡å¼ï¼ˆå°çª—å£ï¼Œå¯æ‹–åŠ¨ç½®é¡¶ï¼‰
-echo   4 = ä»…å¯åŠ¨æ•°æ®æœåŠ¡
-echo   0 = é€€å‡º
+echo   1 = ¶ÀÁ¢´°¿ÚÄ£Ê½£¨ÍêÕû¹¦ÄÜ£¬ÍÆ¼öÈÕ³£Ê¹ÓÃ£©
+echo   2 = Í¨´ïÐÅÁª¶¯Ä£Ê½£¨×Ô¶¯Í¬²½Í¨´ïÐÅ×ÔÑ¡¹É£©
+echo   3 = Ðü¸¡´°Ä£Ê½£¨Ð¡´°¿Ú£¬¿ÉÍÏ¶¯ÖÃ¶¥£©
+echo   4 = ½öÆô¶¯Êý¾Ý·þÎñ
+echo   0 = ÍË³ö
 echo.
-set /p choice=è¯·è¾“å…¥é€‰é¡¹ [1/2/3/4/0]:
+set /p choice=ÇëÊäÈëÑ¡Ïî [1/2/3/4/0]:
 
 if "%choice%"=="0" exit /b
 if "%choice%"=="4" goto serveronly
@@ -67,17 +67,17 @@ if not "%choice%"=="2" if not "%choice%"=="3" set choice=1
 
 :launch
 echo.
-echo [1/3] å…³é—­æ—§æœåŠ¡å¹¶å¯åŠ¨æ•°æ®æœåŠ¡ï¼ˆç«¯å£ 8765ï¼‰...
+echo [1/3] ¹Ø±Õ¾É·þÎñ²¢Æô¶¯Êý¾Ý·þÎñ£¨¶Ë¿Ú 8765£©...
 "%PY%" server\start_daemon.py --stop >nul 2>nul
 netstat -ano | findstr ":8765" | findstr "LISTENING" >nul 2>nul
 if not errorlevel 1 (
-  echo       æ—§æœåŠ¡æœªå®Œå…¨é€€å‡ºï¼Œç¨åŽé‡è¯•å…³é—­
+  echo       ¾É·þÎñÎ´ÍêÈ«ÍË³ö£¬ÉÔºóÖØÊÔ¹Ø±Õ
   for /f "tokens=5" %%a in ('netstat -ano ^| findstr ":8765" ^| findstr "LISTENING"') do taskkill /F /PID %%a >nul 2>nul
   timeout /t 1 >nul
 )
-start "å°å†°æ•°æ®æœåŠ¡" /min "%PY%" server\tdx_bridge.py
+start "Ð¡±ùÊý¾Ý·þÎñ" /min "%PY%" server\tdx_bridge.py
 
-echo [2/3] ç­‰å¾…æœåŠ¡å°±ç»ª...
+echo [2/3] µÈ´ý·þÎñ¾ÍÐ÷...
 set /a _wait=0
 :waitloop
 timeout /t 1 >nul
@@ -85,17 +85,17 @@ netstat -ano | findstr ":8765" | findstr "LISTENING" >nul 2>nul
 if not errorlevel 1 goto ready
 set /a _wait+=1
 if %_wait% lss 15 goto waitloop
-echo       ç­‰å¾…è¶…æ—¶ï¼ŒæœåŠ¡å¯èƒ½å¯åŠ¨å¤±è´¥ã€‚è¯·æ‰‹åŠ¨è¿è¡Œï¼š "%PY%" server\tdx_bridge.py
+echo       µÈ´ý³¬Ê±£¬·þÎñ¿ÉÄÜÆô¶¯Ê§°Ü¡£ÇëÊÖ¶¯ÔËÐÐ£º "%PY%" server\tdx_bridge.py
 pause
 exit /b 1
 
 :ready
-echo       æœåŠ¡å·²å°±ç»ªï¼šhttp://localhost:8765
+echo       ·þÎñÒÑ¾ÍÐ÷£ºhttp://localhost:8765
 
 if "%choice%"=="2" goto mode_tdx
 if "%choice%"=="3" goto mode_float
 
-echo [3/3] æ‰“å¼€ç‹¬ç«‹çª—å£...
+echo [3/3] ´ò¿ª¶ÀÁ¢´°¿Ú...
 if defined EDGE (
   start "" "%EDGE%" --new-window --app="http://localhost:8765/index.html?mode=standalone" --window-size=1440,900
 ) else (
@@ -104,7 +104,7 @@ if defined EDGE (
 goto done
 
 :mode_tdx
-echo [3/3] æ‰“å¼€é€šè¾¾ä¿¡è”åŠ¨æ¨¡å¼...
+echo [3/3] ´ò¿ªÍ¨´ïÐÅÁª¶¯Ä£Ê½...
 if defined EDGE (
   start "" "%EDGE%" --new-window --app="http://localhost:8765/index.html?mode=tdx" --window-size=1440,900
 ) else (
@@ -113,7 +113,7 @@ if defined EDGE (
 goto done
 
 :mode_float
-echo [3/3] æ‰“å¼€æ‚¬æµ®çª—æ¨¡å¼...
+echo [3/3] ´ò¿ªÐü¸¡´°Ä£Ê½...
 if defined EDGE (
   start "" "%EDGE%" --app="http://localhost:8765/index.html?mode=float" --window-size=980,720 --window-position=120,120
 ) else (
@@ -122,21 +122,21 @@ if defined EDGE (
 goto done
 
 :serveronly
-echo å…³é—­æ—§æœåŠ¡å¹¶å¯åŠ¨æ•°æ®æœåŠ¡ï¼ˆç«¯å£ 8765ï¼‰...
+echo ¹Ø±Õ¾É·þÎñ²¢Æô¶¯Êý¾Ý·þÎñ£¨¶Ë¿Ú 8765£©...
 "%PY%" server\start_daemon.py --stop >nul 2>nul
 netstat -ano | findstr ":8765" | findstr "LISTENING" >nul 2>nul
 if not errorlevel 1 (
   for /f "tokens=5" %%a in ('netstat -ano ^| findstr ":8765" ^| findstr "LISTENING"') do taskkill /F /PID %%a >nul 2>nul
   timeout /t 1 >nul
 )
-start "å°å†°æ•°æ®æœåŠ¡" /min "%PY%" server\tdx_bridge.py
+start "Ð¡±ùÊý¾Ý·þÎñ" /min "%PY%" server\tdx_bridge.py
 timeout /t 3 >nul
-echo æ•°æ®æœåŠ¡å·²å¯åŠ¨ï¼šhttp://localhost:8765
+echo Êý¾Ý·þÎñÒÑÆô¶¯£ºhttp://localhost:8765
 pause
 exit /b
 
 :done
 echo.
-echo å·²å¯åŠ¨ã€‚å…³é—­ã€Œå°å†°æ•°æ®æœåŠ¡ã€çª—å£å³å¯åœæ­¢åŽå°æœåŠ¡ã€‚
+echo ÒÑÆô¶¯¡£¹Ø±Õ¡¸Ð¡±ùÊý¾Ý·þÎñ¡¹´°¿Ú¼´¿ÉÍ£Ö¹ºóÌ¨·þÎñ¡£
 timeout /t 3 >nul
 exit /b

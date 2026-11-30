@@ -1,11 +1,11 @@
 @echo off
-chcp 65001 >nul
-title å°å†°ç¬¬ä¸€æ­¥ - å¸è½½æœåŠ¡å™¨æœåŠ¡
+chcp 936 >nul
+title Ğ¡±ùµÚÒ»²½ - Ğ¶ÔØ·şÎñÆ÷·şÎñ
 cd /d "%~dp0.."
 
 net session >nul 2>&1
 if errorlevel 1 (
-  echo [!] è¯·ç”¨ç®¡ç†å‘˜èº«ä»½è¿è¡Œæœ¬è„šæœ¬
+  echo [!] ÇëÓÃ¹ÜÀíÔ±Éí·İÔËĞĞ±¾½Å±¾
   pause
   exit /b 1
 )
@@ -24,18 +24,18 @@ if not defined PY (
 )
 
 echo ============================================
-echo   å°å†°ç¬¬ä¸€æ­¥ Â· å¸è½½æœåŠ¡å™¨æœåŠ¡
+echo   Ğ¡±ùµÚÒ»²½ ¡¤ Ğ¶ÔØ·şÎñÆ÷·şÎñ
 echo ============================================
 
 if defined PY (
-  echo åœæ­¢æœåŠ¡ä¸é‡‡é›†å™¨...
+  echo Í£Ö¹·şÎñÓë²É¼¯Æ÷...
   "%PY%" server\start_daemon.py --stop
 )
 
-echo åˆ é™¤è®¡åˆ’ä»»åŠ¡...
+echo É¾³ı¼Æ»®ÈÎÎñ...
 schtasks /delete /tn "XiaobingService_Boot" /f >nul 2>&1 && echo   [OK] XiaobingService_Boot
 schtasks /delete /tn "XiaobingService_Watchdog" /f >nul 2>&1 && echo   [OK] XiaobingService_Watchdog
 
 echo.
-echo å®Œæˆã€‚data\live ä¸‹çš„å†å²è®°å½•ä¸ä¼šåˆ é™¤ã€‚
+echo Íê³É¡£data\live ÏÂµÄÀúÊ·¼ÇÂ¼²»»áÉ¾³ı¡£
 pause
