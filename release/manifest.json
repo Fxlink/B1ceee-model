@@ -1,10 +1,10 @@
 {
   "product": "小冰模型",
-  "version": "1.14.7",
-  "package": "xiaobing-v1.14.7.zip",
-  "package_sha256": "d4adeb91831e559855bcf20395bab9f740fc4fe020793aa139e6dbcd76a9ea18",
-  "built_at": "2026-11-30T14:55:46",
-  "file_count": 260,
+  "version": "1.14.8",
+  "package": "xiaobing-v1.14.8.zip",
+  "package_sha256": "96a2900babac0d19937690d2f43d4b853825f5329f517bc553edc11dc2918d6b",
+  "built_at": "2026-11-30T15:14:25",
+  "file_count": 261,
   "files": {
     ".cur_tail.json": {
       "size": 11517,
@@ -32,7 +32,7 @@
     },
     "VERSION": {
       "size": 6,
-      "sha256": "065d6fc96bd6e0f3fd317e43640f22e9a3ffd4372b1be8e3183466a4a9ec76e4"
+      "sha256": "c34de28822c958f47e7ec67d065a645777f59bb70641f68ab9ae3440573e2175"
     },
     "_fix_env_bat.py": {
       "size": 3267,
@@ -885,6 +885,10 @@
     "vendor/chart.umd.min.js": {
       "size": 205125,
       "sha256": "74401d738dd3e03ee5dfb3b6841210fe2c4ead8a960c4011ca4ba0b78a9fd8f3"
+    },
+    "一键卸载.bat": {
+      "size": 2966,
+      "sha256": "e8c43fde43a1f7152b407c530bbeddc9558028730dbed38631fffa9718ce8083"
     },
     "一键部署.bat": {
       "size": 4294,
