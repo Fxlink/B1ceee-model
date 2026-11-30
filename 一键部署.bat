@@ -30,12 +30,41 @@ if not defined PY (
   echo ============================================
   echo   [!] 没找到 Python
   echo ============================================
-  echo   小冰模型部署需要 Python 3.8 以上（只用标准库，无需安装任何包）。
-  echo   下载：https://www.python.org/downloads/
-  echo   安装时务必勾选 "Add python.exe to PATH"
+  echo   将自动运行「环境配置.bat」来安装 Python + Node.js…
   echo.
-  pause
-  exit /b 1
+  if exist "环境配置.bat" (
+    call "环境配置.bat"
+  ) else (
+    echo   未找到「环境配置.bat」，请手动安装：
+    echo   Python：https://www.python.org/downloads/  ^(勾选 Add to PATH^)
+    echo   Node.js：https://nodejs.org/
+    echo.
+    pause
+    exit /b 1
+  )
+  rem 环境配置完成后重新探测 Python
+  set "PY="
+  for %%P in (
+    "%ProgramFiles%\Python313\python.exe"
+    "%ProgramFiles%\Python312\python.exe"
+    "%ProgramFiles%\Python311\python.exe"
+    "%ProgramFiles%\Python310\python.exe"
+    "%LocalAppData%\Programs\Python\Python313\python.exe"
+    "%LocalAppData%\Programs\Python\Python312\python.exe"
+    "%LocalAppData%\Programs\Python\Python311\python.exe"
+  ) do (
+    if exist %%P if not defined PY set "PY=%%~P"
+  )
+  if not defined PY (
+    where python >nul 2>nul && set "PY=python"
+  )
+  if not defined PY (
+    echo.
+    echo   [!] Python 仍未就绪，请关闭窗口重新打开后再试（让 PATH 生效）。
+    echo.
+    pause
+    exit /b 1
+  )
 )
 
 echo ============================================
