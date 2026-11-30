@@ -237,6 +237,7 @@ async function init() {
   // 竞价窗口内 loadToday() 已经包含 /api/auction，不再单独预取，避免同一个接口取两次。
   startTodayLoop();
   startTailLoop();
+  startPapersimLoop();
   if (state.activeView === 'today' || state.activeView === 'dashboard') loadToday();
   if (state.activeView === 'tailboard') loadTailboard();
   // 自选股里不在快照池的小冰，补行情与日K，否则页面上看不到
@@ -514,14 +515,14 @@ function bindEvents() {
   });
   document.getElementById('papersimRunBtn')?.addEventListener('click', async () => {
     const btn = document.getElementById('papersimRunBtn');
-    if (btn) { btn.disabled = true; btn.textContent = '正在跑一轮…'; }
+    if (btn) { btn.disabled = true; btn.textContent = '正在刷新…'; }
     try {
       await runPapersim();
-      showToast('已跑一轮模拟交易');
+      showToast('已手动补跑一轮，账本已刷新');
     } catch (e) {
-      showToast('运行失败：' + e.message);
+      showToast('刷新失败：' + e.message);
     }
-    if (btn) { btn.disabled = false; btn.textContent = '▶ 立即跑一轮'; }
+    if (btn) { btn.disabled = false; btn.textContent = '⟳ 立即刷新'; }
   });
   setupPortfolioEvents();
   document.getElementById('poolRefresh')?.addEventListener('click', () => {
@@ -4029,6 +4030,25 @@ async function runPapersim() {
   } catch (e) { /* 采集器没起也能看已有账本 */ }
   await new Promise(res => setTimeout(res, 1500));
   await loadPapersim(true);
+}
+
+/**
+ * 小冰实盘自动轮询：服务在跑，账本就自动跟着刷新，无需手动点「立即跑一轮」。
+ * 后端采集器每 1 分钟自动 tick 一次小冰实盘；前端停留在实盘视图时，
+ * 盘中每 30 秒、非盘中每 3 分钟读一次账本，界面自动更新。
+ */
+function papersimTick() {
+  if (document.hidden) return;                          // 页面在后台不折腾
+  if (state.activeView !== 'papersim') return;          // 只在实盘视图刷新
+  const ph = window.PS ? PS.phase(new Date()) : { live: false };
+  const gap = ph.live ? 30000 : 180000;                 // 盘中 30 秒，其它 3 分钟
+  if (Date.now() - (state.papersim.lastLoad || 0) < gap) return;
+  loadPapersim(false);
+}
+
+function startPapersimLoop() {
+  if (state.papersim.timer) clearInterval(state.papersim.timer);
+  state.papersim.timer = setInterval(papersimTick, 5000);   // 每 5 秒判断一次是否该刷新
 }
 
 /** 侧栏小圆点：当前有持仓就点亮 */
