@@ -288,6 +288,38 @@ def ensure_dirs(root):
         os.makedirs(os.path.join(root, d), exist_ok=True)
 
 
+def ensure_server_conf(root):
+    """确保存在 server/server.conf 且监听 0.0.0.0（供内网访问）。
+
+    首次部署/升级后调用：若用户还没建 server.conf，则从 example 复制并强制
+    WORKBENCH_HOST=0.0.0.0，保证内网电脑能直接访问，避免"本机通、内网拒绝连接"。
+    """
+    conf = os.path.join(root, 'server', 'server.conf')
+    example = os.path.join(root, 'server', 'server.conf.example')
+    # 已存在则不覆盖用户配置
+    if os.path.exists(conf):
+        return
+    lines = []
+    if os.path.exists(example):
+        with open(example, encoding='utf-8-sig', errors='ignore') as f:
+            lines = f.read().splitlines()
+    # 覆盖/新增 HOST 为 0.0.0.0
+    out = []
+    wrote_host = False
+    for ln in lines:
+        if re.match(r'^\s*WORKBENCH_HOST\s*=', ln):
+            out.append('WORKBENCH_HOST=0.0.0.0')
+            wrote_host = True
+        else:
+            out.append(ln)
+    if not wrote_host:
+        out.append('WORKBENCH_HOST=0.0.0.0')
+    os.makedirs(os.path.dirname(conf), exist_ok=True)
+    with open(conf, 'w', encoding='utf-8') as f:
+        f.write('\n'.join(out) + '\n')
+    print('  [i] 已自动生成 server/server.conf（监听 0.0.0.0，供内网访问）')
+
+
 def backup_current(root, version):
     """把当前运行的代码目录（不含 data）备份到 backup/。"""
     ts = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
@@ -514,6 +546,7 @@ def cmd_deploy(args):
     shutil.rmtree(protected, ignore_errors=True)
 
     # 6. 启动 + 健康检查
+    ensure_server_conf(root)
     start_service()
     ok, msg = health_check(root)
     if ok:
