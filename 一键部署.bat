@@ -4,73 +4,62 @@ title 小冰模型 · 一键部署
 cd /d "%~dp0"
 
 rem ============================================================
-rem  运维人员只需要双击这个文件：
-rem    1) deploy_in\ 里有安装包 → 直接一键部署
-rem    2) 没有安装包 → 尝试从 GitHub 拉取最新版本并部署
-rem  全程自动完成：解压 → 校验 → 备份 → 安装/更新 → 启动 → 健康检查，
-rem  失败自动回滚到上一个版本。
+rem  运维人员只需要双击这一个文件，全程自动完成：
+rem    1) 检测/安装运行环境（Python + Node.js，缺哪个自动装哪个）
+rem    2) deploy_in\ 里有安装包 → 一键部署；没有 → 从 GitHub 拉最新
+rem    3) 解压 → 校验 → 备份 → 启动 → 健康检查，失败自动回滚
+rem  完成后服务在后台静默运行，内网电脑直接访问 http://<服务器IP>:8765
 rem ============================================================
 
+set "NEED_ENV=0"
+
+rem ---------- 探测 Python ----------
 set "PY="
-for %%P in (
-  "%ProgramFiles%\Python313\python.exe"
-  "%ProgramFiles%\Python312\python.exe"
-  "%ProgramFiles%\Python311\python.exe"
-  "%ProgramFiles%\Python310\python.exe"
-  "%LocalAppData%\Programs\Python\Python313\python.exe"
-  "%LocalAppData%\Programs\Python\Python312\python.exe"
-  "%LocalAppData%\Programs\Python\Python311\python.exe"
-) do (
-  if exist %%P if not defined PY set "PY=%%~P"
-)
-if not defined PY (
-  where python >nul 2>nul && set "PY=python"
-)
-if not defined PY (
+call :detect_py
+if not defined PY set "NEED_ENV=1"
+
+rem ---------- 探测 Node ----------
+set "NODE="
+call :detect_node
+if not defined NODE set "NEED_ENV=1"
+
+rem ---------- 缺环境则自动安装 ----------
+if "%NEED_ENV%"=="1" (
+  echo.
   echo ============================================
-  echo   [!] 没找到 Python
+  echo   检测到运行环境不完整，自动安装中…
   echo ============================================
-  echo   将自动运行「环境配置.bat」来安装 Python + Node.js…
   echo.
   if exist "环境配置.bat" (
     call "环境配置.bat"
   ) else (
-    echo   未找到「环境配置.bat」，请手动安装：
-    echo   Python：https://www.python.org/downloads/  ^(勾选 Add to PATH^)
-    echo   Node.js：https://nodejs.org/
+    echo   [!] 未找到「环境配置.bat」，请手动安装 Python 和 Node.js：
+    echo        Python：https://www.python.org/downloads/  ^(勾选 Add to PATH^)
+    echo        Node.js：https://nodejs.org/
     echo.
     pause
     exit /b 1
   )
-  rem 环境配置完成后重新探测 Python
+  rem 装完重新探测（用已知安装路径，不依赖 PATH 刷新）
   set "PY="
-  for %%P in (
-    "%ProgramFiles%\Python313\python.exe"
-    "%ProgramFiles%\Python312\python.exe"
-    "%ProgramFiles%\Python311\python.exe"
-    "%ProgramFiles%\Python310\python.exe"
-    "%LocalAppData%\Programs\Python\Python313\python.exe"
-    "%LocalAppData%\Programs\Python\Python312\python.exe"
-    "%LocalAppData%\Programs\Python\Python311\python.exe"
-  ) do (
-    if exist %%P if not defined PY set "PY=%%~P"
-  )
-  if not defined PY (
-    where python >nul 2>nul && set "PY=python"
-  )
-  if not defined PY (
-    echo.
-    echo   [!] Python 仍未就绪，请关闭窗口重新打开后再试（让 PATH 生效）。
-    echo.
-    pause
-    exit /b 1
-  )
+  call :detect_py
+  set "NODE="
+  call :detect_node
+)
+
+if not defined PY (
+  echo.
+  echo   [!] Python 仍未就绪。请关闭本窗口重新打开后再试（让 PATH 生效）。
+  echo.
+  pause
+  exit /b 1
 )
 
 echo ============================================
 echo   小冰模型 · 一键部署
 echo ============================================
 echo   Python : %PY%
+if defined NODE ( echo   Node.js: %NODE% ) else ( echo   Node.js: [未检测到，采集器可能无法自动更新] )
 echo.
 
 rem 优先用 deploy_in 里的安装包；没有则从 GitHub 更新
@@ -87,6 +76,7 @@ echo.
 echo ============================================
 if "%RC%"=="0" (
   echo   部署完成 ✓
+  echo   内网访问：http://^<服务器IP^>:8765
 ) else (
   echo   部署失败或已回滚，请查看上方日志（错误码 %RC%）
 )
@@ -96,3 +86,41 @@ echo ============================================
 echo.
 pause
 exit /b %RC%
+
+
+rem ============================================================
+rem  子程序：探测 Python（候选路径 + where 兜底）
+rem ============================================================
+:detect_py
+for %%P in (
+  "%ProgramFiles%\Python313\python.exe"
+  "%ProgramFiles%\Python312\python.exe"
+  "%ProgramFiles%\Python311\python.exe"
+  "%ProgramFiles%\Python310\python.exe"
+  "%LocalAppData%\Programs\Python\Python313\python.exe"
+  "%LocalAppData%\Programs\Python\Python312\python.exe"
+  "%LocalAppData%\Programs\Python\Python311\python.exe"
+  "%LocalAppData%\Programs\Python\Python310\python.exe"
+) do (
+  if exist %%P if not defined PY set "PY=%%~P"
+)
+if not defined PY (
+  where python >nul 2>nul && set "PY=python"
+)
+exit /b 0
+
+
+rem ============================================================
+rem  子程序：探测 Node.js（候选路径 + where 兜底）
+rem ============================================================
+:detect_node
+for %%N in (
+  "%ProgramFiles%\nodejs\node.exe"
+  "%ProgramFiles(x86)%\nodejs\node.exe"
+) do (
+  if exist %%N if not defined NODE set "NODE=%%~N"
+)
+if not defined NODE (
+  where node >nul 2>nul && set "NODE=node"
+)
+exit /b 0
