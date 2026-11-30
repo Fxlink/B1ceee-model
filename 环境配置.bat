@@ -6,8 +6,8 @@ cd /d "%~dp0"
 rem ============================================================
 rem  环境配置：自动检测并安装 Python + Node.js
 rem    - 已安装：显示版本，跳过
-rem    - 未安装：自动从官方源下载并静默安装
-rem  需要联网。安装 Python 时自动勾选「加入 PATH」。
+rem    - 未安装：自动从国内镜像下载并静默安装
+rem  下载源：华为云镜像（国内快，避免官网超时）
 rem ============================================================
 
 set "NEED_RESTART="
@@ -27,8 +27,8 @@ if defined PY (
   echo   [..] 未检测到 Python，准备安装 Python 3.12…
   call :install_python
   if errorlevel 1 (
-    echo   [!!] Python 安装失败，请手动安装：https://www.python.org/downloads/
-    echo        安装时务必勾选 "Add python.exe to PATH"
+    echo   [!!] Python 安装失败。请手动下载安装（勾选 Add to PATH）：
+    echo        https://mirrors.huaweicloud.com/python/3.12.8/python-3.12.8-amd64.exe
   ) else (
     echo   [OK] Python 安装完成
     set "NEED_RESTART=1"
@@ -45,7 +45,8 @@ if defined NODE (
   echo   [..] 未检测到 Node.js，准备安装 Node.js LTS…
   call :install_node
   if errorlevel 1 (
-    echo   [!!] Node.js 安装失败，请手动安装：https://nodejs.org/
+    echo   [!!] Node.js 安装失败。请手动下载安装：
+    echo        https://mirrors.huaweicloud.com/nodejs/v22.23.5/node-v22.23.5-x64.msi
   ) else (
     echo   [OK] Node.js 安装完成
     set "NEED_RESTART=1"
@@ -118,30 +119,60 @@ exit /b 0
 
 
 rem ============================================================
+rem  子程序：下载文件（通用，带重试）
+rem ============================================================
+:do_download
+set "DL_RETRY=0"
+:dl_loop
+set /a DL_RETRY+=1
+echo        尝试下载（第 %DL_RETRY% 次，约 30MB，请稍候）…
+curl -L --connect-timeout 20 --max-time 300 -o "%INSTALLER%" "%DL_URL%"
+if not errorlevel 1 goto :dl_ok
+if %DL_RETRY% GEQ 3 goto :dl_fail
+echo        下载失败，3 秒后重试…
+ping -n 4 127.0.0.1 >nul
+goto :dl_loop
+
+:dl_ok
+if not exist "%INSTALLER%" goto :dl_fail
+for %%S in ("%INSTALLER%") do if %%~zS LSS 1000000 goto :dl_fail
+echo        下载完成
+exit /b 0
+
+:dl_fail
+echo        [!!] 下载失败。请检查网络，或手动下载后双击安装：
+echo             %DL_URL%
+exit /b 1
+
+
+rem ============================================================
 rem  子程序：自动安装 Python（静默，加入 PATH）
 rem ============================================================
 :install_python
 set "INSTALLER=%TEMP%\python-3.12.8-amd64.exe"
-echo        下载 Python 3.12.8 安装器…
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$ProgressPreference='SilentlyContinue'; try { Invoke-WebRequest -Uri 'https://www.python.org/ftp/python/3.12.8/python-3.12.8-amd64.exe' -OutFile '%INSTALLER%' -UseBasicParsing } catch { exit 1 }"
+set "DL_URL=https://mirrors.huaweicloud.com/python/3.12.8/python-3.12.8-amd64.exe"
+echo        从华为云镜像下载 Python 3.12.8…
+call :do_download
 if errorlevel 1 exit /b 1
 echo        静默安装 Python（约 1-2 分钟，请稍候）…
 "%INSTALLER%" /quiet InstallAllUsers=0 PrependPath=1 Include_test=0
+set "RC=%ERRORLEVEL%"
 del "%INSTALLER%" >nul 2>nul
-exit /b 0
+exit /b %RC%
 
 
 rem ============================================================
 rem  子程序：自动安装 Node.js LTS（静默）
 rem ============================================================
 :install_node
-set "INSTALLER=%TEMP%\node-lts-x64.msi"
-echo        下载 Node.js LTS 安装器…
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$ProgressPreference='SilentlyContinue'; try { Invoke-WebRequest -Uri 'https://nodejs.org/dist/latest-v22.x/node-v22.23.5-x64.msi' -OutFile '%INSTALLER%' -UseBasicParsing } catch { exit 1 }"
+set "INSTALLER=%TEMP%\node-v22.23.5-x64.msi"
+set "DL_URL=https://mirrors.huaweicloud.com/nodejs/v22.23.5/node-v22.23.5-x64.msi"
+echo        从华为云镜像下载 Node.js v22.23.5…
+call :do_download
 if errorlevel 1 exit /b 1
 echo        静默安装 Node.js（约 1-2 分钟，请稍候）…
 msiexec /i "%INSTALLER%" /qn /norestart
+set "RC=%ERRORLEVEL%"
 del "%INSTALLER%" >nul 2>nul
-exit /b 0
+exit /b %RC%
+
