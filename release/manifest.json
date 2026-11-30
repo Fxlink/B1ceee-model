@@ -1,10 +1,10 @@
 {
   "product": "小冰模型",
-  "version": "1.14.8",
-  "package": "xiaobing-v1.14.8.zip",
-  "package_sha256": "96a2900babac0d19937690d2f43d4b853825f5329f517bc553edc11dc2918d6b",
-  "built_at": "2026-11-30T15:14:25",
-  "file_count": 261,
+  "version": "1.14.9",
+  "package": "xiaobing-v1.14.9.zip",
+  "package_sha256": "e6340129b4a0d14972e6a20241156e15b89a0ab04267043b25d71413e23cc000",
+  "built_at": "2026-11-30T16:22:13",
+  "file_count": 262,
   "files": {
     ".cur_tail.json": {
       "size": 11517,
@@ -32,7 +32,7 @@
     },
     "VERSION": {
       "size": 6,
-      "sha256": "c34de28822c958f47e7ec67d065a645777f59bb70641f68ab9ae3440573e2175"
+      "sha256": "a401f612655d23ed9749850aaecae9eb0caf80590580d3b0900d00c479b10e4c"
     },
     "_fix_env_bat.py": {
       "size": 3267,
@@ -890,6 +890,10 @@
       "size": 2966,
       "sha256": "e8c43fde43a1f7152b407c530bbeddc9558028730dbed38631fffa9718ce8083"
     },
+    "一键更新.bat": {
+      "size": 1864,
+      "sha256": "6c2a2fb547a023b854727abe5205314f80d397ee93356b2aa8fb6f994439011d"
+    },
     "一键部署.bat": {
       "size": 4294,
       "sha256": "5b119e39f8c0090ffb5a337e6d3605ca126eb855b9f3066dcc8dc1dd7c0618bd"
@@ -1023,8 +1027,8 @@
       "sha256": "798b3506cf4a3f3e5b90178a1bff18f815f068440eef25a9f9ab8b039163d92a"
     },
     "服务器部署手册.md": {
-      "size": 5976,
-      "sha256": "38a096b54cd354d548f5b0cc89b48b2e49a80e4b5b0cb3f40213c851a85aa64a"
+      "size": 6417,
+      "sha256": "438c9fc30113e73142861f59462652018e35f84be65ba13eaf91c7557f6e26e2"
     },
     "服务器部署改造方案.md": {
       "size": 10264,
