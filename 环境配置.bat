@@ -1,76 +1,76 @@
 @echo off
-chcp 65001 >nul
-title å°å†°æ¨¡åž‹ Â· çŽ¯å¢ƒé…ç½®
+chcp 936 >nul
+title Ð¡±ùÄ£ÐÍ ¡¤ »·¾³ÅäÖÃ
 cd /d "%~dp0"
 
 rem ============================================================
-rem  çŽ¯å¢ƒé…ç½®ï¼šè‡ªåŠ¨æ£€æµ‹å¹¶å®‰è£… Python + Node.js
-rem    - å·²å®‰è£…ï¼šæ˜¾ç¤ºç‰ˆæœ¬ï¼Œè·³è¿‡
-rem    - æœªå®‰è£…ï¼šè‡ªåŠ¨ä»Žå®˜æ–¹æºä¸‹è½½å¹¶é™é»˜å®‰è£…
-rem  éœ€è¦è”ç½‘ã€‚å®‰è£… Python æ—¶è‡ªåŠ¨å‹¾é€‰ã€ŒåŠ å…¥ PATHã€ã€‚
+rem  »·¾³ÅäÖÃ£º×Ô¶¯¼ì²â²¢°²×° Python + Node.js
+rem    - ÒÑ°²×°£ºÏÔÊ¾°æ±¾£¬Ìø¹ý
+rem    - Î´°²×°£º×Ô¶¯´Ó¹Ù·½Ô´ÏÂÔØ²¢¾²Ä¬°²×°
+rem  ÐèÒªÁªÍø¡£°²×° Python Ê±×Ô¶¯¹´Ñ¡¡¸¼ÓÈë PATH¡¹¡£
 rem ============================================================
 
 set "NEED_RESTART="
 
 echo.
 echo ============================================
-echo   å°å†°æ¨¡åž‹ Â· çŽ¯å¢ƒé…ç½®
+echo   Ð¡±ùÄ£ÐÍ ¡¤ »·¾³ÅäÖÃ
 echo ============================================
 echo.
 
-rem ---------- æ£€æµ‹ Python ----------
+rem ---------- ¼ì²â Python ----------
 call :find_py
 if defined PY (
-  echo   [OK] Python å·²å®‰è£…ï¼š%PY%
-  for /f "tokens=2" %%V in ('"%PY%" --version 2^>^&1') do echo        ç‰ˆæœ¬ï¼šPython %%V
+  echo   [OK] Python ÒÑ°²×°£º%PY%
+  for /f "tokens=2" %%V in ('"%PY%" --version 2^>^&1') do echo        °æ±¾£ºPython %%V
 ) else (
-  echo   [..] æœªæ£€æµ‹åˆ° Pythonï¼Œå‡†å¤‡å®‰è£… Python 3.12â€¦
+  echo   [..] Î´¼ì²âµ½ Python£¬×¼±¸°²×° Python 3.12¡­
   call :install_python
   if errorlevel 1 (
-    echo   [!!] Python å®‰è£…å¤±è´¥ï¼Œè¯·æ‰‹åŠ¨å®‰è£…ï¼šhttps://www.python.org/downloads/
-    echo        å®‰è£…æ—¶åŠ¡å¿…å‹¾é€‰ "Add python.exe to PATH"
+    echo   [!!] Python °²×°Ê§°Ü£¬ÇëÊÖ¶¯°²×°£ºhttps://www.python.org/downloads/
+    echo        °²×°Ê±Îñ±Ø¹´Ñ¡ "Add python.exe to PATH"
   ) else (
-    echo   [OK] Python å®‰è£…å®Œæˆ
+    echo   [OK] Python °²×°Íê³É
     set "NEED_RESTART=1"
   )
 )
 echo.
 
-rem ---------- æ£€æµ‹ Node.js ----------
+rem ---------- ¼ì²â Node.js ----------
 call :find_node
 if defined NODE (
-  echo   [OK] Node.js å·²å®‰è£…ï¼š%NODE%
-  for /f "delims=" %%V in ('"%NODE%" --version 2^>^&1') do echo        ç‰ˆæœ¬ï¼š%%V
+  echo   [OK] Node.js ÒÑ°²×°£º%NODE%
+  for /f "delims=" %%V in ('"%NODE%" --version 2^>^&1') do echo        °æ±¾£º%%V
 ) else (
-  echo   [..] æœªæ£€æµ‹åˆ° Node.jsï¼Œå‡†å¤‡å®‰è£… Node.js LTSâ€¦
+  echo   [..] Î´¼ì²âµ½ Node.js£¬×¼±¸°²×° Node.js LTS¡­
   call :install_node
   if errorlevel 1 (
-    echo   [!!] Node.js å®‰è£…å¤±è´¥ï¼Œè¯·æ‰‹åŠ¨å®‰è£…ï¼šhttps://nodejs.org/
+    echo   [!!] Node.js °²×°Ê§°Ü£¬ÇëÊÖ¶¯°²×°£ºhttps://nodejs.org/
   ) else (
-    echo   [OK] Node.js å®‰è£…å®Œæˆ
+    echo   [OK] Node.js °²×°Íê³É
     set "NEED_RESTART=1"
   )
 )
 echo.
 
-rem ---------- å¤æ£€ ----------
+rem ---------- ¸´¼ì ----------
 call :find_py
 call :find_node
 echo ============================================
-if defined PY ( echo   Python : [OK] ) else ( echo   Python : [ç¼ºå¤±] )
-if defined NODE ( echo   Node.js: [OK] ) else ( echo   Node.js: [ç¼ºå¤±] )
+if defined PY ( echo   Python : [OK] ) else ( echo   Python : [È±Ê§] )
+if defined NODE ( echo   Node.js: [OK] ) else ( echo   Node.js: [È±Ê§] )
 echo ============================================
 echo.
 
 if defined PY if defined NODE (
-  echo   çŽ¯å¢ƒå°±ç»ª âœ“  ä¸‹ä¸€æ­¥ï¼šåŒå‡»ã€Œä¸€é”®éƒ¨ç½².batã€å¼€å§‹éƒ¨ç½²
+  echo   »·¾³¾ÍÐ÷ [OK]  ÏÂÒ»²½£ºË«»÷¡¸Ò»¼ü²¿Êð.bat¡¹¿ªÊ¼²¿Êð
   echo.
   if defined NEED_RESTART (
-    echo   æç¤ºï¼šæœ¬æ¬¡åˆšå®‰è£…å®Œï¼Œè‹¥åŽç»­å‘½ä»¤æ‰¾ä¸åˆ° python/nodeï¼Œ
-    echo   è¯·å…³é—­æœ¬çª—å£åŽé‡æ–°æ‰“å¼€ä¸€ä¸ªæ–°çš„å‘½ä»¤çª—å£å†ç»§ç»­ã€‚
+    echo   ÌáÊ¾£º±¾´Î¸Õ°²×°Íê£¬ÈôºóÐøÃüÁîÕÒ²»µ½ python/node£¬
+    echo   Çë¹Ø±Õ±¾´°¿ÚºóÖØÐÂ´ò¿ªÒ»¸öÐÂµÄÃüÁî´°¿ÚÔÙ¼ÌÐø¡£
   )
 ) else (
-  echo   [!] ä»æœ‰ç»„ä»¶ç¼ºå¤±ï¼Œè¯·æ ¹æ®ä¸Šé¢æç¤ºæ‰‹åŠ¨å®‰è£…åŽé‡è¯•ã€‚
+  echo   [!] ÈÔÓÐ×é¼þÈ±Ê§£¬Çë¸ù¾ÝÉÏÃæÌáÊ¾ÊÖ¶¯°²×°ºóÖØÊÔ¡£
 )
 echo.
 pause
@@ -78,7 +78,7 @@ exit /b 0
 
 
 rem ============================================================
-rem  å­ç¨‹åºï¼šæŸ¥æ‰¾ Python
+rem  ×Ó³ÌÐò£º²éÕÒ Python
 rem ============================================================
 :find_py
 set "PY="
@@ -101,7 +101,7 @@ exit /b 0
 
 
 rem ============================================================
-rem  å­ç¨‹åºï¼šæŸ¥æ‰¾ Node.js
+rem  ×Ó³ÌÐò£º²éÕÒ Node.js
 rem ============================================================
 :find_node
 set "NODE="
@@ -118,30 +118,30 @@ exit /b 0
 
 
 rem ============================================================
-rem  å­ç¨‹åºï¼šè‡ªåŠ¨å®‰è£… Pythonï¼ˆé™é»˜ï¼ŒåŠ å…¥ PATHï¼‰
+rem  ×Ó³ÌÐò£º×Ô¶¯°²×° Python£¨¾²Ä¬£¬¼ÓÈë PATH£©
 rem ============================================================
 :install_python
 set "INSTALLER=%TEMP%\python-3.12.8-amd64.exe"
-echo        ä¸‹è½½ Python 3.12.8 å®‰è£…å™¨â€¦
+echo        ÏÂÔØ Python 3.12.8 °²×°Æ÷¡­
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$ProgressPreference='SilentlyContinue'; try { Invoke-WebRequest -Uri 'https://www.python.org/ftp/python/3.12.8/python-3.12.8-amd64.exe' -OutFile '%INSTALLER%' -UseBasicParsing } catch { exit 1 }"
 if errorlevel 1 exit /b 1
-echo        é™é»˜å®‰è£… Pythonï¼ˆçº¦ 1-2 åˆ†é’Ÿï¼Œè¯·ç¨å€™ï¼‰â€¦
+echo        ¾²Ä¬°²×° Python£¨Ô¼ 1-2 ·ÖÖÓ£¬ÇëÉÔºò£©¡­
 "%INSTALLER%" /quiet InstallAllUsers=0 PrependPath=1 Include_test=0
 del "%INSTALLER%" >nul 2>nul
 exit /b 0
 
 
 rem ============================================================
-rem  å­ç¨‹åºï¼šè‡ªåŠ¨å®‰è£… Node.js LTSï¼ˆé™é»˜ï¼‰
+rem  ×Ó³ÌÐò£º×Ô¶¯°²×° Node.js LTS£¨¾²Ä¬£©
 rem ============================================================
 :install_node
 set "INSTALLER=%TEMP%\node-lts-x64.msi"
-echo        ä¸‹è½½ Node.js LTS å®‰è£…å™¨â€¦
+echo        ÏÂÔØ Node.js LTS °²×°Æ÷¡­
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$ProgressPreference='SilentlyContinue'; try { Invoke-WebRequest -Uri 'https://nodejs.org/dist/latest-v22.x/node-v22.23.5-x64.msi' -OutFile '%INSTALLER%' -UseBasicParsing } catch { exit 1 }"
 if errorlevel 1 exit /b 1
-echo        é™é»˜å®‰è£… Node.jsï¼ˆçº¦ 1-2 åˆ†é’Ÿï¼Œè¯·ç¨å€™ï¼‰â€¦
+echo        ¾²Ä¬°²×° Node.js£¨Ô¼ 1-2 ·ÖÖÓ£¬ÇëÉÔºò£©¡­
 msiexec /i "%INSTALLER%" /qn /norestart
 del "%INSTALLER%" >nul 2>nul
 exit /b 0

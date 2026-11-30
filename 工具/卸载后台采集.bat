@@ -1,26 +1,26 @@
 @echo off
-chcp 65001 >nul
-title å¸è½½åŽå°é‡‡é›†
+chcp 936 >nul
+title Ð¶ÔØºóÌ¨²É¼¯
 cd /d "%~dp0.."
 
 echo ============================================
-echo   åŽå°é‡‡é›† Â· å¸è½½
+echo   ºóÌ¨²É¼¯ ¡¤ Ð¶ÔØ
 echo ============================================
 echo.
 
 set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
 
-echo   [1/2] ç§»é™¤å¼€æœºè‡ªå¯â€¦
+echo   [1/2] ÒÆ³ý¿ª»ú×ÔÆô¡­
 if exist "%STARTUP%\StockWorkbench-LiveCollector.vbs" (
   del /f /q "%STARTUP%\StockWorkbench-LiveCollector.vbs" >nul 2>nul
-  echo         å·²åˆ é™¤å¯åŠ¨æ–‡ä»¶å¤¹é‡Œçš„å¯åŠ¨å™¨
+  echo         ÒÑÉ¾³ýÆô¶¯ÎÄ¼þ¼ÐÀïµÄÆô¶¯Æ÷
 ) else (
-  echo         å¯åŠ¨æ–‡ä»¶å¤¹é‡Œæ²¡æœ‰æ‰¾åˆ°ï¼ˆå¯èƒ½æœ¬æ¥å°±æ²¡è£…ï¼‰
+  echo         Æô¶¯ÎÄ¼þ¼ÐÀïÃ»ÓÐÕÒµ½£¨¿ÉÄÜ±¾À´¾ÍÃ»×°£©
 )
 if exist "%STARTUP%\workbench_path.txt" del /f /q "%STARTUP%\workbench_path.txt" >nul 2>nul
 
-echo   [2/2] åœæ­¢æ­£åœ¨è¿è¡Œçš„é‡‡é›†å™¨â€¦
-rem ä»Žå¿ƒè·³æ–‡ä»¶é‡Œå– pidï¼Œå†æŒ‰ pid ç»“æŸã€‚å–ä¸åˆ°å°±å½“æ²¡åœ¨è·‘ã€‚
+echo   [2/2] Í£Ö¹ÕýÔÚÔËÐÐµÄ²É¼¯Æ÷¡­
+rem ´ÓÐÄÌøÎÄ¼þÀïÈ¡ pid£¬ÔÙ°´ pid ½áÊø¡£È¡²»µ½¾Íµ±Ã»ÔÚÅÜ¡£
 set "PID="
 if exist "data\live\status.json" (
   for /f "tokens=2 delims=:, " %%a in ('findstr "pid" "data\live\status.json"') do (
@@ -30,20 +30,20 @@ if exist "data\live\status.json" (
 if defined PID (
   taskkill /PID %PID% /F >nul 2>nul
   if errorlevel 1 (
-    echo         è¿›ç¨‹ %PID% å·²ç»ä¸åœ¨è¿è¡Œäº†
+    echo         ½ø³Ì %PID% ÒÑ¾­²»ÔÚÔËÐÐÁË
   ) else (
-    echo         å·²åœæ­¢é‡‡é›†è¿›ç¨‹ PID %PID%
+    echo         ÒÑÍ£Ö¹²É¼¯½ø³Ì PID %PID%
   )
 ) else (
-  echo         æ²¡æœ‰æ‰¾åˆ°å¿ƒè·³æ–‡ä»¶ï¼Œé‡‡é›†å™¨å¯èƒ½æ²¡åœ¨è¿è¡Œ
+  echo         Ã»ÓÐÕÒµ½ÐÄÌøÎÄ¼þ£¬²É¼¯Æ÷¿ÉÄÜÃ»ÔÚÔËÐÐ
 )
 
 echo.
 echo ============================================
-echo   å·²å¸è½½ã€‚åŽ†å²è®°å½•ä¸ä¼šè¢«åˆ é™¤ï¼š
+echo   ÒÑÐ¶ÔØ¡£ÀúÊ·¼ÇÂ¼²»»á±»É¾³ý£º
 echo     data\live\signals.jsonl
 echo     data\live\results.jsonl
-echo   æƒ³é‡æ–°å¼€å¯ï¼ŒåŒå‡»ã€Œå®‰è£…åŽå°é‡‡é›†.batã€å³å¯ï¼ŒåŽ†å²ä¼šæŽ¥ç€ç´¯ç§¯ã€‚
+echo   ÏëÖØÐÂ¿ªÆô£¬Ë«»÷¡¸°²×°ºóÌ¨²É¼¯.bat¡¹¼´¿É£¬ÀúÊ·»á½Ó×ÅÀÛ»ý¡£
 echo ============================================
 echo.
 pause

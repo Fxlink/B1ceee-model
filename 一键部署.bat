@@ -1,46 +1,46 @@
 @echo off
-chcp 65001 >nul
-title 小冰模型 · 一键部署
+chcp 936 >nul
+title С��ģ�� �� һ������
 cd /d "%~dp0"
 
 rem ============================================================
-rem  运维人员只需要双击这一个文件，全程自动完成：
-rem    1) 检测/安装运行环境（Python + Node.js，缺哪个自动装哪个）
-rem    2) deploy_in\ 里有安装包 → 一键部署；没有 → 从 GitHub 拉最新
-rem    3) 解压 → 校验 → 备份 → 启动 → 健康检查，失败自动回滚
-rem  完成后服务在后台静默运行，内网电脑直接访问 http://<服务器IP>:8765
+rem  ��ά��Աֻ��Ҫ˫����һ���ļ���ȫ���Զ���ɣ�
+rem    1) ���/��װ���л�����Python + Node.js��ȱ�ĸ��Զ�װ�ĸ���
+rem    2) deploy_in\ ���а�װ�� �� һ������û�� �� �� GitHub ������
+rem    3) ��ѹ �� У�� �� ���� �� ���� �� ������飬ʧ���Զ��ع�
+rem  ��ɺ�����ں�̨��Ĭ���У���������ֱ�ӷ��� http://<������IP>:8765
 rem ============================================================
 
 set "NEED_ENV=0"
 
-rem ---------- 探测 Python ----------
+rem ---------- ̽�� Python ----------
 set "PY="
 call :detect_py
 if not defined PY set "NEED_ENV=1"
 
-rem ---------- 探测 Node ----------
+rem ---------- ̽�� Node ----------
 set "NODE="
 call :detect_node
 if not defined NODE set "NEED_ENV=1"
 
-rem ---------- 缺环境则自动安装 ----------
+rem ---------- ȱ�������Զ���װ ----------
 if "%NEED_ENV%"=="1" (
   echo.
   echo ============================================
-  echo   检测到运行环境不完整，自动安装中…
+  echo   ��⵽���л������������Զ���װ�С�
   echo ============================================
   echo.
-  if exist "环境配置.bat" (
-    call "环境配置.bat"
+  if exist "��������.bat" (
+    call "��������.bat"
   ) else (
-    echo   [!] 未找到「环境配置.bat」，请手动安装 Python 和 Node.js：
-    echo        Python：https://www.python.org/downloads/  ^(勾选 Add to PATH^)
-    echo        Node.js：https://nodejs.org/
+    echo   [!] δ�ҵ�����������.bat�������ֶ���װ Python �� Node.js��
+    echo        Python��https://www.python.org/downloads/  ^(��ѡ Add to PATH^)
+    echo        Node.js��https://nodejs.org/
     echo.
     pause
     exit /b 1
   )
-  rem 装完重新探测（用已知安装路径，不依赖 PATH 刷新）
+  rem װ������̽�⣨����֪��װ·���������� PATH ˢ�£�
   set "PY="
   call :detect_py
   set "NODE="
@@ -49,25 +49,25 @@ if "%NEED_ENV%"=="1" (
 
 if not defined PY (
   echo.
-  echo   [!] Python 仍未就绪。请关闭本窗口重新打开后再试（让 PATH 生效）。
+  echo   [!] Python ��δ��������رձ��������´򿪺����ԣ��� PATH ��Ч����
   echo.
   pause
   exit /b 1
 )
 
 echo ============================================
-echo   小冰模型 · 一键部署
+echo   С��ģ�� �� һ������
 echo ============================================
 echo   Python : %PY%
-if defined NODE ( echo   Node.js: %NODE% ) else ( echo   Node.js: [未检测到，采集器可能无法自动更新] )
+if defined NODE ( echo   Node.js: %NODE% ) else ( echo   Node.js: [δ��⵽���ɼ��������޷��Զ�����] )
 echo.
 
-rem 优先用 deploy_in 里的安装包；没有则从 GitHub 更新
+rem ������ deploy_in ��İ�װ����û����� GitHub ����
 if exist "deploy_in\*.zip" (
-  echo   检测到本地安装包，开始部署…
+  echo   ��⵽���ذ�װ������ʼ����
   "%PY%" deploy.py deploy
 ) else (
-  echo   未检测到本地安装包，尝试从 GitHub 拉取最新版本…
+  echo   δ��⵽���ذ�װ�������Դ� GitHub ��ȡ���°汾��
   "%PY%" deploy.py update
 )
 
@@ -75,13 +75,13 @@ set "RC=%ERRORLEVEL%"
 echo.
 echo ============================================
 if "%RC%"=="0" (
-  echo   部署完成 ✓
-  echo   内网访问：http://^<服务器IP^>:8765
+  echo   ������� [OK]
+  echo   �������ʣ�http://^<������IP^>:8765
 ) else (
-  echo   部署失败或已回滚，请查看上方日志（错误码 %RC%）
+  echo   ����ʧ�ܻ��ѻع�����鿴�Ϸ���־�������� %RC%��
 )
-echo   查看状态：python deploy.py status
-echo   回滚：    python deploy.py rollback
+echo   �鿴״̬��python deploy.py status
+echo   �ع���    python deploy.py rollback
 echo ============================================
 echo.
 pause
@@ -89,7 +89,7 @@ exit /b %RC%
 
 
 rem ============================================================
-rem  子程序：探测 Python（候选路径 + where 兜底）
+rem  �ӳ���̽�� Python����ѡ·�� + where ���ף�
 rem ============================================================
 :detect_py
 for %%P in (
@@ -111,7 +111,7 @@ exit /b 0
 
 
 rem ============================================================
-rem  子程序：探测 Node.js（候选路径 + where 兜底）
+rem  �ӳ���̽�� Node.js����ѡ·�� + where ���ף�
 rem ============================================================
 :detect_node
 for %%N in (

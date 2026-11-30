@@ -1,11 +1,11 @@
 @echo off
-chcp 65001 >nul
-title å°å†°ç¬¬ä¸€æ­¥ - å®‰è£…æœåŠ¡å™¨æœåŠ¡
+chcp 936 >nul
+title Ğ¡±ùµÚÒ»²½ - °²×°·şÎñÆ÷·şÎñ
 cd /d "%~dp0.."
 
 net session >nul 2>&1
 if errorlevel 1 (
-  echo [!] è¯·ç”¨ç®¡ç†å‘˜èº«ä»½è¿è¡Œæœ¬è„šæœ¬
+  echo [!] ÇëÓÃ¹ÜÀíÔ±Éí·İÔËĞĞ±¾½Å±¾
   pause
   exit /b 1
 )
@@ -23,7 +23,7 @@ if not defined PYW (
   where pythonw >nul 2>nul && set "PYW=pythonw"
 )
 if not defined PYW (
-  echo [!] æ²¡æ‰¾åˆ° pythonw.exeã€‚æœåŠ¡å™¨å»ºè®®æŠŠ Python è£…åˆ° C:\Program Files\Python3xx
+  echo [!] Ã»ÕÒµ½ pythonw.exe¡£·şÎñÆ÷½¨Òé°Ñ Python ×°µ½ C:\Program Files\Python3xx
   pause
   exit /b 1
 )
@@ -33,41 +33,41 @@ set "TASK_BOOT=XiaobingService_Boot"
 set "TASK_WATCH=XiaobingService_Watchdog"
 
 echo ============================================
-echo   å°å†°ç¬¬ä¸€æ­¥ Â· æœåŠ¡å™¨æœåŠ¡å®‰è£…
+echo   Ğ¡±ùµÚÒ»²½ ¡¤ ·şÎñÆ÷·şÎñ°²×°
 echo ============================================
 echo   Python : %PYW%
-echo   å®ˆæŠ¤è„šæœ¬: %DAEMON%
+echo   ÊØ»¤½Å±¾: %DAEMON%
 echo.
 
-echo æ¸…ç†æ—§ä»»åŠ¡...
+echo ÇåÀí¾ÉÈÎÎñ...
 schtasks /delete /tn "%TASK_BOOT%" /f >nul 2>&1
 schtasks /delete /tn "%TASK_WATCH%" /f >nul 2>&1
 
-echo æ³¨å†Œå¼€æœºè‡ªå¯ä»»åŠ¡ï¼ˆSYSTEM æƒé™ï¼Œæ— éœ€ç™»å½•ï¼‰...
+echo ×¢²á¿ª»ú×ÔÆôÈÎÎñ£¨SYSTEM È¨ÏŞ£¬ÎŞĞèµÇÂ¼£©...
 schtasks /create /tn "%TASK_BOOT%" /tr "\"%PYW%\" \"%DAEMON%\" --ensure" /sc onstart /ru SYSTEM /rl highest /f
 if errorlevel 1 (
-  echo [!] å¼€æœºä»»åŠ¡æ³¨å†Œå¤±è´¥
+  echo [!] ¿ª»úÈÎÎñ×¢²áÊ§°Ü
 ) else (
   echo   [OK] %TASK_BOOT%
 )
 
-echo æ³¨å†Œæ¯ 5 åˆ†é’Ÿè¡¥ç¼ºçœ‹é—¨ç‹—...
+echo ×¢²áÃ¿ 5 ·ÖÖÓ²¹È±¿´ÃÅ¹·...
 schtasks /create /tn "%TASK_WATCH%" /tr "\"%PYW%\" \"%DAEMON%\" --ensure" /sc minute /mo 5 /ru SYSTEM /rl highest /f
 if errorlevel 1 (
-  echo [!] çœ‹é—¨ç‹—ä»»åŠ¡æ³¨å†Œå¤±è´¥
+  echo [!] ¿´ÃÅ¹·ÈÎÎñ×¢²áÊ§°Ü
 ) else (
   echo   [OK] %TASK_WATCH%
 )
 
 echo.
-echo ç«‹å³æ‹‰èµ·ä¸€æ¬¡æœåŠ¡...
+echo Á¢¼´À­ÆğÒ»´Î·şÎñ...
 "%PYW%" "%DAEMON%" --ensure
 
 echo.
-echo å½“å‰ä»»åŠ¡çŠ¶æ€ï¼š
-schtasks /query /tn "%TASK_BOOT%" /fo list | findstr /i "TaskName Status çŠ¶æ€"
-schtasks /query /tn "%TASK_WATCH%" /fo list | findstr /i "TaskName Status çŠ¶æ€"
+echo µ±Ç°ÈÎÎñ×´Ì¬£º
+schtasks /query /tn "%TASK_BOOT%" /fo list | findstr /i "TaskName Status ×´Ì¬"
+schtasks /query /tn "%TASK_WATCH%" /fo list | findstr /i "TaskName Status ×´Ì¬"
 
 echo.
-echo å®Œæˆã€‚æ—¥å¿—æ–‡ä»¶åœ¨ server\_bridge.log ä¸ server\_collector.log
+echo Íê³É¡£ÈÕÖ¾ÎÄ¼şÔÚ server\_bridge.log Óë server\_collector.log
 pause
