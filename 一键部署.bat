@@ -6,7 +6,7 @@ cd /d "%~dp0"
 rem ============================================================
 rem  运维人员只需要双击这一个文件，全程自动完成：
 rem    1) 检测/安装运行环境（Python + Node.js，缺哪个自动装哪个）
-rem    2) deploy_in\ 里有安装包 → 一键部署；没有 → 从 GitHub 拉最新
+rem    2) 有本地安装包 → 离线部署；没有 → 尝试在线更新（失败自动降级本地包）
 rem    3) 解压 → 校验 → 备份 → 启动 → 健康检查，失败自动回滚
 rem  完成后服务在后台静默运行，内网电脑直接访问 http://<服务器IP>:8765
 rem ============================================================
@@ -62,12 +62,23 @@ echo   Python : %PY%
 if defined NODE ( echo   Node.js: %NODE% ) else ( echo   Node.js: [未检测到，采集器可能无法自动更新] )
 echo.
 
-rem 优先用 deploy_in 里的安装包；没有则从 GitHub 更新
+rem ---------- 智能选择安装包 ----------
+rem  优先 deploy_in\*.zip；其次当前目录下的 *.zip（用户手动放进来也能识别）
+set "PKG="
 if exist "deploy_in\*.zip" (
-  echo   检测到本地安装包，开始部署…
-  "%PY%" deploy.py deploy
+  for %%Z in (deploy_in\*.zip) do if not defined PKG set "PKG=%%Z"
+)
+if not defined PKG (
+  for %%Z in (*.zip) do if not defined PKG set "PKG=%%Z"
+)
+
+if defined PKG (
+  echo   检测到本地安装包：%PKG%
+  echo   开始离线部署…
+  "%PY%" deploy.py deploy --from "%PKG%"
 ) else (
-  echo   未检测到本地安装包，尝试从 GitHub 拉取最新版本…
+  echo   未检测到本地安装包，尝试在线拉取最新版本…
+  echo   ^(在线不可达时会自动改用本地包，不会卡死^)
   "%PY%" deploy.py update
 )
 
@@ -115,8 +126,12 @@ rem  子程序：探测 Node.js（候选路径 + where 兜底）
 rem ============================================================
 :detect_node
 for %%N in (
-  "%ProgramFiles%\nodejs\node.exe"
-  "%ProgramFiles(x86)%\nodejs\node.exe"
+  "%ProgramFiles%
+odejs
+ode.exe"
+  "%ProgramFiles(x86)%
+odejs
+ode.exe"
 ) do (
   if exist %%N if not defined NODE set "NODE=%%~N"
 )

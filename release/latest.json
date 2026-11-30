@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "1.14.5",
-  "package": "xiaobing-v1.14.5.zip",
-  "package_sha256": "318a43d2df4b687c53e5109f32d648df450daf5d72a074197f2fc5bbdacdb8ae",
-  "published_at": "2026-11-30T11:13:13",
-  "note": ""
+  "version": "1.14.6",
+  "package": "xiaobing-v1.14.6.zip",
+  "package_sha256": "fe3ade20feb36b480208985abe1c822a566bc992c3a33207032b2a063832ce81",
+  "published_at": "2026-11-30T14:38:27",
+  "note": "多源拉取+离线降级+内置种子包(含PACKAGE.sha256)"
 }
