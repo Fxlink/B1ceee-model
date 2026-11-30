@@ -121,23 +121,33 @@ exit /b 0
 rem ============================================================
 rem  子程序：下载文件（通用，带重试）
 rem ============================================================
+rem ============================================================
+rem  子程序：下载文件（通用，带重试）
+rem  优先用 PowerShell（Server 2016 必带），curl 作兜底
+rem ============================================================
 :do_download
 set "DL_RETRY=0"
 :dl_loop
 set /a DL_RETRY+=1
 echo        尝试下载（第 %DL_RETRY% 次，约 30MB，请稍候）…
-curl -L --connect-timeout 20 --max-time 300 -o "%INSTALLER%" "%DL_URL%"
-if not errorlevel 1 goto :dl_ok
+set "DL_PS=1"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ProgressPreference='SilentlyContinue'; try { Invoke-WebRequest -Uri '%DL_URL%' -OutFile '%INSTALLER%' -UseBasicParsing -TimeoutSec 180 } catch { exit 1 }"
+if errorlevel 1 set "DL_PS=0"
+if "%DL_PS%"=="1" goto :dl_check
+rem PowerShell 失败，尝试 curl 兜底
+curl -L --connect-timeout 20 --max-time 300 -o "%INSTALLER%" "%DL_URL%" >nul 2>nul
+
+:dl_check
+if not exist "%INSTALLER%" goto :dl_retry
+for %%S in ("%INSTALLER%") do if %%~zS LSS 1000000 goto :dl_retry
+echo        下载完成
+exit /b 0
+
+:dl_retry
 if %DL_RETRY% GEQ 3 goto :dl_fail
 echo        下载失败，3 秒后重试…
 ping -n 4 127.0.0.1 >nul
 goto :dl_loop
-
-:dl_ok
-if not exist "%INSTALLER%" goto :dl_fail
-for %%S in ("%INSTALLER%") do if %%~zS LSS 1000000 goto :dl_fail
-echo        下载完成
-exit /b 0
 
 :dl_fail
 echo        [!!] 下载失败。请检查网络，或手动下载后双击安装：
@@ -175,4 +185,3 @@ msiexec /i "%INSTALLER%" /qn /norestart
 set "RC=%ERRORLEVEL%"
 del "%INSTALLER%" >nul 2>nul
 exit /b %RC%
-
