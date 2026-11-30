@@ -11,7 +11,7 @@
 端口：8766（数据服务）；前端页面仍走 8765 或本服务静态托管
 """
 
-import os, re, json, time, struct, subprocess, threading, mimetypes, secrets
+import os, re, sys, json, time, struct, subprocess, threading, mimetypes, secrets
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.request import Request, urlopen
 from urllib.parse import urlparse, parse_qs, quote
@@ -1136,6 +1136,57 @@ def run_collector_now():
         return False, str(e)
 
 
+def _collector_running():
+    """判断采集器常驻进程是否真的在跑（读 status.json 的 pid 再 tasklist 探活）。"""
+    sp = os.path.join(ROOT, 'data', 'live', 'status.json')
+    if not os.path.exists(sp):
+        return False
+    try:
+        with open(sp, encoding='utf-8') as f:
+            st = json.load(f)
+        pid = st.get('pid')
+        if not pid or st.get('mode') != 'loop':
+            return False
+        o = subprocess.check_output(['tasklist', '/FI', 'PID eq %s' % pid],
+                                    **no_window_kwargs())
+        return str(pid) in o and 'node' in o.lower()
+    except Exception:
+        return False
+
+
+def _ensure_collector_once():
+    """拉起常驻采集器（走 start_daemon.py --collector，内部有 find_node 与去重）。"""
+    daemon = os.path.join(ROOT, 'server', 'start_daemon.py')
+    if not os.path.exists(daemon):
+        return
+    py = sys.executable or 'python'
+    log_path = os.path.join(ROOT, 'server', '_collector_watchdog.log')
+    try:
+        kw = no_window_kwargs()
+        kw.update(cwd=ROOT)
+        with open(log_path, 'a', encoding='utf-8', errors='replace') as lf:
+            lf.write('\n[%s] 看门狗拉起采集器\n' % time.strftime('%Y-%m-%d %H:%M:%S'))
+            lf.flush()
+            subprocess.Popen([py, daemon, '--collector'],
+                             stdout=lf, stderr=subprocess.STDOUT, **kw)
+    except Exception:
+        pass
+
+
+def collector_watchdog():
+    """数据服务内置的采集器看门狗线程：
+    只要服务在跑，就周期性检查采集器是否存活，不活自动拉起常驻采集器。
+    这样「服务在动，小冰实盘就自动跟着跑」，彻底摆脱对启动方式的依赖。"""
+    interval = 60
+    while True:
+        time.sleep(interval)
+        try:
+            if not _collector_running():
+                _ensure_collector_once()
+        except Exception:
+            pass
+
+
 def build_auction(extra_codes=None):
     """聚合 9:25 竞价快照 + 昨日身份，供前端竞价引擎打分。
 
@@ -1930,6 +1981,14 @@ if __name__ == '__main__':
                        'startedAt': time.strftime('%Y-%m-%d %H:%M:%S')}, f)
     except OSError:
         pass
+    # 内置采集器看门狗：服务在跑，就确保采集器常驻跟着跑（小冰实盘自动更新）
+    if os.name == 'nt':
+        try:
+            t = threading.Thread(target=collector_watchdog, daemon=True)
+            t.start()
+            print('采集器看门狗已启动（每 60 秒检查一次，缺了自动拉起）')
+        except Exception as e:
+            print('采集器看门狗启动失败：%s' % e)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
