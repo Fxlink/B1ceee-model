@@ -139,7 +139,7 @@ rem ============================================================
 set "INSTALLER=%TEMP%\node-lts-x64.msi"
 echo        下载 Node.js LTS 安装器…
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$ProgressPreference='SilentlyContinue'; try { Invoke-WebRequest -Uri 'https://nodejs.org/dist/latest-v22.x/node-v22.12.0-x64.msi' -OutFile '%INSTALLER%' -UseBasicParsing } catch { exit 1 }"
+  "$ProgressPreference='SilentlyContinue'; try { Invoke-WebRequest -Uri 'https://nodejs.org/dist/latest-v22.x/node-v22.23.5-x64.msi' -OutFile '%INSTALLER%' -UseBasicParsing } catch { exit 1 }"
 if errorlevel 1 exit /b 1
 echo        静默安装 Node.js（约 1-2 分钟，请稍候）…
 msiexec /i "%INSTALLER%" /qn /norestart
