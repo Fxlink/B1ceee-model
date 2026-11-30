@@ -1653,6 +1653,32 @@ const WATCH_GROUPS = [
   { key: 'weak', icon: '⚪', name: '现在别买，有票就减', desc: '教材前提不满足（含退潮 / 余温期空仓），或趋势向下、卖出信号已出。空仓正常' }
 ];
 
+/**
+ * 十日追龙 · 教材体检标签（2026-12-01 新增）
+ * ① 周期女王《翻倍个股的表现形式》：一升（>100%）/ 鱼身（30%~80%，可介入）/ 鱼尾（>80%，规避）/ 鱼头（<30%，刺多）
+ * ② 龙行刺《1期第5课》六条选股硬标准中可核对的项：15 元以下、流通盘小（十日榜只有总市值，按总市值口径标注）
+ *    —— 这两条在本机回测里方向相反（见下方提示），所以只做提示，不改变分组与结论。
+ */
+function rankLxsBadges(a) {
+  const rank = state.tenDayRank || null;
+  const row = rank && rank.top30 ? rank.top30.find(x => String(x.code) === String(a.code)) : null;
+  if (!row) return '';
+  const out = [];
+  const TBX = window.TEXTBOOK;
+  if (TBX && TBX.yisheng) {
+    const y = TBX.yisheng(row);
+    const short = y.doubled ? '一升' : y.zone === 'body' ? '鱼身' : y.zone === 'tail' ? '鱼尾' : y.zone === 'head' ? '鱼头' : '—';
+    const cls = y.doubled ? 'c-none' : (y.zone === 'body' ? 'c-buy' : (y.zone === 'tail' ? 'c-no' : 'c-wait'));
+    out.push(`<span class="wl-rank-badge ${cls}" title="${esc(y.text)}">${esc(short)}</span>`);
+  }
+  // 龙行刺硬标准体检（仅提示，不改结论）
+  const px = Number(row.price || 0);
+  const mc = Number(row.mktcapWan || 0) / 10000;   // 万元 → 亿元
+  if (px > 15) out.push(`<span class="wl-rank-badge c-wait" title="龙行刺《1期第7课》选股漏斗第3步：剔除价格>15元。本机回测该条件方向不明（胜率略降、均值略升），故只提示不否决。">价 ${px.toFixed(2)}>15</span>`);
+  if (mc > 50) out.push(`<span class="wl-rank-badge c-wait" title="龙行刺《1期第5课》：总市值 50 亿以下。本机回测中「流通≤35亿」被证伪（S级 n=5 胜率20% 均值-7.41%），故只提示不否决。">总市值 ${mc.toFixed(0)}亿</span>`);
+  return out.join('');
+}
+
 function watchRow(a) {
   const d = watchOneLiner(a);
   const band = scoreBand(a.score);
@@ -1670,8 +1696,9 @@ function watchRow(a) {
     : pq && pq.verdict === 'wait' ? '待确认'
       : d.canText || '';
   const pqTag = pq ? `<span class="wl-pq pq-${pq.verdict}">${pq.verdict === 'ok' ? '✅ 四条已核对' : pq.verdict === 'no' ? '⛔ 前提不满足' : '⏳ ' + pq.items.filter(i => i.state === 'unknown').length + ' 条待盘中确认'}</span>` : '';
+  const rankBadges = rankLxsBadges(a);
   return `<div class="wl-row" data-code="${a.code}">
-    <div class="wl-id"><b>${a.name}</b><small>${a.code} · ${a.sector || '—'}</small></div>
+    <div class="wl-id"><b>${a.name}</b><small>${a.code} · ${a.sector || '—'}</small>${rankBadges}</div>
     <div class="wl-diag t-${d.tone}"><span class="wl-can ${canCls}">${esc(badgeText)}</span>${esc(d.text)}${d.basis ? `<details class="wl-src"><summary>教材原文依据 · ${esc(d.basis.source)}</summary><div>${esc(d.basis.quote)}<br><small>出处：${esc(d.basis.file)}</small>${d.basis.limit ? `<br><small>边界：${esc(d.basis.limit)}</small>` : ''}</div></details>` : ''}${pqTag}</div>
     <div class="wl-sc">
       <span class="wl-bar"><i class="b-${band.key}" style="width:${Math.max(4, Math.min(100, a.score))}%"></i></span>
@@ -3017,6 +3044,20 @@ function auctionCard(c) {
   const isMainSector = c.sectorCount >= 5;
   const sectorBadge = isMainSector ? `<span class="sector-badge" title="庄主：前20占5只+连板梯队=主线">⭐主线</span>` : '';
 
+  // 龙行刺标签（2026-12-01）：身位 / 量能 / 教材漏斗体检 / 优先级
+  // 只做展示与标注，不改分数（回测证明：给连板/量能加分会把中庸票灌进 S 档，
+  // S 级均值会从 +0.68% 变成 -0.77%）。
+  const lxs = c.lxs || null;
+  const lxsBadges = lxs ? [
+    lxs.height ? `<span class="a-tag lxs-lbc" title="${esc(lxs.height.text)}">${esc(lxs.height.text.split('：')[0])}</span>` : '',
+    lxs.amount && lxs.amount.amountYi ? `<span class="a-tag lxs-amt" title="${esc(lxs.amount.text)}">昨日 ${lxs.amount.amountYi} 亿</span>` : '',
+    lxs.guard && lxs.guard.text ? `<span class="a-tag warn" title="${esc(lxs.guard.text)}">⚠ ${esc(lxs.guard.text.split('：')[0])}</span>` : '',
+    lxs.oneWord && lxs.oneWord.blocked ? '<span class="a-tag warn">⛔ 昨日一字·今日竞价不买</span>' : '',
+    lxs.priority ? `<span class="a-tag lxs-priority" title="${esc(lxs.priority)}">★ 首推</span>` : '',
+    lxs.funnel && lxs.funnel.hit && lxs.funnel.hit.length
+      ? `<span class="a-tag" title="${esc(lxs.funnel.text)}">漏斗提示 ${lxs.funnel.hit.length}</span>` : '',
+  ].join('') : '';
+
   // 大白话在前：先说能不能买、挂多少钱、买多少，专业指标收进折叠区
   const plainBlock = pl ? `
     <div class="pi-card can-${pl.can}">
@@ -3034,7 +3075,7 @@ function auctionCard(c) {
   <div class="auction-card ${gradeCls}">
     <div class="ac-head">
       <div>
-        <h4>${c.name} <span class="code">${c.code} · ${c.sector || '未分类'}${sectorBadge}</span>${expBadge}</h4>
+        <h4>${c.name} <span class="code">${c.code} · ${c.sector || '未分类'}${sectorBadge}</span>${expBadge}${lxsBadges}</h4>
         <div class="ac-price">
           竞价 <b class="${gapCls}">${c.aucPrice}</b>
           <span class="${gapCls}">${c.gap >= 0 ? '+' : ''}${c.gap.toFixed(2)}%</span>
@@ -3264,6 +3305,50 @@ function renderAuction() {
       }).join('')}
       ${mainSectors.length ? `<small class="sector-tip">⭐ = 主线板块（庄主：前20占5只+连板梯队=主线）</small>` : ''}
     </div>` : '';
+
+  // ── 教材上下文（2026-12-01 新增：庄主 + 周期女王细则落地到页面）──
+  // ① 空仓红线（庄主《超短择时》）：触发即今日一笔不做
+  const emptyHtml = (v.emptyHits || []).length ? `
+    <div class="av-emptyline">
+      <b>⛔ 空仓红线（庄主《超短择时》：先知道什么时候最不该做）</b>
+      ${v.emptyHits.map(h => `<div class="av-empty-item"><b>${esc(h.name)}</b> ${esc(h.text)}<br><small>${esc(h.cite || '')}</small></div>`).join('')}
+    </div>` : '';
+  // ② 前交易日领涨（周期女王《确认攻击》）：该盯哪一只
+  const lead = m.leader || v.leader;
+  const leadHtml = lead && lead.ok ? `
+    <div class="av-leader">
+      <b>👑 前交易日领涨：</b>${esc(lead.text)}
+      ${lead.ranking && lead.ranking.length > 1 ? `<small class="av-leader-list">涨停时间排序：${lead.ranking.map(x => esc(x.name) + ' ' + esc(x.firstTime)).join('　')}</small>` : ''}
+      <br><small>周期女王：「10日涨幅榜前10个中，前交易日涨停时间最早的那一个是领涨」——攻击阵型核心＝空间板＋前交易日领涨</small>
+    </div>` : '';
+  // ③ 进攻方向（庄主《如何推演预判》）：一字板定方向
+  const dir = m.direction || v.direction;
+  const dirHtml = dir && dir.ok ? `
+    <div class="av-direction">
+      <b>🎯 今日进攻方向：</b>${esc(dir.text)}
+      <br><small>${esc(dir.cite || '')}</small>
+    </div>` : '';
+  // ④ 教材仓位口径（周期女王《仓随势动》）
+  const posHtml = v.posText ? `<span class="av-poslimit">📊 教材仓位：${esc(v.posText)}</span>` : '';
+  // ⑤ 龙行刺上下文（2026-12-01 新增）：竞价三步验证 / 指数×题材四象限 / 情绪转折
+  const lxsVerify = m.verify || v.verify;
+  const lxsQuad = m.quadrant || v.quadrant;
+  const lxsTurn = m.turn || v.turn;
+  const lxsHtml = `
+    ${lxsVerify && lxsVerify.ok ? `
+      <div class="av-lxs ${lxsVerify.strong ? 'strong' : (lxsVerify.weak ? 'weak' : 'neutral')}">
+        <b>🔎 竞价三步验证（龙行刺《1期第10课》）</b> ${esc(lxsVerify.text)}
+        <br><small>${esc(lxsVerify.cite || '')}</small>
+      </div>` : ''}
+    ${lxsQuad && lxsQuad.ok ? `
+      <div class="av-lxs ${lxsQuad.empty ? 'weak' : 'neutral'}">
+        <b>🧭 指数×题材四象限（龙行刺《1期第3课》）</b> ${esc(lxsQuad.text)}
+        ${m.index ? `<br><small>上证指数 ${esc(m.index.name || '')} ${m.index.changePct >= 0 ? '+' : ''}${m.index.changePct}%</small>` : ''}
+      </div>` : (lxsQuad ? `<div class="av-lxs neutral"><b>🧭 指数×题材四象限</b> ${esc(lxsQuad.text)}</div>` : '')}
+    ${lxsTurn && lxsTurn.hits && lxsTurn.hits.length ? `
+      <div class="av-lxs neutral">
+        <b>🔄 情绪转折（龙行刺《2期第1课》）</b> ${esc(lxsTurn.text)}
+      </div>` : ''}`;
   
   verdictEl.innerHTML = `
     <div class="av-card lv-${v.level}">
@@ -3281,6 +3366,11 @@ function renderAuction() {
         <span><i>竞价高开占比</i><b>${m.breadth != null ? m.breadth + '%' : '—'}</b></span>
         <span><i>A 级可执行</i><b>${v.aCount} / ${v.execCount}</b></span>
       </div>
+      ${posHtml}
+      ${emptyHtml}
+      ${leadHtml}
+      ${dirHtml}
+      ${lxsHtml}
       ${v.notes.length ? `<ul class="av-notes">${v.notes.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       ${sectorHtml}
     </div>`;
@@ -4135,6 +4225,24 @@ function renderPapersim() {
     '<div class="ps-stat-v ' + esc(c.c) + '">' + esc(c.v) + '</div></div>').join('') +
     '</div>';
 
+  // ── 周期阶段控仓（周期女王《仓随势动》，2026-12-01）──────────────
+  // 小冰实盘按周期阶段限仓：退潮/余温/切割 = 0 成，确认攻击 = 7 成。
+  // 这里把当前阶段和对应仓位上限显式写出来，让人知道"为什么今天仓位这么小"。
+  const phaseInfo = state.cycleResult || null;
+  const psLimit = (typeof PS !== 'undefined' && PS.phaseLimit)
+    ? PS.phaseLimit(phaseInfo ? phaseInfo.phase : null) : null;
+  const cycleHtml = phaseInfo ? `
+    <div class="ps-cycle">
+      <span class="pc-badge">📊 ${esc(phaseInfo.name || phaseInfo.phase)}</span>
+      <span class="pc-limit">${esc(psLimit ? psLimit.text : '')}</span>
+      <small>周期女王《仓随势动》：「弱势取势止于三分，强势取势止于七分」；「永远给自己留有活路」</small>
+    </div>` : `
+    <div class="ps-cycle ps-cycle-unknown">
+      <span class="pc-badge">📊 周期未接入</span>
+      <span class="pc-limit">${esc(psLimit ? psLimit.text : '')}</span>
+      <small>系统没取到当日周期判定，按最保守处理，不替你假设安全</small>
+    </div>`;
+
   // 当前持仓表
   let posHtml = '';
   if (held.length) {
@@ -4175,7 +4283,10 @@ function renderPapersim() {
         '<td>' + esc(t.price) + '</td>' +
         '<td>' + esc(t.shares) + '</td>' +
         '<td>¥' + (Number(t.amount) || 0).toLocaleString('zh-CN') + '</td>' +
-        '<td class="ps-reason">' + esc(t.reason || '') + '</td>' +
+        '<td class="ps-reason">' + esc(t.reason || '') +
+          (t.cycle ? '<br><small class="ps-basis">📖 ' + esc(t.cycle) + '</small>' : '') +
+          (t.posLimit ? '<br><small class="ps-basis">仓位上限：' + esc(t.posLimit) + '</small>' : '') +
+        '</td>' +
         '<td>¥' + (Number(t.cashAfter) != null ? Number(t.cashAfter).toLocaleString('zh-CN') : '—') + '</td>' +
         '</tr>';
     }).join('');
@@ -4187,9 +4298,10 @@ function renderPapersim() {
       '<div class="ps-empty">暂无操作。9:30 后若出现符合战法的标的会自动模拟买入。</div></div>';
   }
 
-  host.innerHTML = statHtml + posHtml + tradeHtml + renderReview(d) +
+  host.innerHTML = statHtml + cycleHtml + posHtml + tradeHtml + renderReview(d) +
     '<div class="ps-note">T+1：当天买入当天不能卖，止损价是次日开盘执行线。' +
-    '模拟交易复用当日 9:25 竞价信号，只在有真实信号 + 真实报价时才记账，不生成不存在的交易。</div>';
+    '模拟交易复用当日 9:25 竞价信号，只在有真实信号 + 真实报价时才记账，不生成不存在的交易。' +
+    '仓位受周期阶段约束（周期女王《仓随势动》），每笔买入都记录当时的教材依据。</div>';
 }
 
 /**

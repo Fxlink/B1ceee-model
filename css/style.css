@@ -693,6 +693,39 @@ body.float-mode{font-size:12px;min-width:520px;min-height:420px}
 .av-sectors .sector-normal{background:#f1f4f8;color:#3b4a60}
 .av-sectors .sector-tip{width:100%;font-size:10px;color:#8a95a5;margin-top:4px}
 
+/* ── 教材上下文（庄主 + 周期女王，2026-12-01）───────────────────── */
+/* 空仓红线：庄主《超短择时》——先知道什么时候最不该做 */
+.av-emptyline{margin-top:10px;padding:9px 11px;border-radius:6px;background:#fdeeee;border:1px solid #f3c9c4}
+.av-emptyline>b{display:block;font-size:11.5px;color:#b3372b;margin-bottom:5px}
+.av-empty-item{font-size:11px;color:#5a3a38;line-height:1.7;padding:3px 0}
+.av-empty-item b{color:#b3372b;margin-right:4px}
+.av-empty-item small{color:#9b7d7a;font-size:10px}
+/* 前交易日领涨：周期女王《确认攻击》 */
+.av-leader{margin-top:10px;padding:9px 11px;border-radius:6px;background:#fff8e6;border:1px solid #f0dfb4;font-size:11.5px;color:#5a4a20;line-height:1.7}
+.av-leader>b{color:#a8791b;margin-right:4px}
+.av-leader small{color:#8a7a55;font-size:10px}
+.av-leader-list{display:block;margin:3px 0;color:#7a6a3f}
+/* 进攻方向：庄主《如何推演预判》 */
+.av-direction{margin-top:10px;padding:9px 11px;border-radius:6px;background:#eaf4fd;border:1px solid #c8dff5;font-size:11.5px;color:#2a4a6a;line-height:1.7}
+.av-direction>b{color:#1f5f9e;margin-right:4px}
+.av-direction small{color:#6a86a5;font-size:10px}
+/* 龙行刺上下文（竞价三步验证 / 指数×题材四象限 / 情绪转折） */
+.av-lxs{margin-top:10px;padding:9px 11px;border-radius:6px;font-size:11.5px;line-height:1.7}
+.av-lxs>b{margin-right:4px}
+.av-lxs small{font-size:10px;opacity:.75}
+.av-lxs.strong{background:#eaf5ef;border:1px solid #bfe3cd;color:#24603f}
+.av-lxs.strong>b{color:#1d7a4d}
+.av-lxs.weak{background:#fdeeee;border:1px solid #f3c9c9;color:#8a3030}
+.av-lxs.weak>b{color:#c0392b}
+.av-lxs.neutral{background:#f4f6f9;border:1px solid #dde3ec;color:#44506a}
+.av-lxs.neutral>b{color:#5a6a8a}
+/* 个股龙行刺标签 */
+.a-tag.lxs-lbc{background:#eef3fb;border-color:#c6d6ee;color:#2a4a6a}
+.a-tag.lxs-amt{background:#f0f7f0;border-color:#cbe3cb;color:#2f5c33}
+.a-tag.lxs-priority{background:#fdeee6;border-color:#f6cdb2;color:#a8471c;font-weight:700}
+/* 教材仓位口径 */
+.av-poslimit{display:inline-block;margin-top:10px;padding:3px 9px;border-radius:4px;background:#f1f4f8;color:#3b4a60;font-size:11px}
+
 /* 周期状态徽章 */
 .av-phase{display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:6px 10px;border-radius:6px;font-size:12px;font-weight:600}
 .av-phase .ph-emoji{font-size:16px}
@@ -942,6 +975,12 @@ body.float-mode{font-size:12px;min-width:520px;min-height:420px}
 .wl-pq{display:inline-block;margin-left:8px;font-size:10px;padding:1px 6px;border-radius:3px;white-space:nowrap}
 .wl-pq.pq-ok{background:#fbeceb;color:#b3372b}
 .wl-pq.pq-no{background:#eef1f5;color:#5b6b82}
+/* 十日追龙 · 教材体检标签（鱼身/鱼尾/一升 + 龙行刺硬标准提示） */
+.wl-rank-badge{display:inline-block;margin:2px 4px 0 0;font-size:10px;padding:1px 5px;border-radius:3px;white-space:nowrap;border:1px solid transparent}
+.wl-rank-badge.c-buy{background:#fdeceb;color:#b3372b;border-color:#f2cdc9}
+.wl-rank-badge.c-wait{background:#fdf6e3;color:#8a6d1f;border-color:#f0e0b8}
+.wl-rank-badge.c-no{background:#eef1f5;color:#5b6b82;border-color:#dde3ec}
+.wl-rank-badge.c-none{background:#efe9f7;color:#5c4680;border-color:#ddd0ef}
 .wl-pq.pq-wait{background:#fff4dc;color:#8a6415}
 .wl-sc{display:flex;align-items:center;gap:6px}
 .wl-bar{flex:1;height:6px;background:#eef1f5;border-radius:3px;overflow:hidden;min-width:44px}
@@ -1732,6 +1771,13 @@ body.float-mode{font-size:12px;min-width:520px;min-height:420px}
 /* ============ 小冰实盘 · 模拟交易 ============ */
 .ps-loading{color:var(--muted);font-size:13px;padding:20px 4px}
 .ps-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+/* 周期阶段控仓条（周期女王《仓随势动》，2026-12-01） */
+.ps-cycle{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-6px 0 16px;padding:9px 12px;border-radius:6px;background:#f6f8fb;border:1px solid var(--line)}
+.ps-cycle-unknown{background:#fdf6ec;border-color:#f0dfc4}
+.ps-cycle .pc-badge{font-size:12px;font-weight:700;color:var(--text);background:#fff;border:1px solid var(--line);border-radius:4px;padding:2px 9px}
+.ps-cycle .pc-limit{font-size:11.5px;color:#3b4a60}
+.ps-cycle small{font-size:10px;color:var(--muted);flex-basis:100%}
+.ps-basis{color:#7a8698;font-size:10px;line-height:1.6;display:inline-block;margin-top:2px}
 .ps-stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow)}
 .ps-stat-k{font-size:12px;color:var(--muted);margin-bottom:6px}
 .ps-stat-v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}

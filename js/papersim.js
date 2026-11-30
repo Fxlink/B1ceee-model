@@ -28,6 +28,12 @@
 })(typeof self !== 'undefined' ? self : this, function (AO) {
   'use strict';
 
+  var TB = (typeof window !== 'undefined' && window.TEXTBOOK) ? window.TEXTBOOK
+    : (typeof require === 'function' ? require('./textbook.js') : null);
+  /** 龙行刺《龙头猎手交易体系》细则引擎：五阶段仓位、连板高度、量能 */
+  var LXS = (typeof window !== 'undefined' && window.LXS) ? window.LXS
+    : (typeof require === 'function' ? require('./textbook_lxs.js') : null);
+
   var INIT_CAPITAL = 100000;         // 本金 10 万
   var STOP_RATE = 0.965;             // 止损线 = 买入价 × 0.965（与 AO 一致：-3.5%）
   var T_OPEN = 93000;                // 9:30:00 连续竞价开始
@@ -93,19 +99,39 @@
       code: String(p.code), name: p.name, grade: j.grade, score: j.score,
       gap: j.gap, aucPrice: px, orderLow: lo, orderHigh: hi,
       stop: stop, lu: num(p.lu, num(p.limitUp, 0)),
-      why: j.why, reasons: j.reasons || []
+      why: j.why, reasons: j.reasons || [],
+      // ── 教材依据（庄主 + 周期女王），随信号带下来 ──
+      expectation: p.expectation || null,   // 庄主《短线预期与超预期》超预期判定
+      resonance: p.resonance || null,       // 庄主《第四讲》竞价三要素共振
+      relay: (TB && TB.relayPath) ? TB.relayPath(p) : null,  // 庄主《稳健打板圣经》接力路径
+      heightBlocked: !!p.heightBlocked,
+      // ── 龙行刺依据（v3.3）────────────────────────────────
+      lxs: p.lxs || null
     };
   }
 
   /**
    * 计算模拟买入股数与金额。
-   * 仓位：S 级 20%、A 级 10%（与 AO.build 一致）；按买入价中值取整到 100 股。
-   * 可用资金不足时按整手下调，买不起就不买（不生成负资金/零股）。
+   * 仓位口径（v3.2 教材化）：
+   *   基准仓位 S 级 20% / A 级 10%（与 AO.build 一致）；
+   *   再乘以「周期阶段仓位上限系数」（周期女王《仓随势动》：弱势取势止于三分、强势止于七分、
+   *   永不满仓；退潮/余温/切割/冰点 = 0 成，空仓）。
+   *   阶段上限：confirm 70% 总仓 / 单票 40%；yunhua 30% / 单票 20%；
+   *              ice 5%；retreat/cut/yuwin = 0（直接不买）。
+   * 按买入价中值取整到 100 股。可用资金不足时按整手下调，买不起就不买。
    */
-  function size(pl, available, cap) {
+  function size(pl, available, cap, phase) {
     var pct = pl.grade === 'S' ? 0.20 : 0.10;
     var mid = (num(pl.orderLow, 0) + num(pl.orderHigh, 0)) / 2;
-    var budget = Math.min(available, cap * pct);
+    var limit = phaseLimit(phase);
+
+    // 周期阶段禁止出手 → 不买（教材：退潮期最好的方式是空仓）
+    if (limit.pct <= 0) return null;
+
+    // limit.pct / limit.per 都是「百分数」（如 70 = 70%），换算成小数再乘本金。
+    var pctTotal = limit.pct / 100;      // 该阶段总仓位上限
+    var pctPer = limit.per / 100;        // 该阶段单票仓位上限
+    var budget = Math.min(available, cap * pct, cap * pctPer, cap * pctTotal);
     if (!mid || mid <= 0) return null;
     var shares = Math.floor(budget / mid / 100) * 100;
     if (shares < 100) return null;           // 一手都买不起 → 不买
@@ -115,7 +141,42 @@
       if (shares < 100) return null;
       amount = r2(shares * mid);
     }
-    return { shares: shares, amount: amount, price: r2(mid), positionPct: pct };
+    return { shares: shares, amount: amount, price: r2(mid), positionPct: pct,
+      posLimit: limit.text, basePct: pct };
+  }
+
+  /** 周期女王六阶段 → 龙行刺五阶段 的对照（只映射两边都有意义的阶段） */
+  var LXS_PHASE_MAP = {
+    confirm: 'confirm',        // 确认攻击 → 主线确认期
+    yunhua: 'chaos',           // 运化攻击 → 轮动混沌期
+    accelerate: 'accelerate',  // 主线加速期
+    climax: 'climax'           // 主线高潮期
+    // ice / retreat / cut / yuwin 在龙行刺五阶段里没有对应（都是 0 成，周期女王更严，无需对照）
+  };
+
+  /**
+   * 周期阶段 → 仓位上限（周期女王《仓随势动》）
+   * 没传阶段时按「阶段不明 = 最多 1 成试错」处理，不假设安全。
+   *
+   * v3.3 叠加龙行刺《1期第3课》「龙头五阶段与对应操作」：
+   *   周期女王给「现在处于哪个阶段」，龙行刺给「这个阶段该做什么、几成仓」。
+   *   两个口径**取更严的一个**（min），谁更保守听谁的。
+   *   龙行刺没有对应阶段的（如冰点/退潮/切割/余温），一律以周期女王口径为准，不擅自调低。
+   */
+  function phaseLimit(phase) {
+    var base = (TB && TB.positionLimit) ? TB.positionLimit(phase)
+      : { pct: 10, per: 10, text: '阶段不明：最多 1 成试错（看不懂的阶段不做）' };
+    if (!LXS || !LXS.dragonPhase) return base;
+    var lxsPhase = LXS_PHASE_MAP[phase];
+    if (!lxsPhase) return base;                 // 龙行刺无对应阶段 → 不动
+    var d = LXS.dragonPhase(lxsPhase);
+    if (!d || !d.ok) return base;
+    if (d.pct < base.pct) {
+      return { pct: d.pct, per: Math.min(base.per, d.pct),
+        text: base.text + '；龙行刺五阶段【' + d.name + '】更严 → 按 ' + d.pct + '% 执行（' + d.act + '）' };
+    }
+    return { pct: base.pct, per: base.per,
+      text: base.text + '；龙行刺五阶段【' + d.name + '】' + d.act };
   }
 
   /**
@@ -125,7 +186,7 @@
    *   acct    账户状态 { capital, cash, positions, trades, ... }（引擎只读必要字段，不直接写盘）
    *   signal  当日竞价信号（signals.jsonl 的一行，含 picks）
    *   quotes  code -> 实时报价 { price, open, high, low, preClose, changePct }
-   *   ctx     { now, date, capital }
+   *   ctx     { now, date, capital, phase（周期阶段 key）, phaseName }
    *
    * 返回：{ actions, cash, positions, trades }
    *   actions  本轮新产生的动作 [{type:'buy'|'sell'|'skip'|'hold', ...}]
@@ -149,6 +210,13 @@
       return { actions: [], cash: cash, positions: positions, trades: trades,
                phase: ph, date: date, capital: cap, note: ph.label };
     }
+
+    // ── 周期阶段 → 仓位上限（周期女王《仓随势动》）──────────────────
+    // 教材：弱势取势止于三分，强势取势止于七分；退潮/余温/切割 = 0 成，空仓休息。
+    var limit = phaseLimit(ctx.phase);
+    var cycleNote = ctx.phase
+      ? ('周期阶段：' + (ctx.phaseName || ctx.phase) + ' → ' + limit.text)
+      : ('未接入周期阶段判定 → ' + limit.text + '（不替你假设安全）');
 
     // ---- 1) 先处理卖出：T+1，只能卖「买入日期 < 今日」的持仓 ----
     //     卖出条件（次日开盘执行线）：
@@ -230,10 +298,35 @@
       if (holdingCodes[code]) continue;        // 去重：同一信号不重复买
       // 买入窗口约束：过了 10:30 一律不开新仓（早盘买点只在 9:25–10:30）
       if (!ph.canBuy) continue;
-      // 单日回撤停手：当日账户浮亏达 -5%，停止开新仓，只做持仓管理（庄主「定义风险」）
+
+      // ── 风控优先级 1：单日回撤停手（庄主「定义风险」：先想风险，不是盈利）──
+      //   必须在周期仓位/总仓校验之前：回撤停手是账户级红线，
+      //   仓位上限只是单次下单约束，回撤触顶时任何理由都不该再开新仓。
       if (dailyDrawdown({ capital: cap, cash: cash, positions: positions }, quotes) <= DAILY_DRAWDOWN_LIMIT) {
         actions.push({ type: 'skip', date: date, at: hhmm(now), code: code, name: it.pl.name,
           reason: '当日回撤已达 -5% 停手线，停止开新仓（只做持仓管理）' });
+        continue;
+      }
+
+      // ── 周期阶段红线：退潮/余温/切割/冰点 → 0 成，直接不买 ──
+      if (limit.pct <= 0) {
+        actions.push({ type: 'skip', date: date, at: hhmm(now), code: code, name: it.pl.name,
+          reason: cycleNote + ' —— 教材规定该阶段空仓，不开新仓' });
+        continue;
+      }
+      // ── 总仓位占用校验：该阶段总仓上限（周期女王：弱势三分、强势七分、永不满仓）──
+      var heldValue = 0;
+      positions.forEach(function (p) {
+        if (p && !p.sold) {
+          var q = quotes && quotes[p.code];
+          var cur = q ? num(q.price, 0) : num(p.buy, 0);
+          heldValue += (cur || 0) * num(p.shares, 0);
+        }
+      });
+      if (heldValue >= cap * (limit.pct / 100)) {
+        actions.push({ type: 'skip', date: date, at: hhmm(now), code: code, name: it.pl.name,
+          reason: '总仓位已到该阶段上限（' + limit.text + '，当前约 '
+            + r2(heldValue / cap * 100) + '%），不再加仓' });
         continue;
       }
       // 一字板 / 封死涨停买不进：现价封死在涨停价附近，模拟里也买不进去，跳过
@@ -248,8 +341,25 @@
           continue;
         }
       }
-      var s = size(it.pl, cash, cap);
-      if (!s) continue;                        // 资金不足 / 买不起整手 → 跳过
+      var s = size(it.pl, cash, cap, ctx.phase);
+      if (!s) continue;                        // 资金不足 / 买不起整手 / 阶段限仓 → 跳过
+
+      // 教材依据快照：记进持仓与流水，事后能回头验证「当时为什么买」
+      var basis = {
+        cycle: cycleNote,
+        posLimit: limit.text,
+        grade: it.pl.grade,
+        expectation: it.pl.expectation || null,
+        resonance: it.pl.resonance || null,
+        relay: it.pl.relay || null,
+        // ── 龙行刺依据（v3.3）──────────────────────────────
+        lxsHeight: (it.pl.lxs && it.pl.lxs.height) || null,   // 连板高度（回测同向）
+        lxsAmount: (it.pl.lxs && it.pl.lxs.amount) || null,   // 昨日量能（回测同向）
+        lxsFunnel: (it.pl.lxs && it.pl.lxs.funnel) || null,   // 教材漏斗体检（仅提示）
+        lxsOneWord: (it.pl.lxs && it.pl.lxs.oneWord) || null, // 昨日一字 → 不买
+        lxsExpect: (it.pl.lxs && it.pl.lxs.expect) || null,   // 分歧节点→高度预期
+        reasons: it.pl.reasons || []
+      };
 
       var pos = {
         code: code, name: it.pl.name, grade: it.pl.grade, score: it.pl.score,
@@ -257,6 +367,8 @@
         buy: s.price, shares: s.shares, amount: s.amount,
         stop: it.pl.stop, lu: it.pl.lu,
         positionPct: s.positionPct,
+        cycle: ctx.phase || null, cycleName: ctx.phaseName || null,
+        basis: basis,
         why: it.pl.why, reasons: it.pl.reasons,
         sold: false, sellPrice: null, sellAt: null, sellDate: null,
         sellReason: null, pnl: null, pnlPct: null
@@ -269,6 +381,7 @@
         type: 'buy', date: date, at: hhmm(now), code: code, name: it.pl.name,
         price: s.price, shares: s.shares, amount: s.amount,
         reason: (it.pl.why || '') + '（' + (it.pl.reasons && it.pl.reasons[0] ? it.pl.reasons[0] : '小冰第一步战法') + '）',
+        cycle: cycleNote, posLimit: limit.text, basis: basis,
         cashAfter: cash
       };
       trades.push(trBuy);
@@ -427,6 +540,7 @@
     DAILY_DRAWDOWN_LIMIT: DAILY_DRAWDOWN_LIMIT,
     MAIN_PREFIX: MAIN_PREFIX,
     phase: phase,
+    phaseLimit: phaseLimit,
     plan: plan,
     size: size,
     tick: tick,

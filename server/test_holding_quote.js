@@ -48,7 +48,17 @@ function q600227(price, chg) {
 }
 
 console.log('\n[1] 没有行情：不许伪造 0 元盈亏、不许假满仓');
-const h1 = [{ code: '600227', name: '赤天化', quantity: 500, cost: 3.41, stop: 3.296, grade: 'A', addedAt: '2026-11-26' }];
+// T+1 判定用的是「真实当天」，所以这里的 addedAt 必须跟着当天走，
+// 不能写死日期（写死后测试跨天就必然失败——2026-12-01 修掉了这个腐烂问题）。
+const TODAY = (function () {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+})();
+const YESTERDAY = (function () {
+  const d = new Date(); d.setDate(d.getDate() - 1);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+})();
+const h1 = [{ code: '600227', name: '赤天化', quantity: 500, cost: 3.41, stop: 3.296, grade: 'A', addedAt: TODAY }];
 let r = run(h1, {});
 let s = r.summary, row = r.rows[0];
 eq(s.totalMarketValue, null, '持仓市值 = null（前端显示「待行情」）');
@@ -90,7 +100,7 @@ ok(/跌破止损线/.test(row.recommendation.reasons.join(' ')), '理由写清�
 ok(/T\+1/.test(row.recommendation.reasons[0]), 'T+1 时第一条理由说明今天不能卖', row.recommendation.reasons[0]);
 
 // 非 T+1（昨天买的）→ 可以直接止损
-const hOld = [Object.assign({}, h1[0], { addedAt: '2026-11-25' })];
+const hOld = [Object.assign({}, h1[0], { addedAt: YESTERDAY })];
 r = run(hOld, q600227(3.20, -0.93));
 row = r.rows[0];
 eq(row.recommendation.action, '止损', '非 T+1 时直接给「止损」');

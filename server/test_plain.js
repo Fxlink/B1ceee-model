@@ -57,6 +57,12 @@ const res = vm.runInContext(`
   const pick = all.find(x => x.grade === 'A' && x.buyable) || all.find(x => x.buyable);
   const oneWord = all.find(x => x.limitUp > 0 && x.aucPrice >= x.limitUp - 0.005);
   const lowGap = all.find(x => x.gap < 1 && !(x.limitUp > 0 && x.aucPrice >= x.limitUp - 0.005));
+  // 铁律：可买票必须全是主板（账户硬约束）
+  const MAIN = ['600','601','603','605','000','001','002','003'];
+  const buyables = all.filter(x => x.buyable);
+  const nonMainBuyable = buyables.filter(x => MAIN.indexOf(String(x.code).slice(0,3)) < 0);
+  // 大白话层不依赖「恰好有一只可买票」：改用任意一只主板票做样本
+  const mainSample = all.find(x => MAIN.indexOf(String(x.code).slice(0,3)) >= 0 && x.ystatus === 'limit_up');
 
   const p1 = pick ? PLAIN.item(pick, 100000) : null;
   const p2 = oneWord ? PLAIN.item(oneWord, 100000) : null;
@@ -66,6 +72,10 @@ const res = vm.runInContext(`
   ({
     hasPick: !!pick, hasOne: !!oneWord, hasLow: !!lowGap,
     pickName: pick ? pick.name : null,
+    buyableCount: buyables.length,
+    nonMainBuyableCount: nonMainBuyable.length,
+    mainSampleName: mainSample ? mainSample.name : null,
+    mainPlain: mainSample ? PLAIN.item(mainSample, 100000) : null,
     p1: p1 && { can: p1.can, canText: p1.canText, head: p1.head, steps: p1.steps,
       lots: p1.sizing.lots, shares: p1.sizing.shares, cost: p1.sizing.cost,
       loss: p1.sizing.loss, gain: p1.sizing.gain, stop: p1.stop, target: p1.target,
@@ -76,7 +86,11 @@ const res = vm.runInContext(`
   })
 `, sandbox);
 
-check('样例数据里有 A 级可买票', res.hasPick, res.pickName || 'none');
+check('样例数据里有 A 级可买票或主板样本', res.hasPick || !!res.mainSampleName, res.pickName || res.mainSampleName || 'none');
+// 铁律校验：可买票必须全是主板（2026-12-01 修复：评分引擎漏了主板过滤，
+// 创业板票 301313 曾被打成 S 级并标 buyable，到执行器才被拦，页面却显示"可买"）
+check('可买票全部是主板（账户硬约束）', res.nonMainBuyableCount === 0,
+  '可买 ' + res.buyableCount + ' 只，其中非主板 ' + res.nonMainBuyableCount + ' 只');
 if (res.p1) {
   console.log('--- 大白话样例：' + res.pickName + ' ---');
   console.log(res.p1.head);

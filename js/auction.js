@@ -24,7 +24,12 @@
  * 5) 止损：统一 -3.5%。原来低开区用「昨收×1.001」，gap 1-2% 时止损距离
  *    只剩 1.4%，59.5% 的样本一买就贴损，胜率被压到 20%。
  * 6) 卖出：账户 T+1，买入当日不能卖，一律次日开盘卖（见 js/live.js）。
- *    T+1 回测：S 级 +1.19%（样本外 +1.71%）、A 级 -0.08%、B 级 -0.42%、全部 -0.55%。
+ *    T+1 回测（现行引擎口径，20251125~20261120，1239 笔可买样本）：
+ *      S 级 64 笔 均值 +0.68% 胜率 54.7%（样本外 35 笔 +0.58% / 62.9%）
+ *      A 级 171 笔 均值 -0.20%；S+A 合计 235 笔 +0.04%；全部可买 1239 笔 -0.69%
+ *      —— 只有 S 级是正期望，且 S 级内部的 alpha 几乎全在「连板≥3」（15 笔 +2.71%）。
+ *    ⚠️ 2026-12-01：旧版本的「S 级 +1.19% / 60.9%」来自 gap 1%~8% 且不带教材引擎的旧引擎，
+ *      已无法复现且高估战绩，已改为上列现行值（详见 BACKTEST_BASE 注释）。
  *    旧 T+0 口径「当日了结 +0.49%」与账户不符，只保留作对照，不作决策依据。
  *
  * 能自动量化的：竞价高开幅度、竞价额/昨日成交额、竞价换手、未匹配买量、
@@ -33,28 +38,60 @@
  *   这部分必须自己盯竞价分时图。
  */
 
-const AUCTION_VERSION = '3.0.0';
+const AUCTION_VERSION = '3.3.0';
+
+/** 教材细则引擎（庄主 + 周期女王）：只提供「能不能做」的边界与可复用细则 */
+const TB = (typeof window !== 'undefined' && window.TEXTBOOK) ? window.TEXTBOOK
+  : (typeof require === 'function' ? require('./textbook.js') : null);
+/** 板别判定（「我只能买主板」的唯一出处，见 js/board.js） */
+const BOARD = (typeof window !== 'undefined' && window.BOARD) ? window.BOARD
+  : (typeof require === 'function' ? require('./board.js') : null);
+/** 龙行刺《龙头猎手交易体系》细则引擎：连板高度、量能、漏斗体检、四象限、竞价三步验证 */
+const LXS = (typeof window !== 'undefined' && window.LXS) ? window.LXS
+  : (typeof require === 'function' ? require('./textbook_lxs.js') : null);
+
+/** 是否主板（沪 600/601/603/605 · 深 000/001/002/003）。取不到判定器时按「不可买」处理，不放行。 */
+function aIsMain(code) {
+  if (BOARD && BOARD.isMain) return !!BOARD.isMain(code);
+  if (BOARD && BOARD.boardOf) return BOARD.boardOf(code) === 'main';
+  // 兜底：直接按代码前缀判定（与 board.js 口径一致）
+  const p = String(code || '').replace(/[^0-9]/g, '').slice(0, 3);
+  return ['600', '601', '603', '605', '000', '001', '002', '003'].indexOf(p) >= 0;
+}
 
 /** 回测得出的历史基准，用于界面提示（不是承诺，是同一套条件在过去 240 天的统计） */
 const BACKTEST_BASE = {
   window: '2025-11-25 ~ 2026-11-20',
   days: 240,
-  // S 级 = A 级里昨日已 2 板及以上（强中强）
+  // ⚠️ 2026-12-01 重新生成：旧数字（64 笔 / 胜率 50.0% / 均值 +2.22%）来自
+  //    「引擎口径 = gap 1%~8%、不带教材引擎」的旧版本，已无法复现，且高估了战绩。
+  //    下面是**现行引擎**（gap 3%~5%、带教材引擎与龙行刺引擎）的 T+1 口径实测值，
+  //    来源 data/auction-backtest-t1-result.json（可用 server/backtest_auction_t1.js 复现）。
+  // S 级 = 总分≥82 且昨日已 2 板及以上（强中强）
   sLevel: {
-    trades: 64, winRate: 50.0, avgRet: 2.22, plRatio: 2.22, t: 2.57,
-    outTrades: 28, outWinRate: 50.0, outAvgRet: 1.56,
-    realisticRet: 1.93, pessimisticRet: 0.43,
+    trades: 64, winRate: 54.7, avgRet: 0.68, plRatio: 0.84, t: 0.65,
+    outTrades: 35, outWinRate: 62.9, outAvgRet: 0.58,
   },
-  // A 级 = 首板里的高分票（不含 S）
+  // A 级 = 高分但未进 S 档（含 2 板以外的首板）
   aLevel: {
-    trades: 133, winRate: 42.1, avgRet: 0.77, plRatio: 1.89, t: 1.52,
-    outTrades: 61, outWinRate: 45.9, outAvgRet: 1.10,
-    realisticRet: 0.49, pessimisticRet: -0.97,
+    trades: 171, winRate: 41.5, avgRet: -0.20, plRatio: 1.08, t: -0.13,
   },
   // S+A 合计
-  topLevel: { trades: 197, winRate: 44.7, avgRet: 1.24, t: 2.79, realisticRet: 0.96, pessimisticRet: -0.52 },
-  abLevel: { trades: 701, winRate: 42.2, avgRet: 0.80 },
-  outSample: { aTrades: 89, aWinRate: 47.2, aAvgRet: 1.25, t: 1.97, abWinRate: 44.3 },
+  topLevel: { trades: 235, winRate: 45.1, avgRet: 0.04, t: 0.08 },
+  abLevel: { trades: 706, winRate: 43.9, avgRet: -0.12 },
+  // 全部可买（主板非ST）—— 负期望，证明「不是所有能买的都值得买」
+  allBuyable: { trades: 1239, winRate: 42.2, avgRet: -0.69, t: -3.47 },
+  // 龙行刺连板高度分档（全部可买样本内，n 较小，仅供标注参考）
+  byLbc: {
+    首板: { trades: 1049, winRate: 42.5, avgRet: -0.53 },
+    '2板': { trades: 136, winRate: 35.3, avgRet: -1.97 },
+    '3板': { trades: 32, winRate: 43.8, avgRet: -1.92 },
+    '4板': { trades: 16, winRate: 68.8, avgRet: 1.55 },
+    '5板以上': { trades: 6, winRate: 66.7, avgRet: 2.33 },
+  },
+  // S 级内部再按连板拆：alpha 几乎全在「连板≥3」
+  sLevelLbc3: { trades: 15, winRate: 66.7, avgRet: 2.71 },
+  outSample: { sTrades: 35, sWinRate: 62.9, sAvgRet: 0.58 },
   perDay: 0.82,
   sPerDay: 0.27,
   // 实战可行性（server/backtest_auction_risk.js）
@@ -142,7 +179,7 @@ function scoreIdentity(it, out) {
   return s;
 }
 
-/** 竞价价格分：高开幅度落在哪一档（v2 甜点区 4%~7%，依据 240 天回测） */
+/** 竞价价格分：高开幅度落在哪一档（v3.2 甜点区 3%~5%，与执行器口径统一） */
 function scoreGap(it, out) {
   const gap = aNum(it.gap, 0);
   const px = aNum(it.aucPrice, 0);
@@ -151,8 +188,11 @@ function scoreGap(it, out) {
   let s = 0;
 
   if (oneWord) {
-    s += 2; out.tags.push('竞价涨停');
-    out.risks.push('竞价一字，只能排单，成交概率低');
+    // 竞价一字 = 开盘即封死，9:30 根本买不到（这是账户口径的硬事实，不是"分数低一点"）。
+    // 原代码只扣 2 分，结果一堆一字板排在推荐最前面 —— 看着最强、实际买不进。
+    s -= 18;
+    out.tags.push('竞价涨停');
+    out.risks.unshift('竞价一字封死，9:30 开盘也买不进，不排队等开板（那是盘中动作，赶不上）');
   } else if (gap >= 6) {
     s -= 10; out.risks.push('高开 ' + gap.toFixed(1) + '%，超过 5% 不接，容易冲高回落（参考 603687 大胜达）');
   } else if (gap >= 5) {
@@ -162,9 +202,9 @@ function scoreGap(it, out) {
   } else if (gap >= 2) {
     s += 7; out.reasons.push('高开 ' + gap.toFixed(1) + '%，偏弱但可做（庄主《集合竞价》：弱转强买单往上 1%~3%）');
   } else if (gap >= 1) {
-    s += 1; out.risks.push('高开仅 ' + gap.toFixed(1) + '%，溢价不足，回测这一档接近零期望');
-  } else if (gap >= 1) {
-    s -= 4; out.risks.push('高开 ' + gap.toFixed(1) + '%，回测这一档胜率仅 20%，别做');
+    // 修正：原来这里有两条连续的 `gap >= 1` 分支，第二条永远不可达，
+    // 导致 1%~2% 这档只加 1 分就过去了（回测该档胜率仅 20%）。这里合并成一条。
+    s -= 4; out.risks.push('高开仅 ' + gap.toFixed(1) + '%，溢价不足，回测这一档胜率仅 20%，别做');
   } else if (gap >= -1) {
     s -= 6; out.risks.push('平开，溢价消失');
   } else if (gap >= -3) {
@@ -186,11 +226,29 @@ function scoreGap(it, out) {
   return { s, oneWord, gap };
 }
 
-/** 竞价量能分：竞价额/昨日成交额 是抢筹强度最硬的量化代理 */
+/** 竞价量能分：竞价额/昨日成交额 是抢筹强度最硬的量化代理
+ *
+ *  ⚠️ 有效性防护（2026-12-01 修复一个真 bug）：
+ *   服务端的 auc_amt 取的是「当前快照的累计成交额」，只有在 9:15~9:30 竞价时段
+ *   它才等于竞价成交额；收盘后取到的是全天成交额，与昨日全天成交额几乎相等，
+ *   于是 amRatio 恒等于 100%、aucTurn 高达几千 %。
+ *   实测 2026-11-30 收盘后快照：255 只票 amRatio 全部 = 100.0%，
+ *   原来这里会给每只票都加「竞价额占昨日成交 100%，抢筹极强」+14 分 —— 全是假的。
+ *   物理上竞价额不可能超过昨日全天成交额，所以 amRatio > 100% 即判定为脏数据。
+ */
 function scoreVolume(it, out, mode) {
   let s = 0;
   const ar = aNum(it.amRatio, null);
-  if (ar != null) {
+  // 数据有效性判断（三重保险，取任一成立即判无效）：
+  //   ① 服务端 auctionValid=false —— 快照不在 9:15~9:30 竞价时段，取到的是全天数据；
+  //   ② amRatio > 100 —— 竞价额不可能超过昨日全天成交额；
+  //   ③ aucTurn > 30 —— 真实竞价换手在 0~3%，超过 30% 必然是全天换手。
+  const dirty = (it.auctionValid === false)
+    || (ar != null && ar > 100)
+    || (aNum(it.aucTurn, null) > 30);
+  if (dirty) {
+    out.risks.push('竞价量能数据无效（当前非竞价时段快照，取到的是全天成交数据），本项不计分');
+  } else if (ar != null) {
     if (ar >= 12) { s += 14; out.reasons.push('竞价额占昨日成交 ' + ar.toFixed(1) + '%，抢筹极强'); }
     else if (ar >= 8) { s += 12; out.reasons.push('竞价额占昨日成交 ' + ar.toFixed(1) + '%，抢筹明显'); }
     else if (ar >= 4) { s += 8; out.reasons.push('竞价额占昨日成交 ' + ar.toFixed(1) + '%，有资金'); }
@@ -211,7 +269,12 @@ function scoreVolume(it, out, mode) {
   else if (amt > 0) { s -= 8; out.risks.push('昨日成交仅 ' + amt.toFixed(1) + ' 亿，资金关注度太低'); }
 
   const at = aNum(it.aucTurn, null);
-  if (at != null) {
+  // 竞价换手同理：aucTurn 用的是「当前快照成交量 / 流通股本」，
+  // 只有竞价时段才是竞价换手；收盘后是全天换手（实测最高 3053%），不能用来判断抢筹。
+  const turnDirty = dirty || (at != null && (at > 30 || at < 0));
+  if (turnDirty) {
+    out.risks.push('竞价换手数据无效（当前非竞价时段快照，取到的是全天换手），本项不计分');
+  } else if (at != null) {
     if (at >= 3) { s += 5; out.reasons.push('竞价换手 ' + at.toFixed(1) + '%，筹码在换手'); }
     else if (at >= 1.5) { s += 3; }
     else if (at < 0.3) { s -= 3; out.risks.push('竞价换手仅 ' + at.toFixed(2) + '%，参与度低'); }
@@ -231,19 +294,31 @@ function scoreContext(it, out, ctx) {
   const sc = aNum(it.sectorCount, 0);
 
   // 庄主：主线板块前20名占5只以上且连续一段时期 + 有连板梯队（高标—中位—低位）
-  const isMainSector = sc >= 5 && (ctx && ctx.sectorRank && ctx.sectorRank.slice(0, 3).some(x => x.sector === it.sector));
-  if (isMainSector) {
-    s += 8;
-    out.reasons.push('「' + (it.sector || '同板块') + '」昨日 ' + sc + ' 只涨停，属主线板块（庄主：前20占5只+连板梯队=主线）');
-  } else if (sc >= 5) {
-    s += 6;
-    out.reasons.push('「' + (it.sector || '同板块') + '」昨日 ' + sc + ' 只涨停，梯队完整');
-  } else if (sc >= 3) {
-    s += 4;
-    out.reasons.push('「' + (it.sector || '同板块') + '」昨日 ' + sc + ' 只涨停');
-  } else if (sc <= 1) {
-    s -= 3;
-    out.risks.push('板块跟风，非主线（庄主：竞价没动、盘中跟板块涨停的=跟风，不是目标）');
+  // 教材细则引擎统一口径：sc>=5 且板块涨幅榜前3 = 主线
+  if (TB && TB.mainSector) {
+    const sectorRank = (ctx && ctx.sectorRank) || [];
+    // 板块连板梯队：取该板块内最高连板数（ctx.sectorMaxLbc 由 build 预先统计）
+    const lbcMax = (ctx && ctx.sectorMaxLbc && ctx.sectorMaxLbc[it.sector]) || 0;
+    const ms = TB.mainSector(sc, sectorRank, it.sector, lbcMax);
+    s += ms.score;
+    out.reasons.push(ms.text);
+    if (ms.isMain) out.tags.push('主线板块');
+    else if (sc <= 1) out.risks.push(ms.text);
+  } else {
+    const isMainSector = sc >= 5 && (ctx && ctx.sectorRank && ctx.sectorRank.slice(0, 3).some(x => x.sector === it.sector));
+    if (isMainSector) {
+      s += 8;
+      out.reasons.push('「' + (it.sector || '同板块') + '」昨日 ' + sc + ' 只涨停，属主线板块（庄主：前20占5只+连板梯队=主线）');
+    } else if (sc >= 5) {
+      s += 6;
+      out.reasons.push('「' + (it.sector || '同板块') + '」昨日 ' + sc + ' 只涨停，梯队完整');
+    } else if (sc >= 3) {
+      s += 4;
+      out.reasons.push('「' + (it.sector || '同板块') + '」昨日 ' + sc + ' 只涨停');
+    } else if (sc <= 1) {
+      s -= 3;
+      out.risks.push('板块跟风，非主线（庄主：竞价没动、盘中跟板块涨停的=跟风，不是目标）');
+    }
   }
 
   const mv = aYi(it.floatMv);
@@ -251,6 +326,63 @@ function scoreContext(it, out, ctx) {
   else if (mv > 300) { s -= 3; out.risks.push('流通盘 ' + mv.toFixed(0) + ' 亿，偏大不好拉'); }
   else if (mv > 0 && mv < 12) { s -= 2; out.risks.push('流通盘仅 ' + mv.toFixed(0) + ' 亿，容量小易被砸'); }
   return s;
+}
+
+/** 竞价三要素共振（庄主《第四讲：预期与竞价》）
+ *  原文：「竞价涨幅 / 竞价量 / 竞价金额」三要素共振 = 承接变强
+ *  原文：「今天比昨天强，主动性买入远大于主动/被动卖出」
+ *
+ *  【重要】只标记，不加分。
+ *  项目铁律：教材定边界、回测定档位。分数阈值（82 分 = A/S 级）是 240 天回测
+ *  校准出来的，一旦这里额外加分，分数分布整体上移、阈值就失效了（实测 82 分以上
+ *  从个位数涨到 12 只）。所以共振信息只作为展示与排序参考，不进分数。
+ */
+function scoreResonance(it, out) {
+  if (!TB || !TB.resonance) return 0;
+  const r = TB.resonance(it);
+  out.resonance = r;
+  if (r.score > 0) {
+    out.tags.push('承接变强');
+    out.reasons.push('竞价三要素：' + r.text);
+  } else if (r.score < 0) {
+    out.risks.push('竞价三要素：' + r.text);
+  }
+  return 0;
+}
+
+/** 前交易日领涨认定（周期女王《确认攻击的识别与把握》）
+ *  原文：「10日涨幅榜前10个中，前交易日涨停时间最早的那一个是领涨」
+ *  领涨 = 攻击阵型核心（空间板 + 前交易日领涨），是教材体系里最该盯的那一只。
+ *
+ *  【重要】只标记，不加分（同 scoreResonance：不能动分数分布）。
+ *  领涨是「该盯哪只」的抓手，不是「这只更好」的证据——分数高低仍由回测口径决定。
+ */
+function scoreLeadership(it, out, ctx) {
+  if (!TB || !TB.findLeader || !ctx || !ctx.leader) return 0;
+  const lead = ctx.leader;
+  if (!lead || !lead.ok) return 0;
+  if (String(lead.code) === String(it.code)) {
+    out.tags.push('前交易日领涨');
+    out.reasons.push('前交易日领涨：' + lead.text + '（周期女王：攻击阵型核心＝空间板＋前交易日领涨）');
+    return 0;
+  }
+  // 同板块的次新标的是「护法/协同」，教材：护法身位比空间板低一个身位
+  if (lead.sector && lead.sector === it.sector && aNum(it.lbc, 0) >= 1) {
+    out.tags.push('领涨同板块');
+    out.reasons.push('与前交易日领涨同属「' + lead.sector + '」（护法/协同角色）');
+  }
+  return 0;
+}
+
+/** 高度硬上限（庄主《龙首阴战法》：超过 5 个连续涨停不买） */
+function checkHeight(it, out) {
+  if (!TB || !TB.heightLimit) return { blocked: false };
+  const h = TB.heightLimit(it);
+  if (h.text) {
+    if (h.blocked) out.risks.unshift(h.text + '（' + h.cite + '）');
+    else out.risks.push(h.text);
+  }
+  return h;
 }
 
 /** 预期差判断（庄主《短线预期与超预期》）
@@ -263,12 +395,34 @@ function scoreExpectation(it, out) {
   const ystatus = it.ystatus;
   const lbc = aNum(it.lbc, 0);
 
+  // 教材统一口径（庄主《短线预期与超预期》）：预期基准 = 昨日身份决定今日合理开盘
+  //   昨日涨停 → 预期高开；昨日炸板 → 预期低开；昨日非涨停 → 预期平开
+  // 实际显著高于基准 = 超预期（教材：直接上车）；显著低于基准 = 不及预期（教材：及时下车）
+  //
+  // 【重要】教材口径只用于「判定 + 标注」，不再叠加分数。
+  // 原因：下面按 ystatus 分支的那几段已经把超预期/不及预期算过分了，
+  // 教材口径再算一遍就是重复计分，会把整体分布推高、让回测校准的 82 分阈值失效
+  // （实测 82 分以上从 5 只涨到 10 只）。此处保留判定结果供页面展示与说明。
+  if (TB && TB.expectation) {
+    const ex = TB.expectation(it);
+    out.expectation = ex;
+    if (ex.key === 'over') {
+      out.reasons.push(ex.text + '（庄主：超预期=直接上车，吃肉成功率 80%）');
+    } else if (ex.key === 'under') {
+      out.risks.push(ex.text + '（庄主：不及预期及时下车换强）');
+    } else if (ex.key === 'bad') {
+      out.risks.unshift(ex.text + '（庄主：强转弱，竞价直接走）');
+    } else if (ex.key === 'meet') {
+      out.reasons.push(ex.text);
+    }
+  }
+
   // 昨日烂板/炸板/尾盘封板 → 预期低开 → 实际高开 = 超预期
   if (ystatus === 'broken' && gap >= 3) {
-    s += 10;
-    out.reasons.push('昨日炸板烂板 → 预期低开 → 实际高开 ' + gap.toFixed(1) + '% = 超预期（庄主：弱转强，直接上车）');
+    s += 6;
+    out.reasons.push('昨日炸板烂板 → 预期低开 → 实际高开 ' + gap.toFixed(1) + '% = 弱转强（庄主：弱转强，直接上车）');
   } else if (ystatus === 'broken' && gap >= 0) {
-    s += 5;
+    s += 3;
     out.reasons.push('昨日炸板 → 未低开 = 该弱不弱（庄主：该弱不弱就是强）');
   } else if (ystatus === 'broken' && gap < 0) {
     s -= 5;
@@ -278,10 +432,10 @@ function scoreExpectation(it, out) {
   // 昨日强板（早盘封板/一字）→ 预期高开 → 实际低开 = 不及预期
   if (ystatus === 'limit_up' && lbc >= 1) {
     if (gap < 0) {
-      s -= 12;
+      s -= 8;
       out.risks.unshift('昨日涨停今日低开 → 溢价消失 → 断板前兆（庄主：强转弱，竞价直接走）');
     } else if (gap < 2) {
-      s -= 8;
+      s -= 5;
       out.risks.unshift('昨日涨停今日仅 +' + gap.toFixed(1) + '% → 接力盘不愿接（庄主：不及预期）');
     } else if (gap >= 3 && gap <= 5) {
       s += 2;
@@ -291,7 +445,7 @@ function scoreExpectation(it, out) {
 
   // 昨日非涨停 → 预期平开或低开 → 实际高开 = 超预期（弱转强）
   if (ystatus !== 'limit_up' && ystatus !== 'broken' && gap >= 3) {
-    s += 6;
+    s += 5;
     out.reasons.push('昨日非涨停 → 今日高开 ' + gap.toFixed(1) + '% = 超预期弱转强');
   }
 
@@ -359,12 +513,32 @@ function scoreItem(it, ctx) {
   const oneWord = gapInfo.oneWord;
   info.oneWord = oneWord;
 
+  // 教材硬边界：庄主《龙首阴战法》超过 5 连板不买（先判，后面仍然打分但会被否决）
+  const height = checkHeight(it, info);
+
+  // ── 龙行刺细则（连板高度 / 量能 / 漏斗体检 / 昨日一字）────────────
+  // ⚠️ 重要：连板高度、量能这两条**只做展示与参考，不进分数**。
+  //   曾经试过把「连板≥3 +8分 / 成交额≥5亿 +6分」直接加到总分里，
+  //   回测（20251125~20261120，1239 笔可买样本）结果：S 级从 64 笔膨胀到 136 笔，
+  //   均值由 +0.682% 变成 -0.767%、胜率 54.7%→44.9% —— **直接毁掉策略**。
+  //   原因：原分档靠「总分≥82 且连板≥2」筛出高胜率票，加成把 2/3 板中庸票灌进 S 档。
+  //   真相是：S 级内部的 alpha 几乎全在「连板≥3」（n=15，+2.71%），
+  //   2 板那部分基本持平（≈0）—— 所以高度用来**标注优先级**，不用来抬分。
+  //   漏斗（价格/市值/量能门槛）在本机被证伪或方向相反 → 只做提示标签。
+  const lxsHeight = LXS ? LXS.heightWeight(it) : null;
+  const lxsAmount = LXS ? LXS.amountWeight(it) : null;
+  const lxsFunnel = LXS ? LXS.funnel(it) : null;
+  const lxsGuard = LXS ? LXS.heightGuard(it) : null;
+  const lxsOneWord = LXS ? LXS.oneWordRule(it) : null;
+
   let score = 50;
   score += scoreIdentity(it, info);
   score += gapInfo.s;
   score += scoreVolume(it, info, ctx.mode);
   score += scoreContext(it, info, ctx);
   score += scoreExpectation(it, info);
+  score += scoreResonance(it, info);
+  score += scoreLeadership(it, info, ctx);
   score = Math.round(aClamp(score, 0, 100));
 
   // v2 阈值按 240 天分数分层重新校准：
@@ -390,11 +564,41 @@ function scoreItem(it, ctx) {
   // 一字板买不到，不能算"可执行"，降一级展示但不改分
   // v2：可执行区间收紧到 4%~7%（回测 1-3% 与 7-8% 都是负期望，不再给假买点），
   //     并要求昨日成交额 ≥3 亿（数据缺失时不误杀）
+  // v3.2 修正：scoreGap 的最优区间是 3%~5%，AO.CRITERIA 也是 gapLow:3/gapHigh:5，
+  //     但这里仍写着 4%~7% —— 导致 3.0%~4.0% 的票"打分很好却被判不可成交"，
+  //     而 5.0%~7.0% 的票"打了低分却标成可买"，与执行器口径自相矛盾。
+  //     统一到 3%~5%（与 scoreGap / auction_order.js CRITERIA / 用户明确口径一致）。
   const gapV = aNum(it.gap, 0);
   const amtYi = aYi(it.amount);
   const amtOk = amtYi <= 0 || amtYi >= 3;
-  const buyable = !oneWord && gapV >= 4 && gapV <= 7 && amtOk
-    && (aNum(it.amRatio, null) == null || aNum(it.amRatio, 0) >= 1.5);
+  // 主板限制（账户硬约束，最高优先级）：创业板/科创板/北交所一律不可买。
+  // 之前这条漏在评分引擎里，导致创业板票（如 301313）被打成 S 级并标 buyable，
+  // 到执行器才被拦下——页面上却显示成"可买"。现在前置到引擎层。
+  const mainOk = aIsMain(it.code);
+  if (!mainOk) {
+    info.risks.unshift('非主板（' + (BOARD && BOARD.boardName ? BOARD.boardName(it.code) : '非主板')
+      + '），账户不能买');
+  }
+  // 龙行刺《2期第1课》：昨日一字封板的票，次日竞价直接买「非常错误」，
+  // 必须等分歧转一致 —— 那是盘中动作，本系统赶不上，故今日直接放弃。
+  if (lxsOneWord && lxsOneWord.blocked) {
+    info.risks.unshift(lxsOneWord.text);
+  }
+  // 龙行刺《1期第9课》：5 进 6 是公认压制位（只提示，不否决——一票否决权归庄主《龙首阴战法》）
+  if (lxsGuard && lxsGuard.text) {
+    info.risks.push(lxsGuard.text);
+  }
+  // 教材选股漏斗体检：只做提示（本机回测证伪/方向相反），不改分数、不否决
+  if (lxsFunnel && lxsFunnel.hit.length) {
+    info.reasons.push('【教材漏斗提示】' + lxsFunnel.hit.map(n => n.split('（')[0]).join('、')
+      + ' —— 教材建议，但本机回测不支持，不作为否决条件');
+  }
+  const buyable = mainOk && !oneWord && gapV >= 3 && gapV <= 5 && amtOk
+    && (aNum(it.amRatio, null) == null || aNum(it.amRatio, 0) >= 1.5)
+    // 教材硬边界：超过 5 连板不买（庄主《龙首阴战法》）
+    && !height.blocked
+    // 龙行刺《2期第1课》：昨日一字 → 今日竞价不买（要等分歧转一致，盘中动作）
+    && !(lxsOneWord && lxsOneWord.blocked);
 
   const plan = buildPlan(it, info, ctx);
 
@@ -421,6 +625,25 @@ function scoreItem(it, ctx) {
     sealFund: aYi(it.sealFund),
     firstTime: it.firstTime, breakCount: aNum(it.breakCount, 0),
     tags: info.tags, reasons: info.reasons, risks: info.risks,
+    // ── 教材新增字段（v3.2）：每条结论都能指回教材原文 ──
+    expectation: info.expectation || null,   // 庄主《短线预期与超预期》超预期判定
+    resonance: info.resonance || null,       // 庄主《第四讲》竞价三要素共振
+    heightBlocked: !!(height && height.blocked),
+    // ── 龙行刺细则（v3.3）：只做展示与优先级标注，**不改分数** ──
+    // 回测真相：S 级内部 alpha 几乎全在「连板≥3」（n=15，均值 +2.71%，样本偏小），
+    //   2 板部分基本持平（≈0）。所以高度用来标「首推」，不用来抬分（抬分会毁掉分档）。
+    lxs: {
+      height: lxsHeight || null,             // 连板高度（附回测分档统计）
+      amount: lxsAmount || null,             // 昨日成交额（附回测分档统计）
+      funnel: lxsFunnel || null,             // 选股漏斗体检（仅提示）
+      guard: lxsGuard || null,               // 5 进 6 压制位提示
+      oneWord: lxsOneWord || null,           // 昨日一字 → 今日竞价否决
+      expect: LXS ? LXS.heightExpect(aNum(it.lbc, 0), aNum(it.lbc, 0)) : null,  // 分歧节点→高度
+      priority: (aNum(it.lbc, 0) >= 3 && (grade === 'S' || grade === 'A'))
+        ? ('首推：' + aNum(it.lbc, 0) + ' 连板，S 级内「连板≥3」是回测里唯一稳定的正期望段'
+           + '（n=15，胜率 66.7%、均值 +2.71%）')
+        : null,
+    },
     plan, limitUp: aNum(it.limitUp, 0),
   };
 }
@@ -430,10 +653,11 @@ function scoreItem(it, ctx) {
  *  @param {Array}  scored    scoreItem 结果
  *  @param {object} cycleRes  CYCLE.judgeCycle 结果（可选）
  */
-function judgeDay(data, scored, cycleRes) {
+function judgeDay(data, scored, cycleRes, tbCtx) {
   const s = data.sentiment || {};
   const breadth = aNum(data.breadth, null);
   const notes = [];
+  tbCtx = tbCtx || {};
 
   // 优先用周期女王六阶段判定（如果传入了 cycleResult）
   if (cycleRes && cycleRes.phase) {
@@ -476,10 +700,60 @@ function judgeDay(data, scored, cycleRes) {
         desc = '周期状态不清晰，按"不确定"处理。看不懂的阶段不做，本身就是一种能力。';
     }
 
+    // ── 庄主《超短择时》空仓红线：任意一条成立就一票否决 ──
+    // 教材原文：「先知道什么时候最不该做」；空仓信号 = 连板吹哨 / 情绪背离 / 被动空间板
+    const emptyHits = (TB && TB.emptySignals) ? TB.emptySignals(s, {
+      phase: phase, phaseName: cycleRes.name
+    }) : [];
+    if (emptyHits.length) {
+      level = 'empty'; maxPos = 0;
+      title = '空仓红线·今日不参与';
+      desc = '庄主《超短择时》：' + emptyHits.map(h => h.name).join(' / ')
+        + ' —— 先知道什么时候最不该做。今日一笔都不做，等信号自己走出来。';
+      emptyHits.forEach(h => notes.push('【' + h.name + '】' + h.text + '　（' + h.cite + '）'));
+    }
+
     if (aCount === 0) { level = 'empty'; title = '没有值得博弈的票'; desc = '今日竞价未出现 A 级信号；T+1 回测 B 级以下负期望，不开新仓'; }
     else if (exec === 0) { title = '有钱买不到'; desc = 'A 级都是一字/排队板，没有可成交买点，宁可空仓也不追高'; }
 
-    return { level, title, desc, notes, aCount, sCount, execCount: exec, breadth, maxPos, phase };
+    // ── 教材上下文：前交易日领涨 + 进攻方向 ──
+    const leader = tbCtx.leader || null;
+    const direction = tbCtx.direction || null;
+    if (leader && leader.ok && exec > 0) {
+      notes.push('【前交易日领涨】' + leader.text);
+    }
+    if (direction && direction.ok) {
+      notes.push('【进攻方向】' + direction.text);
+    }
+
+    // ── 龙行刺上下文：竞价三步验证 / 情绪转折 / 指数×题材四象限 ──
+    const verify = tbCtx.verify || null;
+    const turn = tbCtx.turn || null;
+    const quadrant = tbCtx.quadrant || null;
+    if (verify && verify.ok) {
+      notes.push('【竞价三步验证】' + verify.text);
+    }
+    if (turn && turn.hits && turn.hits.length) {
+      notes.push('【情绪转折】' + turn.text);
+    }
+    if (quadrant && quadrant.ok) {
+      notes.push('【指数×题材四象限】' + quadrant.text);
+      // 第四象限（指数跌 × 题材萎靡）= 教材写明的空仓最优区，直接压成空仓
+      if (quadrant.empty) {
+        level = 'empty'; maxPos = 0;
+        title = '四象限空仓·今日不参与';
+        desc = '龙行刺《1期第3课》指数×题材四象限：' + quadrant.name
+          + ' → ' + quadrant.act + '。教材原文：指数跌 + 题材萎靡时龙头低位轮动，亏钱效应最强。';
+      }
+    }
+
+    return {
+      level, title, desc, notes, aCount, sCount, execCount: exec, breadth, maxPos, phase,
+      emptyHits, leader, direction,
+      // 教材仓位口径（周期女王《仓随势动》：弱势三分、强势七分、永不满仓）
+      posText: TB && TB.positionLimit ? TB.positionLimit(phase).text : '',
+      posLimit: TB && TB.positionLimit ? TB.positionLimit(phase) : null,
+    };
   }
 
   // 旧 heat 模型兜底（cycleResult 未传入时）
@@ -517,10 +791,36 @@ function judgeDay(data, scored, cycleRes) {
   else if (heat >= 40) { level = 'defend'; title = '防守为主'; desc = '最多试错仓（≤10%），优先看持仓怎么走'; }
   else { level = 'empty'; title = '今天空仓'; desc = '情绪退潮，竞价再漂亮也容易冲高回落，不参与'; }
 
+  // ── 庄主《超短择时》空仓红线（兜底路径同样适用）────────────────
+  const emptyHits = (TB && TB.emptySignals) ? TB.emptySignals(s, {}) : [];
+  if (emptyHits.length) {
+    level = 'empty'; title = '空仓红线·今日不参与';
+    desc = '庄主《超短择时》：' + emptyHits.map(h => h.name).join(' / ') + ' —— 今日一笔都不做。';
+    emptyHits.forEach(h => notes.push('【' + h.name + '】' + h.text + '　（' + h.cite + '）'));
+  }
+
   if (aCount === 0) { level = 'empty'; title = '没有值得博弈的票'; desc = '今日竞价没有出现 A 级信号；T+1 回测里 B 级以下是负期望，不值得开新仓'; }
   else if (exec === 0) { title = '有钱买不到'; desc = 'A 级都是一字/排队板，没有可成交的买点，宁可空仓也不追高'; }
 
-  return { heat, level, title, desc, notes, aCount, sCount, execCount: exec, breadth };
+  const leader = tbCtx.leader || null;
+  const direction = tbCtx.direction || null;
+  if (leader && leader.ok && exec > 0) notes.push('【前交易日领涨】' + leader.text);
+  if (direction && direction.ok) notes.push('【进攻方向】' + direction.text);
+
+  // 龙行刺上下文（兜底路径同样适用）
+  const verify = tbCtx.verify || null;
+  const turn = tbCtx.turn || null;
+  const quadrant = tbCtx.quadrant || null;
+  if (verify && verify.ok) notes.push('【竞价三步验证】' + verify.text);
+  if (turn && turn.hits && turn.hits.length) notes.push('【情绪转折】' + turn.text);
+  if (quadrant && quadrant.ok) notes.push('【指数×题材四象限】' + quadrant.text);
+  if (quadrant && quadrant.ok && quadrant.empty) {
+    level = 'empty'; title = '四象限空仓·今日不参与';
+    desc = '龙行刺《1期第3课》指数×题材四象限：' + quadrant.name + ' → ' + quadrant.act;
+  }
+
+  return { heat, level, title, desc, notes, aCount, sCount, execCount: exec, breadth,
+    emptyHits, leader, direction, posText: '阶段未接入周期机，按回测档位执行' };
 }
 
 /**
@@ -533,19 +833,57 @@ function buildAuction(data, ctx, cycleRes) {
   ctx = ctx || {};
   const mode = data.mode || 'live';
   const info = phaseInfo(new Date(), mode);
-  const scored = (data.items || [])
-    .filter(x => x && x.aucPrice > 0)
-    .map(x => scoreItem(x, { mode, sectorRank: data.sectorRank || [] }));
+  const rawItems = (data.items || []).filter(x => x && x.aucPrice > 0);
+
+  // ── 教材上下文预计算（庄主 + 周期女王）──────────────────────────
+  // ① 板块连板梯队：庄主《龙头板块如何形成》——主线一大特征是有连板梯队
+  const sectorMaxLbc = {};
+  rawItems.forEach(x => {
+    const sec = x.sector;
+    if (!sec) return;
+    const lbc = aNum(x.lbc, 0);
+    if (lbc > (sectorMaxLbc[sec] || 0)) sectorMaxLbc[sec] = lbc;
+  });
+
+  // ② 前交易日领涨：周期女王《确认攻击》——10日涨幅榜前10中昨日涨停时间最早的
+  const leader = TB && TB.findLeader ? TB.findLeader(rawItems) : null;
+
+  // ③ 进攻方向：庄主《如何推演预判》——一字板定进攻方向
+  const direction = TB && TB.attackDirection ? TB.attackDirection(rawItems) : null;
+
+  // ④ 龙行刺《1期第10课》竞价看盘三步验证：最高板/次高板/昨日断板股开盘 + 有无核按钮
+  const verify = LXS ? LXS.auctionVerify(rawItems) : null;
+
+  // ⑤ 龙行刺《2期第1课》情绪转折信号：地天板=由坏转好，天地板=由好转坏
+  const turn = LXS ? LXS.turnSignal(data.sentiment || {}, {}) : null;
+
+  // ⑥ 龙行刺《1期第3课》指数×题材四象限：指数状态来自后端行情，缺失就明说「数据不足」
+  const idx = data.index || null;
+  const indexUp = idx && typeof idx.changePct === 'number' ? idx.changePct > 0 : null;
+  const senti = data.sentiment || {};
+  const themeHot = (aNum(senti.maxBoards, 0) >= 4 && aNum(senti.multiBoards, 0) >= 6)
+    ? true
+    : (aNum(senti.maxBoards, 0) <= 2 && aNum(senti.multiBoards, 0) <= 3 ? false : null);
+  const quadrant = LXS ? LXS.quadrant(indexUp, themeHot) : null;
+
+  const scoreCtx = { mode, sectorRank: data.sectorRank || [], sectorMaxLbc, leader };
+  const scored = rawItems.map(x => scoreItem(x, scoreCtx));
 
   scored.sort((a, b) => b.score - a.score);
 
   const holdingSet = new Set(ctx.holdings || []);
-  const picks = scored.filter(x => (isTopGrade(x.grade) || x.grade === 'B') && !holdingSet.has(x.code));
-  const watch = scored.filter(x => x.grade === 'C' && !holdingSet.has(x.code));
-  const drops = scored.filter(x => x.grade === 'D' && !holdingSet.has(x.code));
+  // 账户硬约束：非主板（创业板/科创板/北交所）账户不能买，
+  // 所以它们根本不进推荐/观察/回避列表，只留在 all 里供人工查看。
+  // 之前它们会带着 S/A 级 + buyable=true 出现在 picks，导致页面与微信文案
+  // 给出「可买」结论，到执行器才被拦（2026-12-01 修复主板过滤时暴露）。
+  const tradable = scored.filter(x => aIsMain(x.code));
+  const picks = tradable.filter(x => (isTopGrade(x.grade) || x.grade === 'B') && !holdingSet.has(x.code));
+  const watch = tradable.filter(x => x.grade === 'C' && !holdingSet.has(x.code));
+  const drops = tradable.filter(x => x.grade === 'D' && !holdingSet.has(x.code));
   const holdings = scored.filter(x => holdingSet.has(x.code));
+  const nonMain = scored.filter(x => !aIsMain(x.code));
 
-  const verdict = judgeDay(data, scored, cycleRes);
+  const verdict = judgeDay(data, scored, cycleRes, { leader, direction, verify, turn, quadrant });
 
   return {
     version: AUCTION_VERSION,
@@ -564,6 +902,14 @@ function buildAuction(data, ctx, cycleRes) {
       warnings: data.warnings || [],
       stale: !!data.stale,
       total: scored.length,
+      // ── 教材上下文（页面展示用）──────────────────────────────
+      leader: leader || null,
+      direction: direction || null,
+      // ── 龙行刺上下文 ─────────────────────────────────────────
+      verify: verify || null,        // 竞价三步验证
+      turn: turn || null,            // 情绪转折信号
+      quadrant: quadrant || null,    // 指数×题材四象限
+      index: idx || null,            // 指数背景（上证指数涨跌幅）
     },
     verdict,
     picks, watch, drops, holdings,
