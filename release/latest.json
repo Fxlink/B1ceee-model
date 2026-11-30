@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "1.14.10",
-  "package": "xiaobing-v1.14.10.zip",
-  "package_sha256": "50275ae60cc1ecdc01a8c318b38115d35b99dc57a47ae2d4496e5612c8a655c1",
-  "published_at": "2026-12-01T02:42:42",
+  "version": "1.14.14",
+  "package": "xiaobing-v1.14.14.zip",
+  "package_sha256": "33ac029202ea873ffc01c3cd26aec13073a1b8a742e5dc5c8ef67dff7fe648e5",
+  "published_at": "2026-12-01T07:59:21",
   "note": ""
 }

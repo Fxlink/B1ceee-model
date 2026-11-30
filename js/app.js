@@ -611,7 +611,8 @@ function bindEvents() {
     REALTIME.refresh(true);
     rebuild(); render();
   });
-  document.getElementById('exportBtn')?.addEventListener('click', exportReport);
+  // exportReport() 保留（侧栏按钮已于 2026-12-01 按需求移除），如需恢复入口，
+  // 在「更多」里加一个 nav-item 调用即可。当前无 UI 入口。
 
   // 规则配置
   document.getElementById('saveRulesBtn')?.addEventListener('click', () => {
@@ -637,8 +638,9 @@ function bindEvents() {
     state.candidatesSort = e.target.value; renderCandidates();
   });
 
-  // 通达信联动（两处按钮）
-  ['syncTdxBtn', 'syncTdxBtn2'].forEach(id => document.getElementById(id)?.addEventListener('click', async () => {
+  // 通达信联动（入口在「更多 → 量化选股」配置页的「⑤ 通达信联动」；
+  // 侧栏原有的 syncTdxBtn / pushTdxBtn 两个快捷按钮已于 2026-12-01 移除）
+  ['syncTdxBtn2'].forEach(id => document.getElementById(id)?.addEventListener('click', async () => {
     await REALTIME.syncTdxWatchlist();
     if (state.tenDayRank) { showToast('十日追龙口径固定为榜单前30，未导入通达信自选'); return; }
     state.watchlist = [...new Set([...state.watchlist, ...REALTIME.tdxWatchlist.map(x => x.code)])];
@@ -646,7 +648,7 @@ function bindEvents() {
     fillWatchlistData();
     showToast(`已从通达信导入 ${REALTIME.tdxWatchlist.length} 只自选股，正在补行情…`);
   }));
-  ['pushTdxBtn', 'pushTdxBtn2'].forEach(id => document.getElementById(id)?.addEventListener('click', async () => {
+  ['pushTdxBtn2'].forEach(id => document.getElementById(id)?.addEventListener('click', async () => {
     const items = state.watchlist.map(code => {
       const s = state.snapshot.stocks.find(x => x.code === code);
       const tdx = REALTIME.tdxWatchlist.find(x => x.code === code);
