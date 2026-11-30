@@ -2,29 +2,17 @@
   "product": "小冰模型",
   "version": "1.14.5",
   "package": "xiaobing-v1.14.5.zip",
-  "package_sha256": "d268884f0407b8572be457652578bf0ae5ebf0fa3134ec794c055968fffda45e",
-  "built_at": "2026-11-30T08:26:22",
-  "file_count": 257,
+  "package_sha256": "29f222d6dc67e28a8432293b6c31d9712ab8fadfee41113c4345178ca7464a2b",
+  "built_at": "2026-11-30T00:48:50",
+  "file_count": 244,
   "files": {
-    ".cur_tail.json": {
-      "size": 11517,
-      "sha256": "3d4e526d119c5e8b247f0e8b3f997c6c799e89f96b467f08ab779c58f3c97084"
-    },
-    ".cur_today.json": {
-      "size": 9660,
-      "sha256": "c5187f1e0b7e4e41ad473a2a56144ba046f11ff55075bd3eb0f153985c01a24f"
-    },
     ".github/workflows/release.yml": {
       "size": 1934,
       "sha256": "6184631c1a88340d0a1fe5c68ee469de691e601c47e73f9f45e7e5b07a3ff588"
     },
     ".gitignore": {
-      "size": 453,
-      "sha256": "507a83d54bbfa4309c1d09896dd3dd76203e5c511a435bcbfdfabe24362b9132"
-    },
-    ".tail_board.json": {
-      "size": 4435,
-      "sha256": "655ce95aeca3cd32928ab9c733740f27bbc7ee6c0292eb4031a36a3fa3f77bf3"
+      "size": 670,
+      "sha256": "fdaad57e3adbc4e90205a94e59d26283b7a6a8713b2946da58ae8319d3b73a16"
     },
     "README-部署.md": {
       "size": 7064,
@@ -59,12 +47,12 @@
       "sha256": "4286db0ccf98c079888ccb0367a270ce9ffa372330db09ec9e00896c3a5ebbff"
     },
     "data/_probe_history.json": {
-      "size": 4375,
-      "sha256": "1665c7a39fdbd7019e40d06cefc4cbae825455ebe14157fef0bb85f68fa32ce9"
+      "size": 4039,
+      "sha256": "ea5a891b0aa8af70ffc8839a429e60d31d4837719bf5e520a93f4af9b8a2a38d"
     },
     "data/_validate_kline.json": {
-      "size": 25655,
-      "sha256": "cdcd6468555698e010dc68f6b242d5a17441994b852febed4d77b7a8883bfe59"
+      "size": 24260,
+      "sha256": "58f4bccb881e184dd326a1eaa5d88b6935142b6c34df0f1404e9e53c79a065a0"
     },
     "data/_validate_rows.json": {
       "size": 16790,
@@ -102,46 +90,6 @@
       "size": 528962,
       "sha256": "767702f789a3e7f047a7f24f9d98a01f6a8470cdcfdf5d67dd4f21551dc4ee7e"
     },
-    "data/live/holdings.json": {
-      "size": 649,
-      "sha256": "8dd299c295ba3620a511f26183a0fa6d13aa26bff91bfa54ac69ddba3707755f"
-    },
-    "data/live/legacy_results.jsonl": {
-      "size": 8479,
-      "sha256": "ca7bb876c31ca22b5236cde41c94e291ccd5d6693b1c95aee6c670161a1fe847"
-    },
-    "data/live/morning.jsonl": {
-      "size": 3150,
-      "sha256": "0a6f1dfa1ed9dfab4733d4019326dbc974d9365b2afdcee59378896883559c35"
-    },
-    "data/live/morning/2026-11-26.json": {
-      "size": 11490,
-      "sha256": "d8b539bde253e25e309e1cd566e17e19779b1440b581b82c8af089815221096f"
-    },
-    "data/live/papersim.jsonl": {
-      "size": 0,
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    "data/live/papersim/account.json": {
-      "size": 1924,
-      "sha256": "521a8334755043ae6e2d6a5721e4d186dd8c5b41157ccb556e85418529dc356d"
-    },
-    "data/live/results.jsonl": {
-      "size": 19470,
-      "sha256": "75ee1692d01940d55ef3c2ffa2af315710e2a87c5b30db558c953776d08ff4c3"
-    },
-    "data/live/signals.jsonl": {
-      "size": 12455,
-      "sha256": "8358f40fda3ef85f94eca1d429b2bc37138f54eaef544f92a12d1eacbdb93219"
-    },
-    "data/live/ten_day_rank.json": {
-      "size": 35438,
-      "sha256": "abeb5ed2902156bafc6e7b772245010ef440d7fc102c088a06f9c89104fd2b76"
-    },
-    "data/live/validation-summary.json": {
-      "size": 1916,
-      "sha256": "81811f5fbd35021ba4d04f0c1f35d27126d66640a2088e013294d584a4ebaf6c"
-    },
     "data/market-snapshot.json": {
       "size": 585322,
       "sha256": "da5bca9248135951e37b24984001e66efbe701290d7642d8f86fe1f91887a511"
@@ -151,44 +99,44 @@
       "sha256": "9bb73a234e2fc975a0c0509a6717fd8c3816eea3517c79e2d2a77a5522ce67fb"
     },
     "data/sentiment-history.json": {
-      "size": 11321,
-      "sha256": "c0dfa909c92e84be9a68b7ac0d8ed0e0c5bcbc0d1c925e60a6a4f423f1b813f1"
+      "size": 10731,
+      "sha256": "40e185f0ae38aa0ce57b062d2ed10677a78f13865aaed085fb8439eb55d09529"
     },
     "data/tactics-library.json": {
-      "size": 24620,
-      "sha256": "d6c1830c5dc90eabe4dbb2589447cfe336feff019f5b5e0530f48940bcb98185"
+      "size": 24240,
+      "sha256": "cd1f7eca75f5dac7117264a4959d2fface7415408f40abbf916e2d3b9a1fb794"
     },
     "data/tactics-validation.json": {
       "size": 3746,
       "sha256": "20689dd28ead3f9c96e3f7f8b41da3b0bb6846480e41412621496fa032d3ac91"
     },
     "data/教材提取/K线的基础知识.txt": {
-      "size": 8691,
-      "sha256": "bd03fce961314e1e0b6ac5e57dbe230fe2fb19b6c4675cceb89a144e6c3c5824"
+      "size": 8514,
+      "sha256": "dcfe9cd87f593da8ea9649335bff60ef08a330c02325948ca5f3f4727652dd51"
     },
     "data/教材提取/庄庄筹码第七讲.txt": {
-      "size": 5471,
-      "sha256": "77531e61384a1b79b5c0d086c900cec31454387b6bfdb790effcf6c388c16358"
+      "size": 5383,
+      "sha256": "e833d7efa6a95ccd8983b18013d075c043f14cb0773e49086118278850489ec1"
     },
     "data/教材提取/庄庄筹码第三讲.txt": {
-      "size": 3296,
-      "sha256": "bc990c2ab1037c0c3f6201d34e0c9c361df942a2ebb1b81fbc5a9136359c27e9"
+      "size": 3245,
+      "sha256": "0dd0d9003c78941c41c43a349a2c101e1e407aa7fca9fb5f824775c8eae7b3e2"
     },
     "data/教材提取/庄庄筹码第二讲.txt": {
-      "size": 2552,
-      "sha256": "08dcf1ddf9ef342a297cacc29735ba2cf1490a1cc58c0d480925789daff8c9cd"
+      "size": 2508,
+      "sha256": "a73125368d9868f36f2e93f97e1b982f51f40518d7bb37ecdc895e23e71747f7"
     },
     "data/教材提取/庄庄筹码第六讲.txt": {
-      "size": 4376,
-      "sha256": "a112431b296953b7f577323f20fa16822d444e8000532d1cdbc361d760f46652"
+      "size": 4318,
+      "sha256": "82c55d11b33fa542e2ceb930c9766f93abba83878a3901831bb331cb9f26109e"
     },
     "data/教材提取/看盘界面设置步骤.txt": {
-      "size": 1703,
-      "sha256": "d25cb70af44f2b84af151052cea7fa2fd53295acf366492cc238509382138f69"
+      "size": 1610,
+      "sha256": "2ec41e33e8c09ea368161c7aa4b4fa2c5aa88042e414a670befbfe4082f7705f"
     },
     "data/教材提取/短线基础专业术语.txt": {
-      "size": 4604,
-      "sha256": "cf6268be0cc1c896d1bfc2e2a59d3b38af49d926034d50131bf8dc443cc3ddb2"
+      "size": 4512,
+      "sha256": "87ced0a8ee74214b8fd0598fba792b1cda93d09e74a7f53b2974be943141f545"
     },
     "data/教材提取/视频转写/做t_01.上升趋势如何做T.md": {
       "size": 2270,
@@ -555,24 +503,24 @@
       "sha256": "cd12fb1a1acd27fb674066d08171c45635c16708e79f1adddc25ac7d6b234d32"
     },
     "data/教材提取/龙虎榜游资掘金.txt": {
-      "size": 58633,
-      "sha256": "d858df7a82f64e6d557b00049c5552c8a895f53094feb2ab6fba02ee5c5c9912"
+      "size": 57229,
+      "sha256": "6777e4ac5ee91fb0724d58f90d5eff1490c588a27c18856138fe5b468523e663"
     },
     "deploy.py": {
       "size": 28531,
       "sha256": "16f2cefa24d341111c80340efc57bcdf51fb800c3cc7ef223726e98c36e567a9"
     },
     "index.html": {
-      "size": 23121,
-      "sha256": "52f0567a1d3081811d5149975270911622e0ebbf2dc7fb4548c3d9de3d2010bd"
+      "size": 22685,
+      "sha256": "1a203dbeac35fd5b37e0bf8a5cc8d098af4008b25c1af7906b32ff2180889662"
     },
     "js/app.js": {
-      "size": 210007,
-      "sha256": "e29e6ada10f4175ee443f4a762224bd0da19b1ef4a24512801f11d1162fa52be"
+      "size": 205760,
+      "sha256": "2e456350f2ceb4fe15e72bcd1778e4b6fad2e167a2ef0ec50d8de710161f4824"
     },
     "js/auction.js": {
-      "size": 23977,
-      "sha256": "fae4329728945fb89ac11f292f59425b7a38659182d47c8adf2b87cc09924fcc"
+      "size": 23508,
+      "sha256": "eae1d58d387b89bb1ffcaed6be22ecc00811790d51698cab8f538c3b7a64b6b4"
     },
     "js/auction_order.js": {
       "size": 13190,
@@ -587,20 +535,20 @@
       "sha256": "c38147412322af2a271943b60ea2739e55b1d2f14a03561fe8907cf7ce7ece02"
     },
     "js/buypoint.js": {
-      "size": 37933,
-      "sha256": "5ff79beb300f64d663db87726d2e07afeba5f8ca3517a630540b7c412d504ab6"
+      "size": 37230,
+      "sha256": "0eb53caea57ec58e9123c32bf40afb749ad11092b50a8a371fe5301a135c26dc"
     },
     "js/compliance.js": {
-      "size": 5835,
-      "sha256": "d03479b38d4a1c38e8b56db4ffd9704f5b0db59e61cbe1eb9c010230d791fb65"
+      "size": 5713,
+      "sha256": "99a4b2f0e92500ad1b984df5d1d1dfe54b6bae94a61190251cda4afce696b960"
     },
     "js/cycle.js": {
-      "size": 20001,
-      "sha256": "828d12e0b7e6b28193a2f1ebab23a2faf300af298eca4305c254ad5af069489e"
+      "size": 19670,
+      "sha256": "c9fa13a68db509f4fd11f6d9b063aea1159f25018c3d36f003ffe17b463aa9c1"
     },
     "js/dragonxuan.js": {
-      "size": 26312,
-      "sha256": "b4eab7dd339b17f4aa8503810ffa633a0fe5e1ca9c361fd7d7c2fd33f42b286b"
+      "size": 25805,
+      "sha256": "ebb8f8694d0dd47c4c558fe464cd7dff5e7e47298279aaa413729515063b80ab"
     },
     "js/engine.js": {
       "size": 15909,
@@ -623,8 +571,8 @@
       "sha256": "e0cdccb89d6e7c59c49bb09ddb2600539ae3f5243c93dec84a941c5ba57be220"
     },
     "js/plain.js": {
-      "size": 39182,
-      "sha256": "0fe4603118417e2c4018578671f225893e707655385db2fdd4071643c0335611"
+      "size": 38491,
+      "sha256": "a115fc754bb5064629da282c774dad7a024b529566c74e8b801404ea2b3e982f"
     },
     "js/portfolio.js": {
       "size": 41230,
@@ -663,8 +611,8 @@
       "sha256": "7e476ed99681e1fbaddf86caf7a65c171ae92f1907d5c83cd17e9cbf74301e44"
     },
     "js/wxtext.js": {
-      "size": 15782,
-      "sha256": "4cb73312d38f69e9353a1d5c36cedd485d662ac5fe71f9f36ab1cdedbb615bd1"
+      "size": 15422,
+      "sha256": "3450740f4538e3b9b1cfd6e6a9f421c319c671be27e0e82b104b01f2a3c60669"
     },
     "server/backfill_settle.js": {
       "size": 4072,
@@ -675,48 +623,48 @@
       "sha256": "1d479465a3a57710c24979247015d45bc768f23c0ac7ae608bb323dced0218fc"
     },
     "server/backtest_auction.js": {
-      "size": 20769,
-      "sha256": "030209d3860cf845f284941eb418c661427c2e9f84e1e04e055a29ed8691930d"
+      "size": 20263,
+      "sha256": "95f53cfa8fe0010f07d968e42e005e5ec9a21d492097b37173e145dcd71caf39"
     },
     "server/backtest_auction_risk.js": {
-      "size": 23436,
-      "sha256": "d3b77b566e39d33efc710d1b1d63b284351b787a05fbf89e79f8e85e4c6b6406"
+      "size": 22895,
+      "sha256": "a2804da41fb5b729b23f494e679aeb8bc33d4a358df5a02de72883c099016ed7"
     },
     "server/backtest_auction_robust.js": {
       "size": 9757,
       "sha256": "0bb6a0424d03b239f9978b8d00d765bb3e0a833cd9df89d1cd5813acb90c79c4"
     },
     "server/backtest_auction_t1.js": {
-      "size": 21981,
-      "sha256": "d8408d94caf6968ff0330ab2dfc97d57796b620927a87c777b63b13f5ae75d86"
+      "size": 21455,
+      "sha256": "9a00a21ec85d9055877b951bf1e0a05870508cc64eb7014d2aea4f0f0ce872f5"
     },
     "server/backtest_auction_tune.js": {
-      "size": 12527,
-      "sha256": "bfb6ef8041078ba630dfd54239023e74218081e8b1b9981ea2276be765b2d564"
+      "size": 12242,
+      "sha256": "d509888d1ca75aa26bbe1de262b14711021ca073059ad169b19b4d8768fc9c59"
     },
     "server/backtest_dragon.js": {
-      "size": 26883,
-      "sha256": "a4c69514e7531ca1994a821718cd52a295be3622cfb2b4a53b6037fd490e94a7"
+      "size": 26273,
+      "sha256": "6c5a15ad0d95e592ee8aed31bf04a5b0e7878bf497cbc3f980d8d4c8640718e0"
     },
     "server/build_release.py": {
-      "size": 7592,
-      "sha256": "84d9366c04ec941ac10221277a7937bb83d0682ce6deb785fcb4ab3723f257db"
+      "size": 7402,
+      "sha256": "8a11b1e0165a8f46a704fe4dad6a737b5dd522997752bd3838d8cccc099385ba"
     },
     "server/build_sentiment_history.py": {
       "size": 5096,
       "sha256": "bc1ba85f4ae2d15a9aaf7c0fe9b2daf0c0b872ab0e68d2371746d86d4c066f73"
     },
     "server/build_ten_day_report.py": {
-      "size": 20106,
-      "sha256": "df0f526b7c7468d0d55fa1419253df8687c521d7d9b896b55f4f752f17d45830"
+      "size": 19978,
+      "sha256": "6b12af9caf2f9269edd7715d93b80e7dbe9294a221d128e874652a84f9811d69"
     },
     "server/config.py": {
       "size": 1146,
       "sha256": "023185f865838951d2d3b476746f463216a5ccdd0c89e7d1af47e80b04ba600a"
     },
     "server/fetch_dragon_history.py": {
-      "size": 12725,
-      "sha256": "a7cc92b53e7e4abbcccf3f70ed528137d9ce47c1ede0e05921ffffa848d93387"
+      "size": 12391,
+      "sha256": "716b41e838ccf6424542cae75bda6924d4373de0acac64b2c81b3b7a38bdbcb7"
     },
     "server/fetch_klines_parallel.py": {
       "size": 2465,
@@ -731,8 +679,8 @@
       "sha256": "117d55239fb3c9eb1829c81e777276b699b596fb7dcbc3e36e9fd514feef3381"
     },
     "server/live_record.js": {
-      "size": 34853,
-      "sha256": "e6848f2dd1db91ad5e3b8d065e72d73b918f901b3b72762980758acec157b6c6"
+      "size": 34037,
+      "sha256": "e92f5d8539a665b3241d1bf547d9574e6f783e9eb69491fb066956e70def98bd"
     },
     "server/merge_training.py": {
       "size": 13360,
@@ -759,36 +707,36 @@
       "sha256": "e4f454871b7818e4867f0040cb55ca7e57c511a7ce7915cdaddf04fc1d9f9549"
     },
     "server/tdx_bridge.py": {
-      "size": 84490,
-      "sha256": "aa9dad6d4adfd8a47ae1345480318de221f80ff6d3e8041bace18d5cef09393e"
+      "size": 82547,
+      "sha256": "7c0aa5064236562806322a55e68323bf5871deab5207a3b3b2c904e01c7c3779"
     },
     "server/test_auction.js": {
-      "size": 6789,
-      "sha256": "f8d290ef2c3b015274c68b6ce1393e93ad18c5b3c5559046a3d7af825c30137f"
+      "size": 6672,
+      "sha256": "29292997c10e1f27d00886f49e5ffb88752a1c365a497902d7b986e864ac96f7"
     },
     "server/test_auction_order.js": {
       "size": 7561,
       "sha256": "61297a36427d8df9df0f240a9df59f5577dbec46a030c568a973ca99ec972240"
     },
     "server/test_auction_render.js": {
-      "size": 5006,
-      "sha256": "14831ea09455ffa94b37d55068dbd54d2c041780612a1a7d58625217292acda1"
+      "size": 4897,
+      "sha256": "0764fede5e30a5ac5a0057010326ac537b2b6229b4de8afbc2962226675a1bf4"
     },
     "server/test_buypoint.js": {
-      "size": 16984,
-      "sha256": "be0a00caa527d6c6eaaa5d992d70dac8aa864137c1ce96fc8e56a2d1e3aa3f5d"
+      "size": 16663,
+      "sha256": "910cde55dca954f9e2299b079dd631a1fe4edfcb6fd3c555cb1dbff9cd5eb40c"
     },
     "server/test_cycle.js": {
       "size": 7051,
       "sha256": "3989d358607a21ba76a84c40e7c5c1063694fdae9eff8f59327acbc4855c0d1d"
     },
     "server/test_dragon.js": {
-      "size": 7021,
-      "sha256": "be72ee6011eb5970334b9b9f9aec505a8251eb6be075ccf297e46aa476ba26c8"
+      "size": 6884,
+      "sha256": "1d363978a364bd8bb9a292522dc700f052d93f3bf5a3d8e78f0d446ff7c1c1a5"
     },
     "server/test_dragon_render.js": {
-      "size": 3889,
-      "sha256": "388e020413edb0bf78a7fce456e39c86d986d1393c5486ec4c0757c1cde980cc"
+      "size": 3784,
+      "sha256": "c4aff41eede8414246232b20711ead8d97c2072c2f537816150a82c5b5c69412"
     },
     "server/test_holding_quote.js": {
       "size": 6086,
@@ -803,8 +751,8 @@
       "sha256": "a1e055f4ecd53ae16cab00f4db98ed5164ad516740ac5b8d6139832b706b716c"
     },
     "server/test_morning.js": {
-      "size": 11999,
-      "sha256": "3ac7059e3f234df1bcb563b6e3d75482f89b878608c61f6e325977458a2d5de5"
+      "size": 11820,
+      "sha256": "4e23ee82411b73012b64e83458477ab248f53120bc3cfcd2196b6e2a85751c46"
     },
     "server/test_morning_api.py": {
       "size": 3583,
@@ -823,8 +771,8 @@
       "sha256": "83143156a0d636ecd03d8cd32a8b094cefc394a02608e61a75e40d047043833b"
     },
     "server/test_plain.js": {
-      "size": 9145,
-      "sha256": "8f7de5634af754ebcc9195a9039cc75fdad26611478b7ed430e7c0c900dd0d1a"
+      "size": 8977,
+      "sha256": "ca160c574b6745d6c111e1309c1dd3d615ad81b23ea83b096339fcd45f5b789e"
     },
     "server/test_portfolio.js": {
       "size": 7292,
@@ -843,20 +791,20 @@
       "sha256": "b764051c3f5b6761901386fd8fca9a0133f43b0c4284f3a9bbeb5d0af40b48b8"
     },
     "server/test_review.js": {
-      "size": 8660,
-      "sha256": "2adc00ae006d3eefee70ddac1db4668629a31a246cb63b3f77f2328cfea6c45a"
+      "size": 8494,
+      "sha256": "70d35ae9a99213fa9557aaf7cebb7ce5b73af4fc98715e45bbaa865a67118187"
     },
     "server/test_tailboard.js": {
       "size": 16380,
       "sha256": "9138c6ebc18a705d5bb5cf44a62e655a7723a809c964a6dd2f4ac322aba09c05"
     },
     "server/test_topstrategy.js": {
-      "size": 5725,
-      "sha256": "4f77188d2208009bace1d94563731119135451d49e50f075eab9df4fdec4bf18"
+      "size": 5630,
+      "sha256": "74f389dc9c7f52e496f6d7945d545c91880027d61a309a23d17e2d68406544c7"
     },
     "server/test_watch_render.js": {
-      "size": 7454,
-      "sha256": "68b90e6897e3cef13c4651bddf3587aeb67255ad7b3ab29338750f8fc5cf6180"
+      "size": 7345,
+      "sha256": "4a870b688da89f8c9ea0069f9855c5156bbbe2a42d514fbf5bb2f6ac08631725"
     },
     "server/test_watchfill.js": {
       "size": 2461,
@@ -887,24 +835,24 @@
       "sha256": "560090b21bdbb8f243f1fd4e62d392104d24f711028c5a827868d2a4a3bff915"
     },
     "卸载开机自启.bat": {
-      "size": 300,
-      "sha256": "964edc06eb013778c18e713f0fcf3c69c28bc1b5150ca1ddbcbd8f067d5f7958"
+      "size": 289,
+      "sha256": "a59cca19a5d40bd7f639e579633564d705ad5dbecbc5f79d807e78c346e1c6a5"
     },
     "启动器.py": {
       "size": 1053,
       "sha256": "73dbbf553e637dcd0a4c836b377d15ea812bf6425dc69cc1bdb09b3e71d2d724"
     },
     "启动工作台.bat": {
-      "size": 2616,
-      "sha256": "9dc749222aa43ebbdea81cb1e1f88a2e58d930ea4fe17d9f44d0d8c732c100b9"
+      "size": 2534,
+      "sha256": "662ea35443a263874be035accfee6e34a350f6d908c44698e7629d7493955151"
     },
     "安装开机自启_服务看门狗.bat": {
-      "size": 2335,
-      "sha256": "99b1f8767caca7609ac450ca55453077d1be83fb9d282bf891712c5d6e82a9e5"
+      "size": 2252,
+      "sha256": "f1b3312e4f445715e1e564513b44c24f4d696d9fde03c3ed32a11e13bbb8bbcd"
     },
     "工具/卸载后台采集.bat": {
-      "size": 1615,
-      "sha256": "59e7b039a09e27735f9f821fa31675ad26c1e8d79de839323ccb40ff6702c199"
+      "size": 1566,
+      "sha256": "0882ddd27ad27c89706643353950b5d30dfb48e9e0d28c5f820497b3d3a5a0c1"
     },
     "工具/启动实盘采集.bat": {
       "size": 1694,
@@ -915,24 +863,24 @@
       "sha256": "0050c0ae5388cae774b3f56050516f503b99d6da101d57ec772091ed6cf41f55"
     },
     "工具/启动工作台_高级.bat": {
-      "size": 4578,
-      "sha256": "903dcefdd489c4c87f2e574bc28fe7bbe760130c5a6a9042fc88dba039dccbe9"
+      "size": 4436,
+      "sha256": "8fd82798b6d9469084c7dde8af0de5b775203c2a4fa14c685ef1b0fd2b5c6fd2"
     },
     "工具/启动数据服务_静默.vbs": {
       "size": 2523,
       "sha256": "430d276dbf57e19a45c9dc1a53924a88cde75da65276b40ef3ce04eaf59fa4cc"
     },
     "工具/安装后台采集.bat": {
-      "size": 3309,
-      "sha256": "a14e47770a04243971a4d42f44bb57af564ff07afecd2462fa99a9bc65a8d334"
+      "size": 3217,
+      "sha256": "19495184b1cce66ceb5bec6e76cf61ea763f45783c25a14f1b3eba2f8921760c"
     },
     "文档/CHANGELOG.md": {
-      "size": 38471,
-      "sha256": "2a3a92e940958e3fc9de70679140243e747a689db9c83bbf1e8915f404e48743"
+      "size": 38078,
+      "sha256": "6409212a65024015d8fd5567dad7c28e8bacb31f91a0a6a436842bc6c5b5a546"
     },
     "文档/README.md": {
-      "size": 11155,
-      "sha256": "2fffafef57875ec914ab972a2df924d3b0bc22a0d0dc6113df8e49d8962f95d7"
+      "size": 10929,
+      "sha256": "d92af3a05915700dee393a6d335f0ac8205e31689cfac9abb40d525d6c79b3c8"
     },
     "文档/WorkBuddy开发说明.md": {
       "size": 32744,
@@ -947,8 +895,8 @@
       "sha256": "5747793067882358b8fb807cb8acb38a4a350b58e3ca70114bacfd12b8bac426"
     },
     "文档/十日追龙_主板10日涨幅榜前30教学分析_20261126.html": {
-      "size": 35695,
-      "sha256": "61712bcc405307498b8428225d648ec2aff3a0ad8d8abebda6ec9dcf28195988"
+      "size": 35591,
+      "sha256": "5af04e8b029ff723e77e6ed1da233ef926a9b9358eda413bcc59b344bacf3d4d"
     },
     "文档/周期阶段与仓位.md": {
       "size": 8635,
@@ -971,16 +919,16 @@
       "sha256": "ec3e4978fc611eb4066188873e0447f9cf52c15bda7fee3b254b783bbd299227"
     },
     "文档/打板回测报告.md": {
-      "size": 9380,
-      "sha256": "9229e54de3788ab75417bf264278dd92c49d6a1a5b2acf9477fb4ceb17f2a315"
+      "size": 9201,
+      "sha256": "0f24e205e098fdda956df72fd6ae79d053fee10d89c65d2bb2f795a7f8ad5fe9"
     },
     "文档/教材规则实盘验证.md": {
       "size": 15144,
       "sha256": "b884a898eae4ecf8ee1d295e02f9f7fdc8047fcb0aedbc199c6ec3f7b60853c5"
     },
     "文档/竞价战法回测报告.md": {
-      "size": 22919,
-      "sha256": "08b6bdd3c100b9f4c0ad3307e6cb6db821bde4d75b7c4231f288e29bda73a9c0"
+      "size": 22472,
+      "sha256": "1b13fd30b013c85b51dd9f0a2d21bbbd3d1db8425ce216766c864c9d21ff0104"
     },
     "文档/通达信公式/00_公式索引与教材依据.md": {
       "size": 4335,
@@ -1011,8 +959,8 @@
       "sha256": "03e8d093ace099acdd1fe629fd17e87d1463a4e674fa5a6ac4b31b8dd6025854"
     },
     "文档/龙轩龙战法.md": {
-      "size": 26376,
-      "sha256": "798b3506cf4a3f3e5b90178a1bff18f815f068440eef25a9f9ab8b039163d92a"
+      "size": 26030,
+      "sha256": "b96f7cd7cf21516cf20d85035dbe4cfc52c9c9909b5d7331408e2640ae76683d"
     },
     "服务器部署改造方案.md": {
       "size": 10264,
