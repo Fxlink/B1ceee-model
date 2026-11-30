@@ -95,9 +95,9 @@ const state = {
     data: null, loading: false, error: null, lastLoad: 0, timer: null,
     reflections: {}  // 错题本手动反思：{ "code|buyDate": "反思文字" }，存 localStorage
   },
-  // 置顶「今日建议买入」表格：当前展开看依据的小冰代码
+  // 置顶「今日建议买入」表格：当前展开看依据的股票代码
   buyTable: { toggled: {} },   // 今日建议买入表：S级默认展开/A级默认折叠，toggled 记录手动切换过的票 {code: 是否展开}
-  // 自选股补数据（快照池外的小冰）
+  // 自选股补数据（快照池外的股票）
   watchFill: { loading: false, done: [], failed: [] },
   // 尾盘扫板（14:00 后那一个页面）
   tail: {
@@ -237,15 +237,14 @@ async function init() {
   // 竞价窗口内 loadToday() 已经包含 /api/auction，不再单独预取，避免同一个接口取两次。
   startTodayLoop();
   startTailLoop();
-  startPapersimLoop();
   if (state.activeView === 'today' || state.activeView === 'dashboard') loadToday();
   if (state.activeView === 'tailboard') loadTailboard();
-  // 自选股里不在快照池的小冰，补行情与日K，否则页面上看不到
+  // 自选股里不在快照池的股票，补行情与日K，否则页面上看不到
   fillWatchlistData();
   // 持仓股单独兜底拉一次现价（不依赖自选是否同步成功）
   ensureHoldingQuotes();
 
-  // 通过 URL 指定小冰：?code=300308 直接打开详情
+  // 通过 URL 指定股票：?code=300308 直接打开详情
   const focusCode = new URLSearchParams(location.search).get('code');
   if (focusCode && state.analyses.find(a => a.code === focusCode)) {
     setTimeout(() => openDetail(focusCode), 400);
@@ -308,7 +307,7 @@ async function ensureHoldingQuotes() {
 
 /**
  * 拉取持仓的当日龙虎榜（教材《龙虎榜游资掘金》五条检查）。
- * 只对有持仓、且当日可能上榜的小冰发起请求，失败静默降级。
+ * 只对有持仓、且当日可能上榜的股票发起请求，失败静默降级。
  */
 async function loadLhbForHoldings() {
   if (state.lhbLoading) return;
@@ -383,7 +382,7 @@ function setupRealtime() {
     updateTdxInfo();
     // 十日追龙口径固定为榜单前30，通达信自选不再覆盖或塞票
     if (state.tenDayRank) { state.tdxPending = []; return; }
-    // 记录"通达信有、工作台还没有"的差异，页面上给一键导入，避免静默塞一堆小冰
+    // 记录"通达信有、工作台还没有"的差异，页面上给一键导入，避免静默塞一堆股票
     const codes = (items || []).map(x => x.code).filter(Boolean);
     state.tdxPending = codes.filter(c => !state.watchlist.includes(c));
     if (!state.watchlist.length && codes.length) {
@@ -515,14 +514,14 @@ function bindEvents() {
   });
   document.getElementById('papersimRunBtn')?.addEventListener('click', async () => {
     const btn = document.getElementById('papersimRunBtn');
-    if (btn) { btn.disabled = true; btn.textContent = '正在刷新…'; }
+    if (btn) { btn.disabled = true; btn.textContent = '正在跑一轮…'; }
     try {
       await runPapersim();
-      showToast('已手动补跑一轮，账本已刷新');
+      showToast('已跑一轮模拟交易');
     } catch (e) {
-      showToast('刷新失败：' + e.message);
+      showToast('运行失败：' + e.message);
     }
-    if (btn) { btn.disabled = false; btn.textContent = '⟳ 立即刷新'; }
+    if (btn) { btn.disabled = false; btn.textContent = '▶ 立即跑一轮'; }
   });
   setupPortfolioEvents();
   document.getElementById('poolRefresh')?.addEventListener('click', () => {
@@ -1166,7 +1165,7 @@ async function loadToday(opts) {
       const built = AUCTION.build(j.data, {
         holdings: (state.holdings || []).map(h => h.code),
         watchlist: state.watchlist || []
-      });
+      }, state.cycleResult);
       state.today.result = built;
       state.today.lastAuc = Date.now();
       state.today.updatedAt = j.data.time || clockText();
@@ -1415,7 +1414,7 @@ function renderTopRecommend() {
     host.innerHTML = `
       <div class="panel-title">今日短线候选 <small class="pt-hint">龙轩龙战法 · 接力 ${d.counts ? d.counts.relayQualified : 0} 只</small>
         <button class="link-btn" data-goto="recommend">查看全部 →</button></div>
-      ${rows.length ? `<table class="mini-table"><thead><tr><th>#</th><th>小冰</th><th>板型</th><th>评分</th><th>次日竞价买点</th></tr></thead><tbody>
+      ${rows.length ? `<table class="mini-table"><thead><tr><th>#</th><th>股票</th><th>板型</th><th>评分</th><th>次日竞价买点</th></tr></thead><tbody>
       ${rows.map((x, i) => `<tr data-code="${x.code}" class="clickable-row">
         <td class="rank">${i + 1}</td>
         <td><b>${escHtml(x.name)}</b><br><small>${x.code}</small></td>
@@ -1438,7 +1437,7 @@ function renderTopRecommend() {
   host.innerHTML = `
     <div class="panel-title">趋势评分榜 <small class="pt-hint">等待短线池数据…</small>
       <button class="link-btn" data-goto="recommend">查看全部 →</button></div>
-    <table class="mini-table"><thead><tr><th>#</th><th>小冰</th><th>评分</th><th>风险</th><th>核心理由</th></tr></thead><tbody>
+    <table class="mini-table"><thead><tr><th>#</th><th>股票</th><th>评分</th><th>风险</th><th>核心理由</th></tr></thead><tbody>
     ${recs.map(r => `<tr data-code="${r.code}" class="clickable-row">
       <td class="rank">${r.rank}</td>
       <td><b>${r.name}</b><br><small>${r.code}</small></td>
@@ -1521,7 +1520,7 @@ function renderAllocationChart() {
     },
     options: {
       responsive: true, maintainAspectRatio: false,
-      plugins: { legend: { display: false }, title: { display: true, text: '小冰池综合评分排名（前10）' } },
+      plugins: { legend: { display: false }, title: { display: true, text: '股票池综合评分排名（前10）' } },
       scales: { y: { beginAtZero: true, max: 100 } }
     }
   });
@@ -1851,7 +1850,7 @@ function renderModalCandidates() {
     (!kw || a.name.includes(kw) || a.code.includes(kw)) && !state.watchlist.includes(a.code));
   document.getElementById('modalCandidates').innerHTML = list.map(a => `
     <label class="candidate"><input type="checkbox" value="${a.code}"> <span>${a.name} <small>${a.code}</small></span> <span class="score-badge">${a.score}</span></label>
-  `).join('') || '<div class="empty">没有可添加的小冰</div>';
+  `).join('') || '<div class="empty">没有可添加的股票</div>';
 }
 function confirmAddWatch() {
   const checked = [...document.querySelectorAll('#modalCandidates input:checked')].map(x => x.value);
@@ -1867,6 +1866,19 @@ function escHtml(t) {
     .replace(/"/g, '&quot;');
 }
 function esc(t) { return escHtml(t); }
+
+/* ---------- 周期状态辅助（周期女王六阶段） ---------- */
+function phaseEmoji(phase) {
+  const map = { confirm: '🟥', yunhua: '🟧', yuwin: '🟨', cut: '🟦', retreat: '🟩', ice: '🧊' };
+  return map[phase] || '⬜';
+}
+function phaseName(phase) {
+  const map = {
+    confirm: '确认攻击·夏', yunhua: '运化攻击·春', yuwin: '余温期·秋冬交界',
+    cut: '切割期·秋冬→春', retreat: '退潮期·秋冬', ice: '冰点期·至暗'
+  };
+  return map[phase] || '未知';
+}
 
 /* ============ 9:25 竞价博弈 ============ */
 
@@ -1894,7 +1906,7 @@ async function loadAuction(silent) {
     state.auctionResult = AUCTION.build(j.data, {
       holdings: (state.holdings || []).map(h => h.code),
       watchlist: state.watchlist || []
-    });
+    }, state.cycleResult);
     // 数据变了，发布素材要重新生成
     state.pubGroup = '';
     state.pubArticle = '';
@@ -1927,7 +1939,7 @@ function scheduleAuctionRefresh() {
 /* ============ 自选股补数据 ============ */
 
 /**
- * 自选股里不在快照池中的小冰，补行情 + 日K，否则自选股页面根本不显示。
+ * 自选股里不在快照池中的股票，补行情 + 日K，否则自选股页面根本不显示。
  * 之前"通达信明明有这些，工作台只显示 2 只"就是这个原因：
  * 数据池只有 21 只，与自选交集仅 2 只。
  */
@@ -2781,7 +2793,7 @@ function renderCandidates() {
   document.getElementById('candidateCount').textContent = passed;
   const s = REALTIME.status;
   document.getElementById('screeningMeta').textContent =
-    `基于 ${state.screening.length} 只小冰 · ${s.state === 'ok' ? '实时行情' : '快照行情'} · 规则命中 ${passed} 只`;
+    `基于 ${state.screening.length} 只股票 · ${s.state === 'ok' ? '实时行情' : '快照行情'} · 规则命中 ${passed} 只`;
 
   list.innerHTML = items.length ? items.map(x => `
     <div class="candidate-card" data-code="${x.code}">
@@ -2862,7 +2874,7 @@ function exportReport() {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = '小冰分析报告_' + (state.snapshot.meta.tradeDate || 'today') + '.json';
+  a.href = url; a.download = '股票分析报告_' + (state.snapshot.meta.tradeDate || 'today') + '.json';
   a.click(); URL.revokeObjectURL(url);
   showToast('分析报告已导出');
 }
@@ -2986,6 +2998,25 @@ function auctionCard(c) {
   const risks = c.risks.slice(0, 4).map(t => `<li>${esc(t)}</li>`).join('');
   const pl = window.PLAIN ? PLAIN.item(c, PLAIN.getCap()) : null;
 
+  // 预期差判断（庄主《短线预期与超预期》）
+  const expectation = (() => {
+    const expReason = c.reasons.find(r => /超预期|符合预期|不及预期/.test(r));
+    const expRisk = c.risks.find(r => /溢价消失|不及预期/.test(r));
+    if (expReason && /超预期/.test(expReason)) {
+      return { cls: 'exp-over', text: '超预期', tip: '实际强于预期 → 吃肉成功率80%' };
+    } else if (expRisk && /溢价消失|不及预期/.test(expRisk)) {
+      return { cls: 'exp-under', text: '不及预期', tip: '实际弱于预期 → 必须执行纪律' };
+    } else if (expReason && /符合预期/.test(expReason)) {
+      return { cls: 'exp-normal', text: '符合预期', tip: '按正常逻辑处理' };
+    }
+    return null;
+  })();
+  const expBadge = expectation ? `<span class="exp-badge ${expectation.cls}" title="${esc(expectation.tip)}">${expectation.text}</span>` : '';
+
+  // 主线板块标记（庄主三板斧）
+  const isMainSector = c.sectorCount >= 5;
+  const sectorBadge = isMainSector ? `<span class="sector-badge" title="庄主：前20占5只+连板梯队=主线">⭐主线</span>` : '';
+
   // 大白话在前：先说能不能买、挂多少钱、买多少，专业指标收进折叠区
   const plainBlock = pl ? `
     <div class="pi-card can-${pl.can}">
@@ -3003,7 +3034,7 @@ function auctionCard(c) {
   <div class="auction-card ${gradeCls}">
     <div class="ac-head">
       <div>
-        <h4>${c.name} <span class="code">${c.code} · ${c.sector || '未分类'}</span></h4>
+        <h4>${c.name} <span class="code">${c.code} · ${c.sector || '未分类'}${sectorBadge}</span>${expBadge}</h4>
         <div class="ac-price">
           竞价 <b class="${gapCls}">${c.aucPrice}</b>
           <span class="${gapCls}">${c.gap >= 0 ? '+' : ''}${c.gap.toFixed(2)}%</span>
@@ -3213,12 +3244,34 @@ function renderAuction() {
   // 总判断
   const v = r.verdict;
   const s = m.sentiment || {};
+  
+  // 周期状态徽章（周期女王六阶段）
+  const phaseBadge = v.phase ? `
+    <div class="av-phase phase-${v.phase}">
+      <span class="ph-emoji">${phaseEmoji(v.phase)}</span>
+      <span class="ph-name">${phaseName(v.phase)}</span>
+      <span class="ph-pos">仓位上限 ${v.maxPos != null ? v.maxPos + '%' : '—'}</span>
+    </div>` : '';
+  
+  // 主线板块高亮（庄主三板斧）
+  const mainSectors = (m.sectorRank || []).filter(x => x.count >= 5).slice(0, 3);
+  const sectorHtml = (m.sectorRank || []).length ? `
+    <div class="av-sectors">
+      <b>板块强度：</b>
+      ${m.sectorRank.slice(0, 6).map(x => {
+        const isMain = x.count >= 5;
+        return `<span class="${isMain ? 'sector-main' : 'sector-normal'}">${esc(x.name)} ${x.count}只${isMain ? '⭐' : ''}</span>`;
+      }).join('')}
+      ${mainSectors.length ? `<small class="sector-tip">⭐ = 主线板块（庄主：前20占5只+连板梯队=主线）</small>` : ''}
+    </div>` : '';
+  
   verdictEl.innerHTML = `
     <div class="av-card lv-${v.level}">
+      ${phaseBadge}
       <div class="av-head">
         <div class="av-title"><span class="av-badge lv-${v.level}">${esc(v.title)}</span>
           <span class="av-desc">${esc(v.desc)}</span></div>
-        <div class="av-heat"><b>${v.heat}</b><small>情绪分</small></div>
+        <div class="av-heat"><b>${v.heat != null ? v.heat : '—'}</b><small>${v.phase ? '周期分' : '情绪分'}</small></div>
       </div>
       <div class="av-metrics">
         <span><i>昨日涨停</i><b>${s.limitUp != null ? s.limitUp : '—'}</b></span>
@@ -3229,7 +3282,7 @@ function renderAuction() {
         <span><i>A 级可执行</i><b>${v.aCount} / ${v.execCount}</b></span>
       </div>
       ${v.notes.length ? `<ul class="av-notes">${v.notes.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-      ${(m.sectorRank || []).length ? `<div class="av-sectors">昨日强势板块：${m.sectorRank.slice(0, 6).map(x => `<span>${esc(x.name)} ${x.count}只</span>`).join('')}</div>` : ''}
+      ${sectorHtml}
     </div>`;
 
   // 持仓竞价处置（优先级最高：先决定手上的票今天怎么处理）
@@ -3269,7 +3322,7 @@ function renderAuction() {
   const rest = r.watch.concat(r.drops);
   dropsEl.innerHTML = rest.length ? `
     <table class="auction-table">
-      <thead><tr><th>小冰</th><th>竞价</th><th>高开</th><th>竞价额占比</th><th>昨日</th><th>评分</th><th>为什么不碰</th></tr></thead>
+      <thead><tr><th>股票</th><th>竞价</th><th>高开</th><th>竞价额占比</th><th>昨日</th><th>评分</th><th>为什么不碰</th></tr></thead>
       <tbody>${rest.slice(0, 20).map(c => `
         <tr>
           <td><b>${c.name}</b> <small class="code">${c.code}</small></td>
@@ -3834,7 +3887,7 @@ function saveHoldingFromModal() {
   const qtyRaw = document.getElementById('hfQty').value;
   const costRaw = document.getElementById('hfCost').value;
   const note = (document.getElementById('hfNote').value || '').trim();
-  if (!/^\d{6}$/.test(code)) { showToast('请输入 6 位小冰代码'); return; }
+  if (!/^\d{6}$/.test(code)) { showToast('请输入 6 位股票代码'); return; }
   const cost = Number(costRaw);
   if (!costRaw || !isFinite(cost) || cost <= 0) { showToast('请输入有效的成本价'); return; }
   const qty = qtyRaw === '' ? null : Number(qtyRaw);
@@ -3848,7 +3901,7 @@ function saveHoldingFromModal() {
     const h = state.holdings.find(x => x.code === state.editingHoldingCode);
     if (h) Object.assign(h, { name: finalName, quantity: qty, cost, note });
   } else {
-    if (state.holdings.some(x => x.code === code)) { showToast('该小冰已在持仓中，请直接编辑'); return; }
+    if (state.holdings.some(x => x.code === code)) { showToast('该股票已在持仓中，请直接编辑'); return; }
     state.holdings.push({ code, name: finalName, quantity: qty, cost, note, addedAt: new Date().toISOString().slice(0, 10) });
   }
   PORTFOLIO.saveHoldings(state.holdings);
@@ -4030,25 +4083,6 @@ async function runPapersim() {
   } catch (e) { /* 采集器没起也能看已有账本 */ }
   await new Promise(res => setTimeout(res, 1500));
   await loadPapersim(true);
-}
-
-/**
- * 小冰实盘自动轮询：服务在跑，账本就自动跟着刷新，无需手动点「立即跑一轮」。
- * 后端采集器每 1 分钟自动 tick 一次小冰实盘；前端停留在实盘视图时，
- * 盘中每 30 秒、非盘中每 3 分钟读一次账本，界面自动更新。
- */
-function papersimTick() {
-  if (document.hidden) return;                          // 页面在后台不折腾
-  if (state.activeView !== 'papersim') return;          // 只在实盘视图刷新
-  const ph = window.PS ? PS.phase(new Date()) : { live: false };
-  const gap = ph.live ? 30000 : 180000;                 // 盘中 30 秒，其它 3 分钟
-  if (Date.now() - (state.papersim.lastLoad || 0) < gap) return;
-  loadPapersim(false);
-}
-
-function startPapersimLoop() {
-  if (state.papersim.timer) clearInterval(state.papersim.timer);
-  state.papersim.timer = setInterval(papersimTick, 5000);   // 每 5 秒判断一次是否该刷新
 }
 
 /** 侧栏小圆点：当前有持仓就点亮 */

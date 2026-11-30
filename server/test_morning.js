@@ -16,7 +16,7 @@ function at(h, m, s) { const d = new Date(2026, 10, 26, h, m, s || 0); return d;
 function pick(o) {
   return Object.assign({
     code: '002086', name: '测试股', grade: 'A', score: 88, buyable: true,
-    gap: 6, buy: 10, lu: 10.8, stop: 9.65, preClose: 9.43,
+    gap: 4, buy: 10, lu: 10.8, stop: 9.65, preClose: 9.43,
     ystatus: 'limit_up', amRatio: 6.9, amountYi: 17, lbc: 1,
     plan: { buyLow: 9.95, buyHigh: 10.05, stopPrice: 9.65 }
   }, o);
@@ -82,9 +82,9 @@ ok(MR.walkOf(null) === null, '无报价 → null');
 
 console.log('\n[3.6] 触发条件：开盘怎样走可以买');
 const trg = MR.triggers(recs[0]);
-ok(trg.some(t => /9.95~10.1/.test(t.cond) && t.tone === 'buy'), '触发一：回到买点区间(9.95~10.1) → 可买', trg);
-ok(trg.some(t => /缩量企稳/.test(t.cond) && t.tone === 'buy'), '触发二：缩量回踩企稳 → 低吸');
-ok(trg.some(t => /10.2/.test(t.cond) && t.tone === 'warn'), '触发三：冲高超买点上限1%(10.1×1.01=10.2) → 放弃', trg);
+ok(trg.some(t => /3%~5%/.test(t.cond) && t.tone === 'buy'), '触发一：竞价高开 3%~5% → 可买', trg);
+ok(trg.some(t => /跌破/.test(t.cond) && t.tone === 'bad'), '触发二：跌破止损 → 次日开盘执行');
+ok(trg.some(t => /10:30 前未涨停/.test(t.cond) && t.tone === 'warn'), '触发三：10:30 前未涨停 → 卖出', trg);
 ok(trg.some(t => /封板 10.8/.test(t.cond) && t.tone === 'limit'), '触发四：封板买不进');
 ok(trg.some(t => /跌破 9.67/.test(t.cond) && t.tone === 'bad'), '触发五：破位放弃（止损按买点中值=9.67）');
 

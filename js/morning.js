@@ -139,24 +139,41 @@
         reason: p.grade === 'B' ? '观察确认档：条件不够硬，开盘走势好再升级'
           : p.grade === 'C' ? '评分未达可买线（<82），仅观察走势，不推荐买'
           : 'A 级但未达挂单口径（高开/量能/一字），看开盘走势定弃留',
-        triggers: triggers({ buyLow: low, buyHigh: high, stop: stop, lu: num(p.limitUp, 0) }),
+        triggers: triggers({ buyLow: low, buyHigh: high, stop: stop, lu: num(p.limitUp != null ? p.limitUp : p.lu, 0) }),
         date: ctx.date || ymd(now), createdAt: hhmm(now)
       };
     });
   }
 
-  /** 「开盘怎样走可以买」触发条件（也用于推荐记录的展示） */
+  /** 「开盘怎样走可以买」触发条件（明确可买/不可买，每只票都有完整逻辑） */
   function triggers(rec) {
+    var gap = num(rec.gap, null);
     var low = num(rec.buyLow, null), high = num(rec.buyHigh, null);
     var stop = num(rec.stop, null), lu = num(rec.lu, 0);
     var out = [];
-    if (low != null && high != null) {
-      out.push({ tone: 'buy', cond: '开盘价 / 现价回到 ' + low + '~' + high, act: '可买（9:30–10:00 内）' });
-      out.push({ tone: 'buy', cond: '回踩 ' + low + ' 附近缩量企稳、不破止损', act: '可低吸（庄主《分时承接》：缩量回踩后放量再接）' });
+
+    // ① 明确可买/不可买（依据竞价 gap，不是盘中区间）
+    if (gap != null) {
+      if (lu > 0 && gap >= 9.5) {
+        out.push({ tone: 'no', cond: '竞价一字板（gap ' + gap + '%）', act: '不可买：封死买不到，放弃排单' });
+      } else if (gap > 5) {
+        out.push({ tone: 'no', cond: '高开 ' + gap + '% 超过 5%', act: '不可买：已经涨太多，冲涨停空间小、容易冲高回落（参考 603687 大胜达）' });
+      } else if (gap < 3) {
+        out.push({ tone: 'no', cond: '高开 ' + gap + '% 不足 3%', act: '不可买：资金认可度不够，接力盘不愿接' });
+      } else {
+        out.push({ tone: 'buy', cond: '竞价高开 ' + gap + '%，落在 3%~5% 区间', act: '可买：9:30 按开盘价买入，目标是 10:30 前涨停' });
+      }
     }
-    if (high != null) out.push({ tone: 'warn', cond: '冲高超过 ' + r2(high * 1.01), act: '放弃（不追高）' });
-    if (lu > 0) out.push({ tone: 'limit', cond: '封板 ' + lu, act: '买不进，不排队等开板' });
-    if (stop != null) out.push({ tone: 'bad', cond: '跌破 ' + stop, act: '放弃（竞价买盘被砸掉）' });
+
+    // ② 买入后怎么卖（完整的卖出逻辑）
+    if (stop != null) {
+      out.push({ tone: 'bad', cond: '跌破 ' + stop, act: '止损：次日开盘执行，不抗单' });
+    }
+    if (lu > 0) {
+      out.push({ tone: 'limit', cond: '10:30 前封板 ' + lu, act: '持有：涨停封住则次日视情况处理；10:30 前不涨停 = 弱，次日开盘直接走' });
+    }
+    out.push({ tone: 'warn', cond: '10:30 前未涨停', act: '卖出：无论盈亏，次日开盘直接走（10:30 前的板才有溢价）' });
+
     return out;
   }
 
@@ -491,7 +508,7 @@
       return d !== 0 ? d : num(a.r.rank, 99) - num(b.r.rank, 99);
     });
 
-    var head = '<tr><th>#</th><th>小冰</th><th>评级</th><th>买点区间</th><th>现价</th><th>状态</th><th class="bt-th-act">明细 ▾ 点击行展开</th></tr>';
+    var head = '<tr><th>#</th><th>股票</th><th>评级</th><th>买点区间</th><th>现价</th><th>状态</th><th class="bt-th-act">明细 ▾ 点击行展开</th></tr>';
 
     var body = rows.map(function (it) {
       var r = it.r, s = it.s;

@@ -17,7 +17,7 @@ function at(h, m, s) { const d = new Date(2026, 10, 26, h, m, s || 0); return d;
 function pick(o) {
   return Object.assign({
     code: '002086', name: '测试股', grade: 'A', score: 88, buyable: true,
-    label: '首板', gap: 6, buy: 10, aucPrice: 10, lu: 10.8, stop: 9.65, preClose: 9.43,
+    label: '首板', gap: 4, buy: 10, aucPrice: 10, lu: 10.8, stop: 9.65, preClose: 9.43,
     ystatus: 'limit_up', amRatio: 6.9, amountYi: 17, lbc: 1,
     plan: { buyLow: 9.95, buyHigh: 10.05, stopPrice: 9.65 }
   }, o);
