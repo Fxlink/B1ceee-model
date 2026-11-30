@@ -153,15 +153,15 @@ function scoreGap(it, out) {
   if (oneWord) {
     s += 2; out.tags.push('竞价涨停');
     out.risks.push('竞价一字，只能排单，成交概率低');
-  } else if (gap >= 8) {
-    s -= 6; out.risks.push('高开 ' + gap.toFixed(1) + '%，已过甜点区（回测 6-8% 转负）');
-  } else if (gap >= 7) {
-    s += 0; out.risks.push('高开 ' + gap.toFixed(1) + '%，已到上限（回测 6-8% 转负），不做');
-  } else if (gap >= 4) {
-    s += 14; out.reasons.push('高开 ' + gap.toFixed(1) + '%，正落在最优区间（回测胜率 43%）');
+  } else if (gap >= 6) {
+    s -= 10; out.risks.push('高开 ' + gap.toFixed(1) + '%，超过 5% 不接，容易冲高回落（参考 603687 大胜达）');
+  } else if (gap >= 5) {
+    s -= 6; out.risks.push('高开 ' + gap.toFixed(1) + '%，已到上限，冲涨停空间不够');
   } else if (gap >= 3) {
-    s += 7; out.reasons.push('高开 ' + gap.toFixed(1) + '%，偏弱但可做');
+    s += 14; out.reasons.push('高开 ' + gap.toFixed(1) + '%，正落在最优区间 3%~5%（留有冲涨停空间）');
   } else if (gap >= 2) {
+    s += 7; out.reasons.push('高开 ' + gap.toFixed(1) + '%，偏弱但可做（庄主《集合竞价》：弱转强买单往上 1%~3%）');
+  } else if (gap >= 1) {
     s += 1; out.risks.push('高开仅 ' + gap.toFixed(1) + '%，溢价不足，回测这一档接近零期望');
   } else if (gap >= 1) {
     s -= 4; out.risks.push('高开 ' + gap.toFixed(1) + '%，回测这一档胜率仅 20%，别做');
@@ -225,18 +225,76 @@ function scoreVolume(it, out, mode) {
   return s;
 }
 
-/** 板块梯队 + 市值适配 */
-function scoreContext(it, out) {
+/** 板块梯队 + 市值适配 + 主线判断（庄主《龙头板块如何形成》三板斧） */
+function scoreContext(it, out, ctx) {
   let s = 0;
   const sc = aNum(it.sectorCount, 0);
-  if (sc >= 5) { s += 6; out.reasons.push('「' + (it.sector || '同板块') + '」昨日 ' + sc + ' 只涨停，梯队完整'); }
-  else if (sc >= 3) { s += 4; out.reasons.push('「' + (it.sector || '同板块') + '」昨日 ' + sc + ' 只涨停'); }
-  else if (sc <= 1) { s -= 2; }
+
+  // 庄主：主线板块前20名占5只以上且连续一段时期 + 有连板梯队（高标—中位—低位）
+  const isMainSector = sc >= 5 && (ctx && ctx.sectorRank && ctx.sectorRank.slice(0, 3).some(x => x.sector === it.sector));
+  if (isMainSector) {
+    s += 8;
+    out.reasons.push('「' + (it.sector || '同板块') + '」昨日 ' + sc + ' 只涨停，属主线板块（庄主：前20占5只+连板梯队=主线）');
+  } else if (sc >= 5) {
+    s += 6;
+    out.reasons.push('「' + (it.sector || '同板块') + '」昨日 ' + sc + ' 只涨停，梯队完整');
+  } else if (sc >= 3) {
+    s += 4;
+    out.reasons.push('「' + (it.sector || '同板块') + '」昨日 ' + sc + ' 只涨停');
+  } else if (sc <= 1) {
+    s -= 3;
+    out.risks.push('板块跟风，非主线（庄主：竞价没动、盘中跟板块涨停的=跟风，不是目标）');
+  }
 
   const mv = aYi(it.floatMv);
   if (mv >= 20 && mv <= 100) s += 3;
   else if (mv > 300) { s -= 3; out.risks.push('流通盘 ' + mv.toFixed(0) + ' 亿，偏大不好拉'); }
   else if (mv > 0 && mv < 12) { s -= 2; out.risks.push('流通盘仅 ' + mv.toFixed(0) + ' 亿，容量小易被砸'); }
+  return s;
+}
+
+/** 预期差判断（庄主《短线预期与超预期》）
+ *  超预期 = 实际表现强于预期 → 吃肉成功率80%
+ *  不及预期 = 实际表现弱于预期 → 必须执行纪律割肉
+ */
+function scoreExpectation(it, out) {
+  let s = 0;
+  const gap = aNum(it.gap, 0);
+  const ystatus = it.ystatus;
+  const lbc = aNum(it.lbc, 0);
+
+  // 昨日烂板/炸板/尾盘封板 → 预期低开 → 实际高开 = 超预期
+  if (ystatus === 'broken' && gap >= 3) {
+    s += 10;
+    out.reasons.push('昨日炸板烂板 → 预期低开 → 实际高开 ' + gap.toFixed(1) + '% = 超预期（庄主：弱转强，直接上车）');
+  } else if (ystatus === 'broken' && gap >= 0) {
+    s += 5;
+    out.reasons.push('昨日炸板 → 未低开 = 该弱不弱（庄主：该弱不弱就是强）');
+  } else if (ystatus === 'broken' && gap < 0) {
+    s -= 5;
+    out.risks.push('昨日炸板今日低开 → 符合预期（弱），不是超预期买点');
+  }
+
+  // 昨日强板（早盘封板/一字）→ 预期高开 → 实际低开 = 不及预期
+  if (ystatus === 'limit_up' && lbc >= 1) {
+    if (gap < 0) {
+      s -= 12;
+      out.risks.unshift('昨日涨停今日低开 → 溢价消失 → 断板前兆（庄主：强转弱，竞价直接走）');
+    } else if (gap < 2) {
+      s -= 8;
+      out.risks.unshift('昨日涨停今日仅 +' + gap.toFixed(1) + '% → 接力盘不愿接（庄主：不及预期）');
+    } else if (gap >= 3 && gap <= 5) {
+      s += 2;
+      out.reasons.push('昨日涨停今日高开 ' + gap.toFixed(1) + '% → 符合预期，有承接');
+    }
+  }
+
+  // 昨日非涨停 → 预期平开或低开 → 实际高开 = 超预期（弱转强）
+  if (ystatus !== 'limit_up' && ystatus !== 'broken' && gap >= 3) {
+    s += 6;
+    out.reasons.push('昨日非涨停 → 今日高开 ' + gap.toFixed(1) + '% = 超预期弱转强');
+  }
+
   return s;
 }
 
@@ -305,7 +363,8 @@ function scoreItem(it, ctx) {
   score += scoreIdentity(it, info);
   score += gapInfo.s;
   score += scoreVolume(it, info, ctx.mode);
-  score += scoreContext(it, info);
+  score += scoreContext(it, info, ctx);
+  score += scoreExpectation(it, info);
   score = Math.round(aClamp(score, 0, 100));
 
   // v2 阈值按 240 天分数分层重新校准：
@@ -366,13 +425,65 @@ function scoreItem(it, ctx) {
   };
 }
 
-/** 全局：今天值不值得出手（情绪 + 竞价广度） */
-function judgeDay(data, scored) {
+/** 全局：今天值不值得出手（周期女王六阶段 + 庄主情绪周期五阶段融合）
+ *  @param {object} data      /api/auction 返回的 data
+ *  @param {Array}  scored    scoreItem 结果
+ *  @param {object} cycleRes  CYCLE.judgeCycle 结果（可选）
+ */
+function judgeDay(data, scored, cycleRes) {
   const s = data.sentiment || {};
   const breadth = aNum(data.breadth, null);
-  let heat = 50;
   const notes = [];
 
+  // 优先用周期女王六阶段判定（如果传入了 cycleResult）
+  if (cycleRes && cycleRes.phase) {
+    const phase = cycleRes.phase;
+    const aCount = scored.filter(x => isTopGrade(x.grade)).length;
+    const sCount = scored.filter(x => x.grade === 'S' && x.buyable).length;
+    const exec = scored.filter(x => isTopGrade(x.grade) && x.buyable).length;
+
+    let level, title, desc, maxPos;
+    switch (phase) {
+      case 'confirm':
+        level = 'go'; title = '确认攻击·可以出手'; maxPos = 70;
+        desc = '周期女王：持续度+包容度+强硬度三维全过，领涨日日新高。庄主：发酵期/高潮期，必须把握、上仓位关键阶段。仓位 7 成（7+3 组合），不满仓一只。';
+        notes.push(...cycleRes.reasons.slice(0, 3));
+        break;
+      case 'yunhua':
+        level = 'selective'; title = '运化攻击·只试3成'; maxPos = 30;
+        desc = '周期女王：切割后新攻击未确认，横向纵向都不确定。庄主：启动期，高度限制4板内。只给 3 成探路，探成功加，探失败撤。';
+        notes.push(...cycleRes.reasons.slice(0, 3));
+        notes.push('注意：运化期九死一生多选一，不要因为"今天涨停多"就上重仓');
+        break;
+      case 'ice':
+        level = 'empty'; title = '冰点期·空仓观察'; maxPos = 0;
+        desc = '周期女王：连续冰点，杀到绝望不敢动手才是否极泰来——但转机要等它自己走出来。庄主：冰点期，连板高度压制3-4板。空仓。';
+        notes.push(...cycleRes.reasons.slice(0, 2));
+        break;
+      case 'retreat':
+      case 'cut':
+        level = 'empty'; title = '退潮/切割·直接休息'; maxPos = 0;
+        desc = '周期女王：秋冬退潮，按仓随势动直接休息0成。庄主：退潮期先杀中位后灭高标。等切割完成、真风雨过去。';
+        notes.push(...cycleRes.reasons.slice(0, 2));
+        break;
+      case 'yuwin':
+        level = 'empty'; title = '余温期·全部舍弃'; maxPos = 0;
+        desc = '周期女王：盛极而衰、有今天没明天，90%亏损出自余温。庄主：高潮期风险出现。持仓中失去持续的票手起刀落。';
+        notes.push(...cycleRes.reasons.slice(0, 2));
+        break;
+      default:
+        level = 'defend'; title = '阶段不明·防守'; maxPos = 10;
+        desc = '周期状态不清晰，按"不确定"处理。看不懂的阶段不做，本身就是一种能力。';
+    }
+
+    if (aCount === 0) { level = 'empty'; title = '没有值得博弈的票'; desc = '今日竞价未出现 A 级信号；T+1 回测 B 级以下负期望，不开新仓'; }
+    else if (exec === 0) { title = '有钱买不到'; desc = 'A 级都是一字/排队板，没有可成交买点，宁可空仓也不追高'; }
+
+    return { level, title, desc, notes, aCount, sCount, execCount: exec, breadth, maxPos, phase };
+  }
+
+  // 旧 heat 模型兜底（cycleResult 未传入时）
+  let heat = 50;
   const lu = aNum(s.limitUp, 0);
   if (lu >= 100) { heat += 10; notes.push('昨日涨停 ' + lu + ' 家，赚钱效应强'); }
   else if (lu >= 60) { heat += 5; notes.push('昨日涨停 ' + lu + ' 家，情绪中性偏暖'); }
@@ -414,16 +525,17 @@ function judgeDay(data, scored) {
 
 /**
  * 主入口
- * @param {object} data  /api/auction 返回的 data
- * @param {object} ctx   { holdings: ['601188'], watchlist: [...] }
+ * @param {object} data      /api/auction 返回的 data
+ * @param {object} ctx       { holdings: ['601188'], watchlist: [...] }
+ * @param {object} cycleRes  CYCLE.judgeCycle 结果（可选，传入则按六阶段判定）
  */
-function buildAuction(data, ctx) {
+function buildAuction(data, ctx, cycleRes) {
   ctx = ctx || {};
   const mode = data.mode || 'live';
   const info = phaseInfo(new Date(), mode);
   const scored = (data.items || [])
     .filter(x => x && x.aucPrice > 0)
-    .map(x => scoreItem(x, { mode }));
+    .map(x => scoreItem(x, { mode, sectorRank: data.sectorRank || [] }));
 
   scored.sort((a, b) => b.score - a.score);
 
@@ -433,7 +545,7 @@ function buildAuction(data, ctx) {
   const drops = scored.filter(x => x.grade === 'D' && !holdingSet.has(x.code));
   const holdings = scored.filter(x => holdingSet.has(x.code));
 
-  const verdict = judgeDay(data, scored);
+  const verdict = judgeDay(data, scored, cycleRes);
 
   return {
     version: AUCTION_VERSION,
