@@ -1,10 +1,11 @@
 name: 小冰模型 · 发布
 
-# 推送到 main 分支时自动构建发布包并发布到 GitHub Releases
+# 默认只手动触发（GitHub 页面点 Run workflow）。
+# 因为本项目采用「开发机手工打包推送」方式，push 时不自动构建，
+# 避免与手工发布冲突。如需恢复 push 自动构建，取消下面两行注释：
+#   push:
+#     branches: [main]
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
   workflow_dispatch:
     inputs:
       version:
@@ -54,11 +55,3 @@ jobs:
           draft: false
           prerelease: false
           generate_release_notes: true
-
-      - name: 推送 release/ 到仓库（供 update 直接读取 raw）
-        run: |
-          git config user.name "github-actions"
-          git config user.email "actions@github.com"
-          git add release/
-          git commit -m "release: v${{ steps.ver.outputs.version }} [skip ci]" || echo "无变更"
-          git push
