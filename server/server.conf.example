@@ -1,0 +1,22 @@
+# 服务器部署配置示例
+# 用法：复制为 server.conf，按实际环境修改；环境变量优先级更高。
+# 个人电脑本地使用时不需要 server.conf，全部走代码默认值。
+
+# 监听地址。本机独占=127.0.0.1；服务器要供内网/VPN 访问=0.0.0.0
+WORKBENCH_HOST=0.0.0.0
+
+# 服务端口。防火墙与客户端访问地址要一致
+WORKBENCH_PORT=8765
+
+# 访问令牌。留空=不鉴权（仅限可信单机）；服务器务必改成强随机字符串。
+# 生成示例（PowerShell）：[Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Max 256 }) -as [byte[]])
+WORKBENCH_TOKEN=
+
+# 允许跨域的来源，逗号分隔；同源访问不需要填。不要填 *
+WORKBENCH_ALLOWED_ORIGINS=
+
+# 通达信自选股 zxg.blk 路径；不装通达信可不填，保持默认即可
+WORKBENCH_TDX_ZXG=D:\tdx\T0002\blocknew\zxg.blk
+
+# Node.js 路径（后台采集器用）；留空则自动查找 PATH 与常见安装位置
+WORKBENCH_NODE=

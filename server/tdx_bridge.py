@@ -1,0 +1,1943 @@
+# -*- coding: utf-8 -*-
+"""
+通达信联动数据服务
+==================
+提供三类能力：
+  1. 通达信自选股板块(zxg.blk)读取/写入 —— 与本地通达信软件双向联动
+  2. 实时行情聚合 —— 腾讯行情接口，供前端定时自动刷新
+  3. 日K线聚合 —— 腾讯K线接口
+
+启动：python server/tdx_bridge.py
+端口：8766（数据服务）；前端页面仍走 8765 或本服务静态托管
+"""
+
+import os, re, json, time, struct, subprocess, threading, mimetypes, secrets
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer, SimpleHTTPRequestHandler
+from urllib.request import Request, urlopen
+from urllib.parse import urlparse, parse_qs, quote
+
+from config import conf, conf_int
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TDX_ZXG = conf('WORKBENCH_TDX_ZXG') or r'D:\tdx\T0002\blocknew\zxg.blk'
+CACHE_FILE = os.path.join(ROOT, 'data', 'market-snapshot.json')
+
+# 服务器部署参数：本机独占时保持默认；上服务器改 server/server.conf 即可。
+HOST = conf('WORKBENCH_HOST', '127.0.0.1') or '127.0.0.1'
+ACCESS_TOKEN = conf('WORKBENCH_TOKEN', '').strip()
+ALLOWED_ORIGINS = tuple(x.strip() for x in conf('WORKBENCH_ALLOWED_ORIGINS', '').split(',') if x.strip())
+
+# 所有子进程都必须无窗口：以前 tasklist 用 shell=True，页面每 10 秒探活就闪一次黑窗口。
+# 本地用 CREATE_NO_WINDOW；再叠加下级电脑验证过的 STARTUPINFO(SW_HIDE) 双保险，
+# 并且不经过 cmd.exe。
+NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0) if os.name == 'nt' else 0
+
+
+def no_window_kwargs():
+    """给所有临时子进程统一加隐藏窗口参数，杜绝闪 cmd/conhost 黑窗。"""
+    kw = {'text': True, 'errors': 'ignore'}
+    if os.name == 'nt':
+        si = subprocess.STARTUPINFO()
+        si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        si.wShowWindow = 0  # SW_HIDE
+        kw.update(creationflags=NO_WINDOW, startupinfo=si,
+                  stdin=subprocess.DEVNULL)
+    return kw
+
+# ---------- 实时行情（腾讯，GBK） ----------
+
+def tencent_symbol(code, setcode=None):
+    code = str(code).zfill(6)
+    if setcode is not None:
+        prefix = 'sh' if str(setcode) == '1' else 'sz'
+    else:
+        prefix = 'sh' if code.startswith(('6', '9')) else 'sz'
+    return prefix + code
+
+
+def fetch_quotes(codes):
+    """codes: [(code, setcode)] -> dict code->quote"""
+    syms = ','.join(tencent_symbol(c, s) for c, s in codes)
+    url = 'http://qt.gtimg.cn/q=' + syms
+    try:
+        req = Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+        raw = urlopen(req, timeout=8).read().decode('gbk', errors='ignore')
+    except Exception as e:
+        return {'error': str(e)}
+
+    out = {}
+    for line in raw.split(';'):
+        line = line.strip()
+        if not line.startswith('v_'):
+            continue
+        m = re.match(r'v_(\w+)="(.*)"', line, re.S)
+        if not m:
+            continue
+        sym, payload = m.group(1), m.group(2)
+        f = payload.split('~')
+        if len(f) < 45:
+            continue
+        try:
+            code = f[2]
+            def flt(i, d=0.0):
+                try: return float(f[i])
+                except Exception: return d
+            out[code] = {
+                'code': code,
+                'name': f[1],
+                'price': flt(3),
+                'preClose': flt(4),
+                'open': flt(5),
+                'volume': flt(6),          # 手
+                'change': flt(31),
+                'changePct': flt(32),
+                'high': flt(33),
+                'low': flt(34),
+                'amount': flt(37) * 10000,  # 万元 -> 元
+                'turnoverRate': flt(38),
+                'pe': flt(39),
+                'amplitude': flt(43),
+                'floatMv': flt(44) * 1e8,   # 亿 -> 元
+                'totalMv': flt(45) * 1e8 if len(f) > 45 else None,
+                'pb': flt(46) if len(f) > 46 else None,
+                'limitUp': flt(47) if len(f) > 47 else None,
+                'limitDown': flt(48) if len(f) > 48 else None,
+                'volumeRatio': flt(49) if len(f) > 49 else None,
+                # 竞价用：买一/卖一价量与挂单量。9:25 后买一量即"未匹配买量"（排队买不到的量），
+                # 对应教材《集合竞价》"上方未匹配的买量"口径。
+                'bid1': flt(9), 'bid1Vol': flt(10),
+                'ask1': flt(19), 'ask1Vol': flt(20),
+                'time': f[30],
+            }
+        except Exception:
+            continue
+    return out
+
+
+def fetch_kline(code, setcode=None, n=120):
+    sym = tencent_symbol(code, setcode)
+    url = f'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={sym},day,,,{n},qfq'
+    try:
+        req = Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+        data = json.loads(urlopen(req, timeout=10).read().decode('utf-8'))
+        node = data['data'][sym]
+        rows = node.get('qfqday') or node.get('day') or []
+        out = []
+        for r in rows:
+            if len(r) < 6: continue
+            out.append({
+                'date': r[0], 'open': float(r[1]), 'close': float(r[2]),
+                'high': float(r[3]), 'low': float(r[4]), 'volume': float(r[5]),
+                'amount': float(r[5]) * float(r[2]) * 100  # 估算成交额
+            })
+        return out
+    except Exception:
+        return []
+
+
+# ---------- 通达信自选股联动 ----------
+
+_TDX_RUN_CACHE = {'time': 0.0, 'value': False}
+
+
+def tdx_running():
+    """检测通达信是否运行；缓存 5 秒，避免 health 轮询频繁起子进程。
+
+    关键：tasklist 在本机/沙箱环境下可能挂起数秒甚至 indefinitely，
+    而 /api/health 依赖本函数——一旦卡住，前端判定「服务离线」并回退到旧快照。
+    因此这里必须设短超时，且失败时返回缓存值/False，绝不阻塞 health 接口。
+    """
+    now = time.time()
+    if now - _TDX_RUN_CACHE['time'] < 5:
+        return _TDX_RUN_CACHE['value']
+    try:
+        out = subprocess.check_output(['tasklist'], timeout=1.5, **no_window_kwargs())
+        value = 'tdxw.exe' in out.lower()
+    except Exception:
+        # 超时/失败：沿用上一次缓存值，首次则 False，不阻塞
+        value = _TDX_RUN_CACHE['value']
+    _TDX_RUN_CACHE['time'] = now
+    _TDX_RUN_CACHE['value'] = value
+    return value
+
+
+def _parse_blk(raw):
+    items = []
+    for token in re.split(r'[\r\n\s]+', raw.strip()):
+        if not re.fullmatch(r'\d{7}', token):
+            continue
+        setcode = '1' if token[0] == '1' else '0'
+        code = token[1:]
+        items.append({'code': code, 'setcode': setcode, 'raw': token})
+    return items
+
+
+def _blk_sources():
+    """通达信自选股的多个落盘位置，按"新鲜度"排序。
+    通达信运行期间 blocknew/zxg.blk 不一定实时落盘（退出时才写），
+    而 T0002/gs_bak/YYYYMMDD_ZXG.blk 是每次开盘/关闭生成的完整备份，
+    两者内容可能不一致，因此统一读取后取并集，并回报每个来源的条数。
+    """
+    out = []
+    if os.path.exists(TDX_ZXG):
+        out.append(('blocknew/zxg.blk', TDX_ZXG, os.path.getmtime(TDX_ZXG)))
+    bak_dir = os.path.join(os.path.dirname(os.path.dirname(TDX_ZXG)), 'gs_bak')
+    if os.path.isdir(bak_dir):
+        files = []
+        for fn in os.listdir(bak_dir):
+            if re.fullmatch(r'\d{8}_ZXG\.blk', fn, re.I):
+                p = os.path.join(bak_dir, fn)
+                files.append((fn, p, os.path.getmtime(p)))
+        files.sort(key=lambda x: x[0], reverse=True)   # 文件名带日期，只取最新一份
+        out.extend(files[:1])
+    return out
+
+
+def read_tdx_watchlist_ex():
+    """返回 {'items': [...], 'sources': [{file,count,mtime}], 'error': None}"""
+    sources = []
+    merged, seen = [], set()
+    err = None
+    srcs = _blk_sources()
+    if not srcs:
+        return {'items': [], 'sources': [], 'error': '自选股文件不存在'}
+    for name, path, mtime in srcs:
+        try:
+            raw = open(path, 'rb').read().decode('gbk', errors='ignore')
+        except Exception as e:
+            err = str(e)
+            continue
+        items = _parse_blk(raw)
+        sources.append({'file': name, 'count': len(items),
+                        'mtime': time.strftime('%Y-%m-%d %H:%M', time.localtime(mtime))})
+        for x in items:
+            if x['code'] in seen:
+                continue
+            seen.add(x['code'])
+            merged.append(x)
+    return {'items': merged, 'sources': sources, 'error': err}
+
+
+def read_tdx_watchlist():
+    r = read_tdx_watchlist_ex()
+    return r['items'], r['error']
+
+
+def write_tdx_watchlist(items):
+    """items: [{code, setcode}] —— 全量覆盖 zxg.blk"""
+    if tdx_running():
+        return False, '通达信正在运行，请先退出通达信再写入自选股'
+    if not os.path.exists(os.path.dirname(TDX_ZXG)):
+        return False, '通达信目录不存在'
+    lines = []
+    for x in items:
+        code = str(x['code']).zfill(6)
+        setcode = str(x.get('setcode', '1' if code.startswith('6') else '0'))
+        lines.append(('1' if setcode == '1' else '0') + code)
+    try:
+        with open(TDX_ZXG, 'wb') as f:
+            f.write(('\r\n'.join(lines) + '\r\n').encode('gbk'))
+        return True, f'已写入 {len(lines)} 只自选股到通达信'
+    except Exception as e:
+        return False, str(e)
+
+
+# ---------- 缓存的快照（作为候选池基础） ----------
+
+_snapshot_cache = None
+_snapshot_mtime = 0
+
+def get_snapshot():
+    global _snapshot_cache, _snapshot_mtime
+    if not os.path.exists(CACHE_FILE):
+        return None
+    mtime = os.path.getmtime(CACHE_FILE)
+    if _snapshot_cache is None or mtime != _snapshot_mtime:
+        _snapshot_cache = json.load(open(CACHE_FILE, encoding='utf-8'))
+        _snapshot_mtime = mtime
+    return _snapshot_cache
+
+
+# ---------- HTTP 服务 ----------
+
+# ---------- 涨停/炸板/跌停池 + 涨幅榜（东方财富公开接口，供龙轩龙战法使用） ----------
+# 短线打板必须看：涨停家数、炸板率、连板高度、封单强度、首封时间。
+# 这些是"情绪周期"的直接代理指标，也是教材《能量传递》量化落地的口径。
+
+EM_UT = '7eea3edcaed734bea9cbfc24409ed989'
+_em_cache = {}
+EM_TTL = 20  # 秒（盘中缓存越短越跟手；再短会把东财打爆）
+POOL_CACHE_FILE = os.path.join(ROOT, 'data', 'pool-cache.json')
+
+_EM_HOSTS = {
+    'push2ex.eastmoney.com': ['push2ex.eastmoney.com', '1.push2ex.eastmoney.com', '82.push2ex.eastmoney.com'],
+    'push2.eastmoney.com': ['push2.eastmoney.com', '1.push2.eastmoney.com', '82.push2.eastmoney.com'],
+}
+
+
+def _em_fetch(url, tries=3):
+    """东财接口在短时间内高频请求会直接断连，这里做多主机轮换 + 退避重试。"""
+    m = re.match(r'^(https?://)([^/]+)(/.*)$', url)
+    if not m:
+        raise ValueError('bad url')
+    scheme, host, rest = m.group(1), m.group(2), m.group(3)
+    hosts = _EM_HOSTS.get(host, [host])
+    last = None
+    for attempt in range(tries):
+        for h in hosts:
+            try:
+                req = Request(scheme + h + rest, headers={
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+                    'Referer': 'https://quote.eastmoney.com/',
+                    'Accept': '*/*',
+                })
+                raw = urlopen(req, timeout=10).read().decode('utf-8', errors='ignore')
+                if not raw.strip():
+                    raise ValueError('empty response')
+                return json.loads(raw)
+            except Exception as e:
+                last = e
+        time.sleep(0.7 * (attempt + 1))
+    raise last if last else RuntimeError('fetch failed')
+
+
+def _load_pool_cache():
+    try:
+        if os.path.exists(POOL_CACHE_FILE):
+            with open(POOL_CACHE_FILE, encoding='utf-8') as f:
+                return json.load(f)
+    except Exception:
+        pass
+    return None
+
+
+def _save_pool_cache(data):
+    try:
+        with open(POOL_CACHE_FILE, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False)
+    except Exception:
+        pass
+
+
+def _cached(key, ttl, fn):
+    now = time.time()
+    hit = _em_cache.get(key)
+    if hit and now - hit[0] < ttl:
+        return hit[1]
+    val = fn()
+    _em_cache[key] = (now, val)
+    return val
+
+
+def _fmt_time(v):
+    """92500 -> 09:25:00 ; 145433 -> 14:54:33"""
+    try:
+        s = str(int(v)).zfill(6)
+        return '%s:%s:%s' % (s[0:2], s[2:4], s[4:6])
+    except Exception:
+        return ''
+
+
+def _pool_url(kind, date, pagesize):
+    return ('https://push2ex.eastmoney.com/getTopic%sPool?ut=%s&dpt=wz.ztzt'
+            '&Pageindex=0&pagesize=%d&sort=fbt%%3Aasc&date=%s' % (kind, EM_UT, pagesize, date))
+
+
+def fetch_zt_pool(date=None, pagesize=300, ttl=None):
+    date = date or time.strftime('%Y%m%d')
+
+    def run():
+        j = _em_fetch(_pool_url('ZT', date, pagesize))
+        d = j.get('data') or {}
+        pool = d.get('pool') or []
+        out = []
+        for x in pool:
+            out.append({
+                'code': x.get('c'), 'market': x.get('m'), 'name': x.get('n'),
+                'price': (x.get('p') or 0) / 1000.0,
+                'changePct': x.get('zdp'), 'amount': x.get('amount'),
+                'floatMv': x.get('ltsz'), 'totalMv': x.get('tshare'),
+                'turnover': x.get('hs'), 'lbc': x.get('lbc') or 0,
+                'firstTime': _fmt_time(x.get('fbt')), 'lastTime': _fmt_time(x.get('lbt')),
+                'sealFund': x.get('fund'), 'breakCount': x.get('zbc') or 0,
+                'sector': x.get('hybk'),
+                'days': (x.get('zttj') or {}).get('days'),
+                'boards': (x.get('zttj') or {}).get('ct'),
+            })
+        return {'date': date, 'total': d.get('tc') if d.get('tc') is not None else len(out), 'items': out}
+    return _cached('zt' + date + str(pagesize), ttl or EM_TTL, run)
+
+
+def fetch_zb_pool(date=None, pagesize=300, ttl=None):
+    date = date or time.strftime('%Y%m%d')
+
+    def run():
+        j = _em_fetch(_pool_url('ZB', date, pagesize))
+        d = j.get('data') or {}
+        pool = d.get('pool') or []
+        out = []
+        for x in pool:
+            out.append({
+                'code': x.get('c'), 'market': x.get('m'), 'name': x.get('n'),
+                'price': (x.get('p') or 0) / 1000.0,
+                'limitPrice': (x.get('ztp') or 0) / 1000.0,
+                'changePct': x.get('zdp'), 'amount': x.get('amount'),
+                'floatMv': x.get('ltsz'), 'turnover': x.get('hs'),
+                'firstTime': _fmt_time(x.get('fbt')), 'breakCount': x.get('zbc') or 0,
+                'amplitude': x.get('zf'), 'sector': x.get('hybk'),
+                'days': (x.get('zttj') or {}).get('days'),
+                'boards': (x.get('zttj') or {}).get('ct'),
+            })
+        return {'date': date, 'total': d.get('tc') if d.get('tc') is not None else len(out), 'items': out}
+    return _cached('zb' + date + str(pagesize), ttl or EM_TTL, run)
+
+
+def build_tailboard(date=None):
+    """尾盘扫板数据源：只把涨停池、炸板池取回来，**不做任何判定、也不做统计**。
+
+    这里刻意保持和 /api/pool 的 zt / zb 同形状，前端用同一个适配器（TB.fromPool）吃，
+    这样两个接口可以互相顶替，绝不会出现两套口径。
+    缓存压到 15 秒：尾盘要跟着封板动作走，比 /api/pool 的 40 秒更鲜。
+    """
+    date = date or time.strftime('%Y%m%d')
+    zt = fetch_zt_pool(date, ttl=15)
+    zb = fetch_zb_pool(date, ttl=15)
+    return {
+        'date': date,
+        'zt': zt.get('items') or [],
+        'zb': zb.get('items') or [],
+        'ztTotal': zt.get('total') or len(zt.get('items') or []),
+        'zbTotal': zb.get('total') or len(zb.get('items') or []),
+        'time': time.strftime('%H:%M:%S'),
+    }
+
+
+def fetch_dt_pool(date=None, pagesize=200):
+    date = date or time.strftime('%Y%m%d')
+
+    def run():
+        url = ('https://push2ex.eastmoney.com/getTopicDTPool?ut=%s&dpt=wz.ztzt'
+               '&Pageindex=0&pagesize=%d&sort=fund%%3Aasc&date=%s' % (EM_UT, pagesize, date))
+        j = _em_fetch(url)
+        d = j.get('data') or {}
+        pool = d.get('pool') or []
+        out = []
+        for x in pool:
+            out.append({
+                'code': x.get('c'), 'market': x.get('m'), 'name': x.get('n'),
+                'price': (x.get('p') or 0) / 1000.0, 'changePct': x.get('zdp'),
+                'turnover': x.get('hs'), 'floatMv': x.get('ltsz'),
+                'sector': x.get('hybk'), 'lastTime': _fmt_time(x.get('lbt')),
+                'days': x.get('days'), 'openCount': x.get('oc'),
+            })
+        return {'date': date, 'total': d.get('tc') if d.get('tc') is not None else len(out), 'items': out}
+    return _cached('dt' + date + str(pagesize), EM_TTL, run)
+
+
+def _sina_rank(pages=8, floor=3.0):
+    """新浪涨幅榜（东财 push2 被限流时的备用源）。字段无"量比"，后续用腾讯行情补齐。"""
+    out = []
+    for page in range(1, pages + 1):
+        url = ('https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/'
+               'Market_Center.getHQNodeData?page=%d&num=100&sort=changepercent&asc=0'
+               '&node=hs_a&symbol=&_s_r_a=page' % page)
+        req = Request(url, headers={
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+            'Referer': 'https://finance.sina.com.cn/',
+        })
+        raw = urlopen(req, timeout=12).read().decode('utf-8', errors='ignore').strip()
+        if not raw or raw in ('null', '[]'):
+            break
+        arr = json.loads(raw)
+        if not arr:
+            break
+        stop = False
+        for x in arr:
+            try:
+                chg = float(x.get('changepercent') or 0)
+            except Exception:
+                chg = 0
+            if chg < floor:
+                stop = True
+                break
+            try:
+                nmc = float(x.get('nmc') or 0) * 1e4      # 万元 -> 元
+                mktcap = float(x.get('mktcap') or 0) * 1e4
+            except Exception:
+                nmc = mktcap = 0
+            out.append({
+                'code': x.get('code'), 'name': x.get('name'),
+                'price': float(x.get('trade') or 0), 'changePct': chg,
+                'open': float(x.get('open') or 0), 'high': float(x.get('high') or 0),
+                'low': float(x.get('low') or 0), 'preClose': float(x.get('settlement') or 0),
+                'volume': float(x.get('volume') or 0), 'amount': float(x.get('amount') or 0),
+                'turnover': float(x.get('turnoverratio') or 0),
+                'floatMv': nmc, 'totalMv': mktcap,
+                'volumeRatio': None, 'speed': None, 'sector': None,
+            })
+        if stop or len(arr) < 100:
+            break
+    return out
+
+
+def _enrich_volume_ratio(items):
+    """用腾讯行情批量补 量比（指数 49）。每批 50 只。"""
+    targets = [x for x in items if x.get('volumeRatio') is None and is_main_board_code(x.get('code'))]
+    for i in range(0, len(targets), 50):
+        chunk = targets[i:i + 50]
+        pairs = []
+        for x in chunk:
+            c = str(x['code'])
+            pairs.append((c, '1' if c.startswith('6') else '0'))
+        q = fetch_quotes(pairs)
+        if 'error' in q:
+            break
+        for x in chunk:
+            hit = q.get(str(x['code']))
+            if not hit:
+                continue
+            if x.get('volumeRatio') is None:
+                x['volumeRatio'] = hit.get('volumeRatio')
+            if not x.get('sector'):
+                x['sector'] = None
+            for k in ('turnover', 'floatMv', 'amount'):
+                if not x.get(k) and hit.get(k):
+                    x[k] = hit[k]
+            if x.get('turnover') is None:
+                x['turnover'] = hit.get('turnoverRate')
+    return items
+
+
+def is_main_board_code(code):
+    c = str(code or '')
+    if len(c) != 6 or not c.isdigit():
+        return False
+    return c.startswith(('600', '601', '603', '605', '000', '001', '002', '003'))
+
+
+def fetch_gainers(pagesize=200):
+    """涨幅榜（含量比、换手、涨速），用于筛选"今日未封板、明日有涨停潜力"的标的。
+    东财单页上限 100 条，佛山首板的核心区间是"涨幅 5% 左右"，
+    只取第一页会漏掉 4%~7% 这一段，因此按涨幅从高到低翻页，直到跌破 3%。
+    """
+    def run():
+        out = []
+        total = None
+        seen = set()
+        for pn in range(1, 7):  # 最多 6 页 ≈ 600 只，足够覆盖涨幅>3% 的标的
+            url = ('https://push2.eastmoney.com/api/qt/clist/get?pn=%d&pz=100&po=1&np=1&fltt=2&invt=2'
+                   '&fid=f3&fs=m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23'
+                   '&fields=f2,f3,f5,f6,f8,f10,f12,f14,f15,f16,f17,f18,f20,f21,f22,f100' % pn)
+            j = _em_fetch(url)
+            d = j.get('data') or {}
+            if total is None:
+                total = d.get('total')
+            diff = d.get('diff') or []
+            if not diff:
+                break
+            stop = False
+            for x in diff:
+                code = x.get('f12')
+                if code in seen:
+                    continue
+                seen.add(code)
+                chg = x.get('f3')
+                if chg is not None and chg < 3:
+                    stop = True
+                    break
+                out.append({
+                    'code': code, 'name': x.get('f14'),
+                    'price': x.get('f2'), 'changePct': chg,
+                    'volume': x.get('f5'), 'amount': x.get('f6'),
+                    'turnover': x.get('f8'), 'volumeRatio': x.get('f10'),
+                    'high': x.get('f15'), 'low': x.get('f16'),
+                    'open': x.get('f17'), 'preClose': x.get('f18'),
+                    'totalMv': x.get('f20'), 'floatMv': x.get('f21'),
+                    'speed': x.get('f22'), 'sector': x.get('f100'),
+                })
+            if stop or len(diff) < 100:
+                break
+        return {'total': total, 'items': out}
+    return _cached('gainers', EM_TTL, run)
+
+
+def fetch_gainers_with_fallback(pagesize=200):
+    """东财优先；被限流时回退新浪涨幅榜 + 腾讯量比。"""
+    try:
+        g = fetch_gainers(pagesize)
+        if g.get('items'):
+            return g
+    except Exception:
+        pass
+    def run():
+        items = _enrich_volume_ratio(_sina_rank())
+        return {'total': len(items), 'items': items, 'source': 'sina'}
+    return _cached('gainers_sina', 90, run)
+
+
+def fetch_sentiment(date=None):
+    """情绪周期三件套：涨停 / 炸板 / 跌停。炸板率是退潮最灵敏的先行指标。"""
+    date = date or time.strftime('%Y%m%d')
+    zt = fetch_zt_pool(date)
+    zb = fetch_zb_pool(date)
+    dt = fetch_dt_pool(date)
+    zt_items = zt.get('items') or []
+    zb_items = zb.get('items') or []
+    dt_items = dt.get('items') or []
+    zt_n = zt.get('total') or len(zt_items)
+    zb_n = zb.get('total') or len(zb_items)
+    dt_n = dt.get('total') or len(dt_items)
+    lbcs = [x.get('lbc') or 0 for x in zt_items]
+    return {
+        'date': date,
+        'limitUp': zt_n,
+        'broken': zb_n,
+        'limitDown': dt_n,
+        'brokenRate': round(zb_n / (zt_n + zb_n) * 100, 2) if (zt_n + zb_n) else None,
+        'maxBoards': max(lbcs) if lbcs else 0,
+        'multiBoards': len([x for x in lbcs if x >= 2]),
+        'zt': zt_items, 'zb': zb_items, 'dt': dt_items,
+    }
+
+
+# ---------------- 周期阶段机数据（周期女王体系） ----------------
+# 教材《万法归一·余温与孕化》《仓随势动》：
+#   阶段判断靠「环比」——涨停 146 家的第一天是「运化攻击」（3 成探路），
+#   连续满足持续度/包容度/强硬度才算「确认攻击」（7 成）。
+#   余温（领涨示弱未切割）与运化初期是短线最容易亏钱的两段。
+SENTI_HIST = os.path.join(ROOT, 'data', 'sentiment-history.json')
+
+
+def _day_stat(rows, date, src='ths'):
+    """涨停池列表 → 单日情绪指标。"""
+    lbc = [(r.get('lbc') or 0) for r in rows]
+    seal = [(r.get('sealFund') or 0) for r in rows]
+    amt = [(r.get('amount') or 0) for r in rows]
+    ratio = [s / a for s, a in zip(seal, amt) if a]
+    return {
+        'date': date,
+        'limitUp': len(rows),
+        'maxBoards': max(lbc) if lbc else 0,
+        'multiBoards': len([x for x in lbc if x >= 2]),
+        'firstBoard': len([x for x in lbc if x == 1]),
+        'highBoard': len([x for x in lbc if x >= 3]),
+        'avgSealYi': round(sum(seal) / len(seal) / 1e8, 2) if seal else 0,
+        'sealRatio': round(sum(ratio) / len(ratio), 3) if ratio else 0,
+        'source': src,
+    }
+
+
+def build_cycle():
+    """返回周期阶段机所需的全部数据：今日、昨日、近 40 日序列、领涨候选。"""
+    history = []
+    if os.path.exists(SENTI_HIST):
+        try:
+            history = (json.load(open(SENTI_HIST, encoding='utf-8')) or {}).get('history') or []
+        except Exception:
+            history = []
+
+    warnings = []
+    s = None
+    try:
+        s = fetch_sentiment()
+    except Exception as e:
+        warnings.append('当日情绪获取失败：%s' % e)
+
+    today = None
+    if s:
+        zt = s.get('zt') or []
+        today = _day_stat(zt, s['date'], 'em')
+        today.update({'broken': s['broken'], 'limitDown': s['limitDown'],
+                      'brokenRate': s['brokenRate']})
+        # 领涨候选（教材抓手）：最高板里首封时间最早的那只
+        if zt:
+            top = max((x.get('lbc') or 0) for x in zt)
+            cands = [x for x in zt if (x.get('lbc') or 0) == top]
+            cands.sort(key=lambda x: str(x.get('firstTime') or '99:99:99'))
+            c = cands[0]
+            today['leader'] = {
+                'code': c.get('code'), 'name': c.get('name'), 'lbc': top,
+                'firstTime': c.get('firstTime'), 'sector': c.get('sector'),
+                'sealFund': c.get('sealFund'), 'amount': c.get('amount'),
+                'breakCount': c.get('breakCount') or 0,
+            }
+            today['leaders'] = [{'code': x.get('code'), 'name': x.get('name'),
+                                 'lbc': x.get('lbc'), 'firstTime': x.get('firstTime'),
+                                 'sector': x.get('sector')}
+                                for x in sorted(zt, key=lambda x: -(x.get('lbc') or 0))[:8]]
+        history = [h for h in history if h['date'] != today['date']] + [today]
+
+    history.sort(key=lambda x: x['date'])
+    history = history[-40:]
+
+    # 冰点计数：涨停 < 50 视为冰点日
+    ice = 0
+    for h in history:
+        ice = ice + 1 if (h.get('limitUp') or 0) < 50 else 0
+        h['iceStreak'] = ice
+
+    prev = history[-2] if len(history) >= 2 else None
+    return {
+        'date': today['date'] if today else (prev['date'] if prev else ''),
+        'today': today,
+        'prev': prev,
+        'history': history,
+        'iceStreak': ice,
+        'leaders': (today or {}).get('leaders') or [],
+        'leader': (today or {}).get('leader'),
+        'warnings': warnings,
+        'source': '同花顺涨停池(历史) + 东财涨停/炸板/跌停池(当日)',
+    }
+
+
+# ---------------- 9:25 集合竞价（当日短线博弈） ----------------
+# 依据教材《集合竞价》（庄主/快手庄庄）：
+#   1) 9:15-9:20 可撤单，主力可诱多诱空；9:20-9:25 不可撤单，量价才是真实意图
+#   2) 上方未匹配量看颜色（红肥绿瘦＝多头），下方匹配量看量价配合
+#   3) 挂单时间 9:24:40-9:24:55；弱转强买单挂现价 +1%~+3%，
+#      强转弱卖单挂现价 -5%~-10%（按开盘价成交）
+# 可自动量化的部分：竞价高开幅度、竞价成交额/昨日成交额、竞价换手、
+#   未匹配买量（买一量）、昨日身份（连板/炸板/封单）。逐秒红绿柱无公开接口，只能人工看盘。
+
+def _index_dates(days=16):
+    """上证指数日K日期序列（倒序），用于判定最近交易日。"""
+    def run():
+        return [r['date'].replace('-', '') for r in fetch_kline('000001', '1', days)]
+    return _cached('idx_dates', 180, run)
+
+
+def resolve_auction_dates(now=None):
+    """(base_date, auction_date)
+    base_date：'昨日身份'的基准日＝最近一个已收盘交易日；
+    auction_date：竞价数据所属日。盘中＝今天；收盘后＝今天（用于复盘演练）。"""
+    t = now or time.localtime()
+    today = time.strftime('%Y%m%d', t)
+    ds = _index_dates() or []
+    if today in ds:
+        return today, today
+    prev = [d for d in ds if d < today]
+    return (prev[-1] if prev else today), today
+
+
+def market_phase(now=None):
+    t = now or time.localtime()
+    if t.tm_wday >= 5:
+        return 'holiday', '周末休市'
+    hm = t.tm_hour * 100 + t.tm_min
+    if hm < 915:
+        return 'pre', '盘前·竞价未开始（9:15 才有数据）'
+    if hm < 920:
+        return 'auction_open', '竞价可撤单 9:15-9:20（参考性弱）'
+    if hm < 925:
+        return 'auction_locked', '竞价不可撤单 9:20-9:25（量价真实）'
+    if hm < 930:
+        return 'ready', '竞价已定 9:25-9:30（可挂单执行）'
+    if hm < 1500:
+        return 'open', '已开盘（竞价数据已定，转盘中确认）'
+    return 'closed', '已收盘（当日复盘）'
+
+
+def _limit_pct_of(code):
+    c = str(code)
+    if c.startswith(('300', '301', '688')):
+        return 20.0
+    if c.startswith(('8', '4')):
+        return 30.0
+    return 10.0
+
+
+def _minute_first(code):
+    """当日分时第一根（0930）：收盘后仍可还原 9:25 竞价成交价/量/额。
+    腾讯分时接口累计值，09:30 这一根即为集合竞价撮合结果。
+    主域名 web.ifzq 在批量请求下会返回 501，因此优先用 ifzq.gtimg.cn。"""
+    sym = tencent_symbol(code)
+    last = None
+    for host in ('ifzq.gtimg.cn', 'web.ifzq.gtimg.cn'):
+        url = 'https://%s/appstock/app/minute/query?code=%s' % (host, sym)
+        try:
+            req = Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+            j = json.loads(urlopen(req, timeout=8).read().decode('utf-8'))
+        except Exception as e:
+            last = e
+            continue
+        node = (j.get('data') or {}).get(sym) or {}
+        rows = ((node.get('data') or {}).get('data') or [])
+        if not rows:
+            return None
+        parts = str(rows[0]).split()
+        if len(parts) < 4 or parts[0] != '0930':
+            return None
+        return {'price': float(parts[1]), 'volume': float(parts[2]), 'amount': float(parts[3])}
+    raise last if last else RuntimeError('minute fetch failed')
+
+
+# ---------------- 实盘日志（后台采集器写入，页面读取） ----------------
+LIVE_DIR = os.path.join(ROOT, 'data', 'live')
+
+
+def _jsonl_rows(path):
+    rows = []
+    if not os.path.exists(path):
+        return rows
+    try:
+        with open(path, encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rows.append(json.loads(line))
+                except Exception:
+                    pass  # 单行坏了跳过，不让整份日志读不出来
+    except Exception:
+        pass
+    return rows
+
+
+# ---------------- 早盘 9:30-10:00 推荐记录 ----------------
+# 推荐由 js/morning.js 从 9:25 竞价结果推导；这里只负责落盘与合并。
+# 状态（可买/封板/破位/过期）每次按现价现算，不写死在文件里。
+MORNING_DIR = os.path.join(LIVE_DIR, 'morning')
+MORNING_LOG = os.path.join(LIVE_DIR, 'morning.jsonl')
+_DATE_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+_MORNING_FIELDS = ('name', 'grade', 'score', 'gap', 'aucPrice', 'buyLow', 'buyHigh',
+                   'stop', 'shares', 'amount', 'lu', 'slot', 'rank', 'reason', 'reasons',
+                   'source', 'createdAt', 'date')
+
+
+def _morning_path(date):
+    return os.path.join(MORNING_DIR, '%s.json' % date)
+
+
+def _morning_state(date):
+    if not _DATE_RE.match(str(date or '')):
+        return {'date': date, 'recs': [], 'error': '日期格式应为 YYYY-MM-DD'}
+    path = _morning_path(date)
+    if not os.path.exists(path):
+        return {'date': date, 'recs': [], 'lock': None, 'updatedAt': None}
+    try:
+        with open(path, encoding='utf-8') as f:
+            data = json.load(f)
+        return {'date': date, 'recs': data.get('recs') or [],
+                'lock': data.get('lock') or None,
+                'updatedAt': data.get('updatedAt')}
+    except Exception as e:
+        return {'date': date, 'recs': [], 'lock': None, 'error': '记录损坏：%s' % e}
+
+
+def _morning_write(date, recs, lock=None):
+    os.makedirs(MORNING_DIR, exist_ok=True)
+    # 未显式传 lock 时保留已有锁单快照（写记录不能把 9:24 的锁冲掉）
+    if lock is None:
+        old = _morning_state(date)
+        lock = old.get('lock')
+    state = {'date': date, 'recs': recs, 'lock': lock,
+             'updatedAt': time.strftime('%Y-%m-%d %H:%M:%S')}
+    path = _morning_path(date)
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(state, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)          # 原子替换：写到一半断电也不会留下半份 JSON
+    return state
+
+
+def _morning_events(events):
+    if not events:
+        return
+    try:
+        os.makedirs(LIVE_DIR, exist_ok=True)
+        with open(MORNING_LOG, 'a', encoding='utf-8') as f:
+            for e in events:
+                e = dict(e)
+                e.setdefault('at', time.strftime('%Y-%m-%d %H:%M:%S'))
+                f.write(json.dumps(e, ensure_ascii=False) + '\n')
+    except Exception:
+        pass                        # 事件日志写不进去不影响主记录
+
+
+def morning_add(date, recs):
+    """合并当天推荐。按代码去重；用户已标记的记录不被新推导覆盖。"""
+    if not _DATE_RE.match(str(date or '')):
+        return False, '日期格式应为 YYYY-MM-DD', None
+    if not isinstance(recs, list):
+        return False, 'recs 必须是数组', None
+    state = _morning_state(date)
+    if state.get('error'):
+        return False, state['error'], None
+    out = []
+    by = {}
+    for r in state['recs']:
+        code = str(r.get('code', ''))
+        if not code.isdigit():
+            continue
+        by[code] = len(out)
+        out.append(dict(r, code=code))
+    events = []
+    for src in recs[:10]:
+        if not isinstance(src, dict):
+            continue
+        code = str(src.get('code', ''))
+        if not code.isdigit():
+            continue
+        clean = {k: src[k] for k in _MORNING_FIELDS if k in src}
+        clean['code'] = code
+        i = by.get(code)
+        if i is None:
+            by[code] = len(out)
+            record = dict(clean, date=date, mark=None, markAt=None, tradePrice=None)
+            out.append(record)
+            events.append({'event': 'add', 'date': date, 'code': code,
+                           'name': record.get('name'), 'score': record.get('score')})
+        else:
+            old = out[i]
+            out[i] = dict(old, **clean)
+    out.sort(key=lambda x: int(x.get('rank') or 99))
+    saved = _morning_write(date, out)
+    _morning_events(events)
+    return True, '已记录 %d 只' % len(events), saved
+
+
+def morning_lock(date, lock):
+    """9:24 挂单窗口的锁单快照：把当日挂单清单定死，之后页面不再重算。"""
+    if not _DATE_RE.match(str(date or '')):
+        return False, '日期格式应为 YYYY-MM-DD', None
+    if not isinstance(lock, dict) or not lock.get('lockedAt'):
+        return False, '锁单快照缺少 lockedAt', None
+    if not isinstance(lock.get('chosen') or [], list):
+        return False, '锁单快照的 chosen 必须是数组', None
+    # 只保留可序列化的执行字段，防止页面把整包行情塞进来
+    keep = ('lockedAt', 'date', 'orderWindow', 'canBuy', 'criteria')
+    clean = {k: lock[k] for k in keep if k in lock}
+    chosen_fields = ('code', 'name', 'grade', 'score', 'gap', 'aucPrice',
+                     'orderLow', 'orderHigh', 'orderPrice', 'stop',
+                     'shares', 'amount', 'positionPct', 'why', 'reasons')
+    clean['chosen'] = [{k: o[k] for k in chosen_fields if k in o}
+                       for o in (lock.get('chosen') or [])[:6]]
+    clean['standby'] = [{k: o[k] for k in chosen_fields if k in o}
+                        for o in (lock.get('standby') or [])[:6]]
+    state = _morning_state(date)
+    if state.get('error'):
+        return False, state['error'], None
+    saved = _morning_write(date, state['recs'], lock=clean)
+    _morning_events([{'event': 'lock', 'date': date,
+                      'canBuy': clean.get('canBuy'),
+                      'lockedAt': clean.get('lockedAt')}])
+    return True, '已锁定今日挂单', saved
+
+
+def morning_mark(date, code, action, price):
+    """标记已买/放弃/撤销。只改标记字段，不改推荐原文。"""
+    if not _DATE_RE.match(str(date or '')):
+        return False, '日期格式应为 YYYY-MM-DD', None
+    if not code or action not in ('bought', 'skip', 'undo'):
+        return False, '参数不完整或动作不合法', None
+    state = _morning_state(date)
+    if state.get('error'):
+        return False, state['error'], None
+    recs = state['recs']
+    hit = None
+    for r in recs:
+        if str(r.get('code')) == str(code):
+            hit = r
+            break
+    if hit is None:
+        return False, '当天推荐记录里没有这只票', None
+    stamp = time.strftime('%H:%M:%S')
+    if action == 'bought':
+        hit['mark'] = 'bought'
+        hit['markAt'] = stamp
+        try:
+            hit['tradePrice'] = float(price) if price not in (None, '') else None
+        except (TypeError, ValueError):
+            hit['tradePrice'] = None
+    elif action == 'skip':
+        hit['mark'] = 'skip'
+        hit['markAt'] = stamp
+        hit['tradePrice'] = None
+    else:
+        hit['mark'] = None
+        hit['markAt'] = None
+        hit['tradePrice'] = None
+    saved = _morning_write(date, recs)
+    _morning_events([{'event': action, 'date': date, 'code': str(code),
+                      'price': hit.get('tradePrice')}])
+    return True, '已更新', saved
+
+
+# ---------------- 小冰实盘 · 模拟交易账本 ----------------
+# 从 9:30 起用 10 万本金模拟交易，不接真实下单。选股复用 js/papersim.js（同一份引擎），
+# 账本与真实实盘日志（results.jsonl）完全隔离。账本为「单一跨日持久账本」
+# data/live/papersim/account.json，cash/positions/trades 跨日延续（有记忆）；
+# 事件流水 append 到 data/live/papersim.jsonl。
+PAPERSIM_DIR = os.path.join(LIVE_DIR, 'papersim')
+PAPERSIM_ACCT = os.path.join(PAPERSIM_DIR, 'account.json')
+PAPERSIM_LOG = os.path.join(LIVE_DIR, 'papersim.jsonl')
+_PAPERSIM_FIELDS = ('code', 'name', 'grade', 'score', 'date', 'buyAt', 'buy', 'shares',
+                    'amount', 'stop', 'lu', 'positionPct', 'why', 'reasons',
+                    'sold', 'sellPrice', 'sellAt', 'sellDate', 'sellReason', 'pnl', 'pnlPct')
+
+
+def _papersim_state(date=None):
+    """读取跨日持久账本（account.json）：{capital, cash, positions, trades, updatedAt}"""
+    if not os.path.exists(PAPERSIM_ACCT):
+        return {'date': date or time.strftime('%Y-%m-%d'), 'capital': 100000, 'cash': 100000,
+                'positions': [], 'trades': [], 'updatedAt': None}
+    try:
+        with open(PAPERSIM_ACCT, encoding='utf-8') as f:
+            data = json.load(f)
+        return {'date': date or time.strftime('%Y-%m-%d'),
+                'capital': data.get('capital', 100000),
+                'cash': data.get('cash', 100000),
+                'positions': data.get('positions') or [],
+                'trades': data.get('trades') or [],
+                'updatedAt': data.get('updatedAt')}
+    except Exception as e:
+        return {'date': date or time.strftime('%Y-%m-%d'), 'capital': 100000, 'cash': 100000,
+                'positions': [], 'trades': [], 'error': '账本损坏：%s' % e}
+
+
+def _papersim_write(payload):
+    os.makedirs(PAPERSIM_DIR, exist_ok=True)
+    state = {'capital': payload.get('capital', 100000),
+             'cash': payload.get('cash'), 'positions': payload.get('positions') or [],
+             'trades': payload.get('trades') or [],
+             'updatedAt': time.strftime('%Y-%m-%d %H:%M:%S')}
+    tmp = PAPERSIM_ACCT + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(state, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, PAPERSIM_ACCT)
+    return state
+
+
+def _papersim_events(events):
+    if not events:
+        return
+    try:
+        os.makedirs(LIVE_DIR, exist_ok=True)
+        with open(PAPERSIM_LOG, 'a', encoding='utf-8') as f:
+            for e in events:
+                e = dict(e)
+                e.setdefault('at', time.strftime('%Y-%m-%d %H:%M:%S'))
+                f.write(json.dumps(e, ensure_ascii=False) + '\n')
+    except Exception:
+        pass
+
+
+def papersim_save(date, payload):
+    """落盘模拟账户（跨日持久）：只保留可序列化账本字段，防止整包行情塞进来。"""
+    if not _DATE_RE.match(str(date or '')):
+        return False, '日期格式应为 YYYY-MM-DD', None
+    positions = payload.get('positions') or []
+    trades = payload.get('trades') or []
+    clean_pos = [{k: p.get(k) for k in _PAPERSIM_FIELDS if k in p}
+                 for p in positions if isinstance(p, dict)]
+    clean_tr = [{k: t.get(k) for k in ('type', 'date', 'at', 'code', 'name',
+                                       'price', 'shares', 'amount', 'reason', 'cashAfter')
+                 if k in t} for t in trades if isinstance(t, dict)]
+    saved = _papersim_write({
+        'capital': payload.get('capital', 100000),
+        'cash': payload.get('cash'),
+        'positions': clean_pos,
+        'trades': clean_tr,
+    })
+    return True, '已保存', saved
+
+
+# ---------- 真实持仓（服务端持久化：AI 可按天更新，不再只躺在浏览器 localStorage） ----------
+HOLDINGS_FILE = os.path.join(LIVE_DIR, 'holdings.json')
+_HOLDING_FIELDS = ('code', 'name', 'quantity', 'cost', 'stop', 'grade', 'addedAt', 'note')
+_CODE_RE = re.compile(r'^\d{6}$')
+
+
+def holdings_load():
+    """读取真实持仓；文件不存在或损坏时返回空表，不抛错。"""
+    empty = {'v': 1, 'updatedAt': None, 'holdings': []}
+    if not os.path.exists(HOLDINGS_FILE):
+        return empty
+    try:
+        with open(HOLDINGS_FILE, encoding='utf-8') as f:
+            d = json.load(f)
+        if not isinstance(d, dict) or not isinstance(d.get('holdings'), list):
+            return empty
+        d.setdefault('v', 1)
+        d.setdefault('updatedAt', None)
+        return d
+    except Exception:
+        return empty
+
+
+def holdings_save(payload):
+    """整表覆盖保存持仓。只保留白名单字段，避免把行情/临时态塞进账本。"""
+    rows = payload.get('holdings')
+    if not isinstance(rows, list):
+        return False, 'holdings 必须是数组', None
+    clean = []
+    for h in rows:
+        if not isinstance(h, dict):
+            continue
+        code = str(h.get('code') or '').strip()
+        if not _CODE_RE.match(code):
+            return False, '持仓代码必须是 6 位数字：%s' % code, None
+        row = {k: h.get(k) for k in _HOLDING_FIELDS if k in h}
+        row['code'] = code
+        clean.append(row)
+    d = {'v': 1, 'updatedAt': time.strftime('%Y-%m-%d %H:%M:%S'), 'holdings': clean}
+    os.makedirs(LIVE_DIR, exist_ok=True)
+    tmp = HOLDINGS_FILE + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(d, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, HOLDINGS_FILE)
+    return True, '已保存 %d 只持仓' % len(clean), d
+
+
+def _live_payload():
+    """实盘采集日志。只转发原始数据，统计由前端 js/live.js 算。"""
+    out = {'status': None, 'signals': [], 'results': [], 'dir': LIVE_DIR,
+           'collector': None}
+    try:
+        sp = os.path.join(LIVE_DIR, 'status.json')
+        if os.path.exists(sp):
+            with open(sp, encoding='utf-8') as f:
+                out['status'] = json.load(f)
+        out['signals'] = _jsonl_rows(os.path.join(LIVE_DIR, 'signals.jsonl'))
+        out['results'] = _jsonl_rows(os.path.join(LIVE_DIR, 'results.jsonl'))
+        # 采集器进程是否真的在跑（status.json 只有心跳，进程可能已退出）
+        st = out['status'] or {}
+        pid = st.get('pid')
+        running = False
+        if pid:
+            try:
+                o = subprocess.check_output(['tasklist', '/FI', 'PID eq %s' % pid],
+                                            **no_window_kwargs())
+                running = str(pid) in o and 'node' in o.lower()
+            except Exception:
+                running = False
+        out['collector'] = {'pid': pid, 'running': running}
+        return {'ok': True, 'data': out, 'time': time.strftime('%H:%M:%S')}
+    except Exception as e:
+        return {'ok': False, 'error': str(e)}
+
+
+def run_collector_now():
+    """手动触发一轮采集（页面上的「立即采集一次」按钮用）。"""
+    script = os.path.join(ROOT, 'server', 'live_record.js')
+    if not os.path.exists(script):
+        return False, '找不到 server/live_record.js'
+    import shutil
+    node = shutil.which('node') or shutil.which('node.exe')
+    if not node:
+        return False, '没找到 Node.js，无法运行采集器'
+    try:
+        kw = no_window_kwargs()
+        kw.update(cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen([node, script, '--now'], **kw)
+        return True, '已启动一轮采集（约 20 秒后刷新看结果）'
+    except Exception as e:
+        return False, str(e)
+
+
+def build_auction(extra_codes=None):
+    """聚合 9:25 竞价快照 + 昨日身份，供前端竞价引擎打分。
+
+    池子来源：昨日涨停池（接力）、昨日炸板池（弱转强）、自选/持仓（人工关注）。
+    不取今日涨幅榜——9:25 时今日榜单尚未形成，用昨日榜单才有意义。
+
+    两种模式：
+      live   —— 9:15~9:30 实时取快照（此时成交量/额就是竞价量/额）
+      replay —— 开盘后/收盘后复盘，用当日分时 09:30 第一根还原竞价结果
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    phase, phase_desc = market_phase()
+    base, auc_date = resolve_auction_dates()
+    mode = 'live' if phase in ('pre', 'auction_open', 'auction_locked', 'ready') else 'replay'
+    warnings = []
+
+    def safe(fn, label):
+        try:
+            return fn()
+        except Exception as e:
+            warnings.append('%s获取失败：%s' % (label, e))
+            return {'items': [], 'total': 0}
+
+    zt = safe(lambda: fetch_zt_pool(base), '昨日涨停池')
+    zb = safe(lambda: fetch_zb_pool(base), '昨日炸板池')
+    dt = safe(lambda: fetch_dt_pool(base), '昨日跌停池')
+
+    zt_items = zt.get('items') or []
+    zb_items = zb.get('items') or []
+    dt_items = dt.get('items') or []
+
+    universe = {}
+    for x in zt_items:
+        universe[str(x['code'])] = dict(x, ystatus='limit_up')
+    for x in zb_items:
+        c = str(x['code'])
+        if c not in universe:
+            universe[c] = dict(x, ystatus='broken')
+    for c in (extra_codes or []):
+        c = str(c).strip()
+        if len(c) == 6 and c.isdigit() and c not in universe:
+            universe[c] = {'code': c, 'name': None, 'ystatus': 'watch'}
+
+    # 昨日板块效应：同行业涨停家数
+    sector_count = {}
+    for x in zt_items:
+        s = (x.get('sector') or '').strip()
+        if s:
+            sector_count[s] = sector_count.get(s, 0) + 1
+
+    codes = list(universe.keys())
+    quotes = {}
+    for i in range(0, len(codes), 60):
+        chunk = codes[i:i + 60]
+        pairs = [(c, '1' if c.startswith('6') else '0') for c in chunk]
+        try:
+            q = fetch_quotes(pairs)
+        except Exception as e:
+            warnings.append('竞价快照失败：%s' % e)
+            continue
+        if 'error' in q:
+            warnings.append('竞价快照失败：%s' % q['error'])
+            continue
+        quotes.update(q)
+
+    # 复盘模式：用当日分时 09:30 第一根还原竞价结果（并行，避免逐只串行拖慢）
+    minutes = {}
+    if mode == 'replay':
+        def load_min(c):
+            try:
+                return c, _minute_first(c)
+            except Exception:
+                return c, None
+        with ThreadPoolExecutor(max_workers=8) as ex:
+            for c, m in ex.map(load_min, list(universe.keys())):
+                if m:
+                    minutes[c] = m
+
+    items = []
+    for code, y in universe.items():
+        q = quotes.get(code)
+        if not q or (not q.get('price') and not q.get('open')):
+            continue
+        pre = q.get('preClose') or (y.get('price') or 0)
+        if not pre:
+            continue
+        px = q.get('price') or q.get('open')
+        auc_vol = q.get('volume') or 0            # 手（9:25 时＝竞价成交量）
+        auc_amt = q.get('amount') or 0            # 元（9:25 时＝竞价成交额）
+        if mode == 'replay':
+            m = minutes.get(code)
+            if m and m.get('price'):
+                px, auc_vol, auc_amt = m['price'], m['volume'], m['amount']
+            else:
+                px = q.get('open') or px           # 开盘价＝9:25 撮合价
+                auc_vol, auc_amt = None, None
+        gap = (px / pre - 1) * 100
+        y_amt = y.get('amount') or 0              # 元
+        float_mv = q.get('floatMv') or y.get('floatMv') or 0
+
+        y_shares = (y_amt / pre) if y_amt else None      # 昨日成交量（股，用成交额/收盘价近似）
+        am_ratio = (auc_amt / y_amt * 100) if (y_amt and auc_amt) else None
+        auc_turn = (auc_vol * 100 / (float_mv / pre) * 100) if (auc_vol and float_mv and pre) else None
+        bid_ratio = (q.get('bid1Vol', 0) * 100 / y_shares * 100) if (y_shares and mode == 'live') else None
+
+        limit_up = q.get('limitUp') or round(pre * (1 + _limit_pct_of(code) / 100), 2)
+        limit_down = q.get('limitDown') or round(pre * (1 - _limit_pct_of(code) / 100), 2)
+        sealed_auction = bool(limit_up and px >= limit_up - 0.005)
+
+        qtime = str(q.get('time') or '')
+        stale = bool(mode == 'live' and qtime and qtime[:8] and qtime[:8] != auc_date)
+
+        items.append({
+            'code': code, 'name': q.get('name') or y.get('name') or code,
+            'market': 'sh' if code.startswith('6') else 'sz',
+            'preClose': round(pre, 2),
+            'aucPrice': round(px, 2),
+            'gap': round(gap, 2),
+            'aucVol': auc_vol,
+            'aucAmt': round(auc_amt) if auc_amt else None,
+            'amRatio': None if am_ratio is None else round(am_ratio, 2),
+            'aucTurn': None if auc_turn is None else round(auc_turn, 2),
+            'bid1': q.get('bid1'), 'bid1Vol': q.get('bid1Vol'),
+            'ask1': q.get('ask1'), 'ask1Vol': q.get('ask1Vol'),
+            'bidRatio': None if bid_ratio is None else round(bid_ratio, 1),
+            'limitUp': round(limit_up, 2), 'limitDown': round(limit_down, 2),
+            'sealedAuction': sealed_auction,
+            'floatMv': float_mv, 'turnover': y.get('turnover'),
+            'ystatus': y.get('ystatus'),
+            'lbc': y.get('lbc') or 0,
+            'sealFund': y.get('sealFund'), 'amount': y.get('amount'),
+            'breakCount': y.get('breakCount') or 0,
+            'firstTime': y.get('firstTime'),
+            'sector': y.get('sector'),
+            'sectorCount': sector_count.get((y.get('sector') or '').strip(), 0),
+            'quoteTime': qtime, 'stale': stale,
+        })
+
+    gap_up = len([x for x in items if x['gap'] > 0])
+    breadth = round(gap_up / len(items) * 100, 1) if items else None
+    lbcs = [x.get('lbc') or 0 for x in zt_items]
+
+    return {
+        'phase': phase, 'phaseDesc': phase_desc,
+        'mode': mode,
+        'baseDate': base, 'auctionDate': auc_date,
+        'time': time.strftime('%Y-%m-%d %H:%M:%S'),
+        'sentiment': {
+            'date': base,
+            'limitUp': zt.get('total') or len(zt_items),
+            'broken': zb.get('total') or len(zb_items),
+            'limitDown': dt.get('total') or len(dt_items),
+            'brokenRate': round((zb.get('total') or len(zb_items)) /
+                                max(1, (zt.get('total') or len(zt_items)) + (zb.get('total') or len(zb_items))) * 100, 1),
+            'maxBoards': max(lbcs) if lbcs else 0,
+            'multiBoards': len([x for x in lbcs if x >= 2]),
+        },
+        'breadth': breadth,
+        'sectorRank': sorted([{'name': k, 'count': v} for k, v in sector_count.items()],
+                             key=lambda x: -x['count'])[:8],
+        'items': items,
+        'warnings': warnings,
+        'stale': bool(items) and all(x['stale'] for x in items),
+        'source': '腾讯行情竞价快照 + 东财涨停/炸板池（基准日 %s）' % base,
+    }
+
+
+def fetch_watchdata(codes):
+    """为自选股补齐行情与日K（快照池外的小冰也能分析）。
+    并行拉取日K，限 8 线程，避免把接口打挂。"""
+    from concurrent.futures import ThreadPoolExecutor
+
+    codes = [str(c).strip() for c in (codes or []) if str(c).strip()]
+    codes = [c for c in codes if len(c) == 6 and c.isdigit()]
+    if not codes:
+        return {'stocks': []}
+
+    quotes = {}
+    for i in range(0, len(codes), 60):
+        chunk = codes[i:i + 60]
+        pairs = [(c, '1' if c.startswith('6') else '0') for c in chunk]
+        q = fetch_quotes(pairs)
+        if 'error' not in q:
+            quotes.update(q)
+
+    def load_kline(c):
+        setcode = '1' if c.startswith('6') else '0'
+        return c, fetch_kline(c, setcode, 120)
+
+    klines = {}
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        for c, rows in ex.map(load_kline, codes):
+            klines[c] = rows
+
+    out = []
+    for c in codes:
+        q = quotes.get(c) or {}
+        out.append({
+            'code': c,
+            'name': q.get('name') or c,
+            'setcode': '1' if c.startswith('6') else '0',
+            'sector': '未分类',
+            'quote': q,
+            'kline': klines.get(c) or [],
+        })
+    return {'stocks': out}
+
+
+# ---------------- 龙虎榜（东方财富） ----------------
+# 教材《龙虎榜游资掘金》看榜五条：
+#   1) 榜上全是机构 → 不看（机构看中长期，判不了短线）
+#   2) 游资与机构同时看好 → 重点关注
+#   3) 席位中有"毒瘤"（散户拉萨、一日游套利）→ 尽量回避
+#   4) 规避一家独大（榜一买入 > 榜二至榜五之和）
+#   5) 买卖力度是否均匀：净差不应超过 max(买入总计, 卖出总计) 的一半
+
+LHB_BUY = 'RPT_BILLBOARD_DAILYDETAILSBUY'
+LHB_SELL = 'RPT_BILLBOARD_DAILYDETAILSSELL'
+LHB_MAIN = 'RPT_DAILYBILLBOARD_DETAILSNEW'
+
+# 教材点名的量化/套利席位特征
+QUANT_KEYWORDS = ['中国国际金融股份有限公司上海', '华泰证券股份有限公司总部',
+                  '中国银河证券股份有限公司北京中关村', '华鑫证券有限责任公司成都交子大道']
+INST_KEYWORDS = ['机构专用', '高盛', '摩根', '瑞银', '瑞信', '花旗', '巴克莱', '美林']
+# 散户大本营（"家人们"）
+RETAIL_KEYWORDS = ['拉萨', '山南香曲', '东方财富证券股份有限公司拉萨',
+                   '东方财富证券股份有限公司山南']
+
+
+def _seat_tag(name):
+    """席位性质归类。"""
+    n = str(name or '')
+    if any(k in n for k in INST_KEYWORDS):
+        return 'institution', '机构/外资'
+    if any(k in n for k in QUANT_KEYWORDS):
+        return 'quant', '量化席位（教材点名：次日易早盘出货）'
+    if any(k in n for k in RETAIL_KEYWORDS):
+        return 'retail', '散户大本营（家人们）'
+    if '总部' in n:
+        # 教材把"华泰总部"列为量化次席，同类的券商总部席位按高频通道标注，但不直接判为毒瘤
+        return 'hq', '券商总部席位（教材将华泰总部列为量化次席）'
+    if '分公司' in n:
+        return 'hotmoney', '游资/机构通道'
+    return 'hotmoney', '游资'
+
+
+def _lhb_query(report, code, date=None):
+    filt = "(SECURITY_CODE=\"%s\")" % code
+    if date:
+        filt += "(TRADE_DATE='%s')" % date
+    url = ('https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=%s&columns=ALL'
+           '&filter=%s&pageNumber=1&pageSize=60&source=WEB&client=WEB'
+           % (report, quote(filt, safe='')))
+    req = Request(url, headers={'User-Agent': 'Mozilla/5.0',
+                                'Referer': 'https://data.eastmoney.com/'})
+    raw = urlopen(req, timeout=15).read().decode('utf-8', errors='ignore')
+    j = json.loads(raw)
+    return (j.get('result') or {}).get('data') or []
+
+
+def _dedupe_seats(rows):
+    """同一营业部会因多个上榜原因（换手率、振幅等）重复出现，按营业部名称去重并取最大金额。"""
+    best = {}
+    for x in rows:
+        name = x.get('OPERATEDEPT_NAME')
+        if not name:
+            continue
+        b = x.get('BUY') or 0
+        s = x.get('SELL') or 0
+        if not (b or s):
+            continue
+        cur = best.get(name)
+        if cur is None or (b + s) > (cur['buy'] + cur['sell']):
+            best[name] = {'row': x, 'buy': b, 'sell': s}
+    return list(best.values())
+
+
+def fetch_lhb(code, date=None):
+    """返回个股某日龙虎榜结构化数据 + 教材五条检查。"""
+    date = date or time.strftime('%Y%m%d')
+    d_fmt = '%s-%s-%s' % (date[:4], date[4:6], date[6:8])
+
+    main = _lhb_query(LHB_MAIN, code, d_fmt)
+    if not main:
+        return {'listed': False, 'date': date, 'code': code,
+                'message': '当日未上龙虎榜'}
+    # 多条上榜原因取第一条的汇总字段即可
+    m = main[0]
+
+    def seats(report):
+        rows = _dedupe_seats(_lhb_query(report, code, d_fmt))
+        out = []
+        for it in rows:
+            x = it['row']
+            amt = it['buy'] or it['sell']
+            tag, tag_name = _seat_tag(x.get('OPERATEDEPT_NAME'))
+            out.append({
+                'name': x.get('OPERATEDEPT_NAME'),
+                'tag': tag, 'tagName': tag_name,
+                'buy': round(it['buy'] / 1e4, 1),      # 万元
+                'sell': round(it['sell'] / 1e4, 1),
+                'net': round((it['buy'] - it['sell']) / 1e4, 1),
+                'reason': x.get('EXPLANATION'),
+            })
+        out.sort(key=lambda z: -(z['buy'] or z['sell']))
+        return out[:5]
+
+    buys, sells = seats(LHB_BUY), seats(LHB_SELL)
+    buy_sum = round(sum(x['buy'] for x in buys), 1)
+    sell_sum = round(sum(x['sell'] for x in sells), 1)
+    net = round(buy_sum - sell_sum, 1)
+
+    retail_buy = [x for x in buys if x['tag'] == 'retail']
+    retail_sell = [x for x in sells if x['tag'] == 'retail']
+    quant_any = [x for x in buys + sells if x['tag'] == 'quant']
+    hq_buy = [x for x in buys if x['tag'] == 'hq']
+    inst_buy = [x for x in buys if x['tag'] == 'institution']
+    hot_buy = [x for x in buys if x['tag'] in ('hotmoney', 'hq')]
+
+    all_inst = bool(buys) and all(x['tag'] == 'institution' for x in buys)
+    top1 = buys[0]['buy'] if buys else 0
+    rest = round(sum(x['buy'] for x in buys[1:]), 1)
+    one_dominant = top1 > rest if rest > 0 else False
+    max_side = max(buy_sum, sell_sum)
+    lopsided = (abs(net) > max_side / 2) if max_side > 0 else False
+
+    checks = [
+        {'id': 1, 'name': '榜上全是机构？', 'pass': not all_inst,
+         'detail': '买方无机构' if not buys else ('买方 5 席全为机构，短线不宜跟随' if all_inst
+                                                  else '买方含非机构席位，可纳入短线观察')},
+        {'id': 2, 'name': '游资与机构同时看好？', 'pass': bool(inst_buy and hot_buy),
+         'detail': '机构 %d 席 / 游资 %d 席同时买入' % (len(inst_buy), len(hot_buy))},
+        {'id': 3, 'name': '席位中有毒瘤？', 'pass': not (retail_buy or quant_any),
+         'detail': ('买榜含散户 %d 席（%.0f 万）' % (len(retail_buy), sum(x['buy'] for x in retail_buy))
+                    if retail_buy else '买榜无散户席位')
+                   + ('；量化席位 %d 席' % len(quant_any) if quant_any else '')
+                   + ('；买榜券商总部席位 %d 席（高频通道，留意次日早盘）' % len(hq_buy) if hq_buy else '')
+                   + ('；卖榜散户 %d 席（%.0f 万，属离场一方）'
+                      % (len(retail_sell), sum(x['sell'] for x in retail_sell)) if retail_sell else '')},
+        {'id': 4, 'name': '是否一家独大？', 'pass': not one_dominant,
+         'detail': '榜一 %.0f 万，榜二至榜五合计 %.0f 万' % (top1, rest)},
+        {'id': 5, 'name': '买卖力度是否均匀？', 'pass': not lopsided,
+         'detail': '净差 %.0f 万，阈值 %.0f 万（%s）'
+                   % (net, max_side / 2, '悬殊' if lopsided else '健康')},
+    ]
+    passed = sum(1 for c in checks if c['pass'])
+
+    if passed >= 5:
+        verdict, tone = '五条全过：结构干净，可纳入短线观察', 'good'
+    elif passed == 4:
+        verdict, tone = '四过一失：结构基本健康，但要看清失在哪一条', 'ok'
+    elif passed == 3:
+        verdict, tone = '三过两失：结构一般，只能小仓位试错', 'warn'
+    else:
+        verdict, tone = '多条不过：按教材应回避', 'bad'
+
+    return {
+        'listed': True, 'date': date, 'code': code,
+        'name': m.get('SECURITY_NAME_ABBR'),
+        'close': m.get('CLOSE_PRICE'), 'changePct': m.get('CHANGE_RATE'),
+        'turnover': m.get('TURNOVERRATE'),
+        'reason': m.get('EXPLANATION'),
+        'amount': round((m.get('ACCUM_AMOUNT') or 0) / 1e8, 2),      # 成交额 亿元
+        'buySum': round(buy_sum / 1e4, 2),                            # 买入合计 亿元
+        'sellSum': round(sell_sum / 1e4, 2),
+        'net': round(net / 1e4, 2),
+        'netRatio': round(net * 1e4 / (m.get('ACCUM_AMOUNT') or 1) * 100, 2),
+        'buys': buys, 'sells': sells,
+        'checks': checks, 'passed': passed,
+        'verdict': verdict, 'tone': tone,
+        'retailBuyAmt': round(sum(x['buy'] for x in retail_buy) / 1e4, 2),
+        'retailSellAmt': round(sum(x['sell'] for x in retail_sell) / 1e4, 2),
+        'quantCount': len(quant_any),
+    }
+
+
+class SinglePortServer(ThreadingHTTPServer):
+    """同一个端口只允许一个服务实例。
+
+    ThreadingHTTPServer 继承自 HTTPServer，默认 allow_reuse_address = 1。
+    Windows 下这会让多个进程同时 bind 成功，请求被随机分发到不同实例——
+    表现出来就是「页面时开时不开」「改了代码却不生效」「服务总是离线」。
+    这里关掉端口复用：第二个实例 bind 会直接失败并安静退出。
+    """
+    allow_reuse_address = False
+    daemon_threads = True
+
+
+def _token_ok(handler):
+    """共享令牌校验：优先请求头，兼容 URL ?token=（仅用于故障排查）。"""
+    if not ACCESS_TOKEN:
+        return True
+    supplied = handler.headers.get('X-Workbench-Token') or ''
+    if not supplied:
+        try:
+            supplied = parse_qs(urlparse(handler.path).query).get('token', [''])[0]
+        except Exception:
+            supplied = ''
+    return secrets.compare_digest(str(supplied), ACCESS_TOKEN)
+
+
+def _static_allowed(rel):
+    """静态文件白名单：只放行前端真正需要的目录/文件，不暴露 server/、文档/ 与实盘日志。"""
+    if not rel or rel.startswith('.') or '\\' in rel or '..' in rel:
+        return False
+    if rel in ('index.html', 'VERSION', 'favicon.ico'):
+        return True
+    if rel.startswith(('css/', 'js/', 'vendor/')):
+        return True
+    if rel.startswith('data/'):
+        parts = rel.split('/')
+        # data 根目录下的 json（快照、回测结果、战法库）
+        if len(parts) == 2 and parts[1].lower().endswith('.json'):
+            return True
+        # 前端唯一需要的 live 子目录文件
+        if len(parts) == 3 and parts[1] == 'live' and parts[2] == 'ten_day_rank.json':
+            return True
+    return False
+
+
+LOGIN_HTML = """<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小冰第一步 · 访问验证</title>
+<style>
+body{background:#12161c;color:#e8edf3;font-family:system-ui,"Microsoft YaHei",sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}
+.box{width:360px;max-width:90vw;background:#1b212a;border:1px solid #2c3745;border-radius:12px;padding:28px}
+h1{font-size:18px;margin:0 0 8px}p{font-size:13px;color:#9aa7b5;line-height:1.6}
+input{width:100%;box-sizing:border-box;margin:12px 0;padding:10px;border-radius:6px;border:1px solid #354252;background:#0f141a;color:#e8edf3}
+button{width:100%;padding:10px;border:0;border-radius:6px;background:#2d7ff9;color:#fff;font-size:14px;cursor:pointer}
+.hint{font-size:12px;color:#7f8c9b;margin-top:14px}
+</style></head><body>
+<div class="box"><h1>小冰第一步 · 访问验证</h1>
+<p>__REASON__请输入服务端配置的访问令牌。验证通过后令牌只保存在当前浏览器。</p>
+<input id="tk" type="password" placeholder="访问令牌" autocomplete="current-password">
+<button id="ok">进入工作台</button>
+<div class="hint">令牌由服务端设置（server/server.conf 的 WORKBENCH_TOKEN）。</div></div>
+<script>
+(function () {
+  var KEY = 'xiaobing_workbench_token';
+  function enter() {
+    var v = document.getElementById('tk').value.trim();
+    if (!v) { alert('请输入访问令牌'); return; }
+    try { localStorage.setItem(KEY, v); } catch (e) {}
+    location.href = '/index.html';
+  }
+  document.getElementById('ok').addEventListener('click', enter);
+  document.getElementById('tk').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') enter();
+  });
+})();
+</script></body></html>"""
+
+
+class Handler(BaseHTTPRequestHandler):
+
+    def log_message(self, fmt, *args):
+        pass  # 静默
+
+    def _security_headers(self, ctype='application/json; charset=utf-8'):
+        self.send_header('Content-Type', ctype)
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        origin = self.headers.get('Origin')
+        if origin and origin in ALLOWED_ORIGINS:
+            self.send_header('Access-Control-Allow-Origin', origin)
+            self.send_header('Access-Control-Allow-Credentials', 'true')
+            self.send_header('Vary', 'Origin')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type, X-Workbench-Token')
+
+    def _send(self, obj, status=200):
+        body = json.dumps(obj, ensure_ascii=False).encode('utf-8')
+        self.send_response(status)
+        self._security_headers()
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+            pass  # 客户端提前断开（轮询取消/页面关闭），无需报错
+
+    def _send_login(self, reason=''):
+        body = LOGIN_HTML.replace('__REASON__', reason).encode('utf-8')
+        self.send_response(200)
+        self._security_headers('text/html; charset=utf-8')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+            pass
+
+    def do_OPTIONS(self):
+        self._send({'ok': True})
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        q = parse_qs(u.query)
+        path = u.path
+
+        if path in ('/login.html', '/login'):
+            self._send_login('')
+            return
+        if not _token_ok(self):
+            if path.startswith('/api/'):
+                self._send({'ok': False, 'error': 'unauthorized'}, 401)
+            else:
+                self._send_login('访问令牌缺失或不正确。<br>')
+            return
+
+        if path == '/api/health':
+            # health 必须毫秒级返回：前端靠它判断在线，卡住会导致误判「服务离线」回退旧快照。
+            # tdxRunning 只取最近一次缓存值（由后台/其它接口刷新），绝不在 health 内做同步子进程检测。
+            self._send({'ok': True, 'time': time.strftime('%Y-%m-%d %H:%M:%S'),
+                        'tdxRunning': _TDX_RUN_CACHE.get('value', False)})
+
+        elif path == '/api/tdx/watchlist':
+            r = read_tdx_watchlist_ex()
+            self._send({'ok': r['error'] is None, 'items': r['items'],
+                        'sources': r['sources'], 'error': r['error'],
+                        'tdxRunning': tdx_running()})
+
+        elif path == '/api/watchdata':
+            # ?codes=601188,603528 —— 为快照池外的自选股补行情+日K
+            codes = (q.get('codes', [''])[0] or '').split(',')
+            try:
+                self._send({'ok': True, 'data': fetch_watchdata(codes),
+                            'time': time.strftime('%H:%M:%S')})
+            except Exception as e:
+                self._send({'ok': False, 'error': str(e)})
+
+        elif path == '/api/auction':
+            # 9:25 竞价快照：?codes=自选股（可选，逗号分隔）
+            extra = (q.get('codes', [''])[0] or '').split(',')
+            try:
+                self._send({'ok': True, 'data': build_auction(extra)})
+            except Exception as e:
+                self._send({'ok': False, 'error': str(e)})
+
+        elif path == '/api/quotes':
+            # ?codes=300308,300502  或  不传=快照全部
+            snap = get_snapshot()
+            if not snap:
+                self._send({'ok': False, 'error': '快照不存在'}); return
+            if 'codes' in q:
+                codes = q['codes'][0].split(',')
+                pairs = []
+                for c in codes:
+                    c = c.strip()
+                    if not c: continue
+                    s = next((x['setcode'] for x in snap['stocks'] if x['code'] == c), None)
+                    pairs.append((c, s))
+            else:
+                pairs = [(x['code'], x.get('setcode')) for x in snap['stocks']]
+            result = fetch_quotes(pairs)
+            self._send({'ok': 'error' not in result, 'data': result,
+                        'error': result.get('error'), 'time': time.strftime('%H:%M:%S')})
+
+        elif path == '/api/kline':
+            code = q.get('code', [''])[0]
+            setcode = q.get('setcode', [None])[0]
+            n = int(q.get('n', ['120'])[0])
+            rows = fetch_kline(code, setcode, n)
+            self._send({'ok': bool(rows), 'data': rows, 'count': len(rows)})
+
+        elif path == '/api/snapshot':
+            snap = get_snapshot()
+            self._send({'ok': snap is not None, 'data': snap})
+
+        elif path == '/api/lhb':
+            # 龙虎榜（东方财富）：?code=601188&date=20261123（date 省略取最新）
+            code = (q.get('code', [''])[0] or '').strip()
+            if not code or not code.isdigit():
+                self._send({'ok': False, 'error': '缺少 code'})
+                return
+            date = (q.get('date', [''])[0] or '').strip()
+            try:
+                self._send({'ok': True, 'data': fetch_lhb(code, date)})
+            except Exception as e:
+                self._send({'ok': False, 'error': '龙虎榜获取失败: %s' % e})
+
+        elif path == '/api/backtest':
+            # 历史回测验证结果（由 server/backtest.js 生成）
+            bp = os.path.join(ROOT, 'data', 'backtest-result.json')
+            if os.path.exists(bp):
+                try:
+                    with open(bp, encoding='utf-8') as f:
+                        data = json.load(f)
+                    self._send({'ok': True, 'data': data})
+                except Exception as e:
+                    self._send({'ok': False, 'error': str(e)})
+            else:
+                self._send({'ok': False, 'error': '回测结果不存在，请先运行 node server/backtest.js'})
+
+        elif path == '/api/pool':
+            # 龙轩龙战法数据：涨停池 + 炸板池 + 跌停池 + 涨幅榜 + 情绪汇总
+            # 各部分独立降级：涨停池挂了才整体回落缓存，涨幅榜挂了只标记不可用
+            date = q.get('date', [None])[0]
+            warnings = []
+            senti = None
+            try:
+                senti = fetch_sentiment(date)
+            except Exception as e:
+                warnings.append('涨停池获取失败：%s' % e)
+
+            gainers, gainers_ok = [], True
+            try:
+                gainers = fetch_gainers_with_fallback(200).get('items') or []
+            except Exception as e:
+                gainers_ok = False
+                warnings.append('涨幅榜获取失败：%s' % e)
+
+            if senti is None:
+                cached = _load_pool_cache()
+                if cached:
+                    out = dict(cached)
+                    out['stale'] = True
+                    out['gainersAvailable'] = bool(out.get('gainers'))
+                    out['warnings'] = warnings
+                    self._send({'ok': True, 'data': out,
+                                'warning': '实时接口不可用，已返回上次缓存（%s）' % '；'.join(warnings)})
+                else:
+                    self._send({'ok': False, 'error': '涨停池获取失败，且无本地缓存：%s' % '；'.join(warnings)})
+                return
+
+            payload = {
+                'date': senti['date'],
+                'sentiment': {k: v for k, v in senti.items() if k not in ('zt', 'zb', 'dt')},
+                'zt': senti['zt'],
+                'zb': senti['zb'],
+                'dt': senti['dt'],
+                'gainers': gainers,
+                'gainersAvailable': gainers_ok,
+                'warnings': warnings,
+                'time': time.strftime('%Y-%m-%d %H:%M:%S'),
+                'stale': False,
+            }
+            if gainers_ok:
+                _save_pool_cache(payload)
+            self._send({'ok': True, 'data': payload,
+                        'warning': '；'.join(warnings) if warnings else None})
+
+        elif path == '/api/ztpool':
+            try:
+                self._send({'ok': True, 'data': fetch_zt_pool(q.get('date', [None])[0])})
+            except Exception as e:
+                self._send({'ok': False, 'error': str(e)})
+
+        elif path == '/api/tailboard':
+            # 尾盘扫板：涨停池 + 炸板池。判定口径全在 js/tailboard.js，这里只转发数据
+            try:
+                self._send({'ok': True, 'data': build_tailboard(q.get('date', [None])[0])})
+            except Exception as e:
+                self._send({'ok': False, 'error': str(e)})
+
+        elif path == '/api/sentiment':
+            try:
+                s = fetch_sentiment(q.get('date', [None])[0])
+                self._send({'ok': True, 'data': {k: v for k, v in s.items()
+                                                 if k not in ('zt', 'zb', 'dt')}})
+            except Exception as e:
+                self._send({'ok': False, 'error': str(e)})
+
+        elif path == '/api/cycle':
+            try:
+                self._send({'ok': True, 'data': build_cycle()})
+            except Exception as e:
+                self._send({'ok': False, 'error': str(e)})
+
+        elif path == '/api/live':
+            # 实盘日志：后台采集器（server/live_record.js）写，这里只读
+            # 只做转发，统计口径统一由 js/live.js 计算（页面与命令行同一份代码）
+            self._send(_live_payload())
+
+        elif path == '/api/holdings':
+            # 真实持仓账本：「昨日买入·今日操作」页的数据源。
+            # 放服务端而不是只放 localStorage，才能按天由助手更新后各端同步。
+            self._send({'ok': True, 'data': holdings_load(),
+                        'time': time.strftime('%H:%M:%S')})
+
+        elif path == '/api/morning':
+            # 早盘 9:30-10:00 推荐记录（状态按现价在前端实时算，这里只存事实）
+            date = q.get('date', [None])[0] or time.strftime('%Y-%m-%d')
+            self._send({'ok': True, 'data': _morning_state(date),
+                        'time': time.strftime('%H:%M:%S')})
+
+        elif path == '/api/papersim':
+            # 小冰实盘：跨日持久账本（10 万本金、T+1、复用小冰第一步战法选股、有记忆）
+            self._send({'ok': True, 'data': _papersim_state(),
+                        'time': time.strftime('%H:%M:%S')})
+
+        else:
+            # 静态文件托管：只放行前端必需文件，server/、文档/、实盘日志一律不对外暴露
+            rel = path.lstrip('/') or 'index.html'
+            if not _static_allowed(rel):
+                self._send({'ok': False, 'error': 'forbidden'}, 403); return
+            full = os.path.join(ROOT, rel.replace('/', os.sep))
+            if os.path.isfile(full):
+                ctype = mimetypes.guess_type(full)[0] or 'application/octet-stream'
+                if ctype.startswith('text/') or 'javascript' in ctype or 'json' in ctype:
+                    ctype += '; charset=utf-8'
+                body = open(full, 'rb').read()
+                self.send_response(200)
+                self._security_headers(ctype)
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            else:
+                self._send({'ok': False, 'error': 'not found'}, 404)
+
+    def do_POST(self):
+        u = urlparse(self.path)
+        if not _token_ok(self):
+            self._send({'ok': False, 'error': 'unauthorized'}, 401)
+            return
+        if u.path in ('/api/morning', '/api/morning/mark', '/api/morning/lock'):
+            try:
+                length = int(self.headers.get('Content-Length', 0))
+                payload = json.loads(self.rfile.read(length).decode('utf-8'))
+            except Exception as e:
+                self._send({'ok': False, 'error': '请求体不是合法 JSON：%s' % e})
+                return
+            date = payload.get('date') or time.strftime('%Y-%m-%d')
+            if u.path == '/api/morning':
+                ok, msg, data = morning_add(date, payload.get('recs') or [])
+            elif u.path == '/api/morning/lock':
+                ok, msg, data = morning_lock(date, payload.get('lock'))
+            else:
+                ok, msg, data = morning_mark(date, payload.get('code'),
+                                             payload.get('action'),
+                                             payload.get('price'))
+            self._send({'ok': ok, 'message': msg, 'data': data})
+        elif u.path == '/api/live/run':
+            ok, msg = run_collector_now()
+            self._send({'ok': ok, 'message': msg})
+        elif u.path == '/api/papersim':
+            # 模拟交易账本落盘：前端/采集器算完 tick 后回传完整账户状态
+            try:
+                length = int(self.headers.get('Content-Length', 0))
+                payload = json.loads(self.rfile.read(length).decode('utf-8'))
+            except Exception as e:
+                self._send({'ok': False, 'error': '请求体不是合法 JSON：%s' % e})
+                return
+            date = payload.get('date') or time.strftime('%Y-%m-%d')
+            ok, msg, saved = papersim_save(date, payload)
+            self._send({'ok': ok, 'message': msg, 'data': saved})
+        elif u.path == '/api/holdings':
+            try:
+                length = int(self.headers.get('Content-Length', 0))
+                payload = json.loads(self.rfile.read(length).decode('utf-8'))
+            except Exception as e:
+                self._send({'ok': False, 'error': '请求体不是合法 JSON：%s' % e})
+                return
+            ok, msg, saved = holdings_save(payload)
+            self._send({'ok': ok, 'message': msg, 'data': saved})
+        elif u.path == '/api/tdx/watchlist':
+            length = int(self.headers.get('Content-Length', 0))
+            try:
+                payload = json.loads(self.rfile.read(length).decode('utf-8'))
+                items = payload.get('items', [])
+                ok, msg = write_tdx_watchlist(items)
+                self._send({'ok': ok, 'message': msg})
+            except Exception as e:
+                self._send({'ok': False, 'error': str(e)})
+        else:
+            self._send({'ok': False, 'error': 'unknown path'}, 404)
+
+
+if __name__ == '__main__':
+    # 端口/监听地址可用 server.conf 或环境变量覆盖（环境变量优先）
+    port = conf_int('WORKBENCH_PORT', 8765)
+    print(f'小冰分析工作台服务启动: http://{HOST}:{port}')
+    print(f'访问控制: {"已启用令牌" if ACCESS_TOKEN else "未启用令牌（请仅限可信网络）"}')
+    print(f'通达信自选股文件: {TDX_ZXG}')
+    items, err = read_tdx_watchlist()
+    print(f'读取自选股: {len(items)} 只' + (f' ({err})' if err else ''))
+    lock_file = os.path.join(ROOT, 'server', '_bridge.lock')
+    try:
+        # 关掉端口复用后，第二个实例在这里必然 bind 失败 —— 这是最硬的一道防呆
+        srv = SinglePortServer((HOST, port), Handler)
+    except OSError:
+        # 开机自启 + 手动启动可能同时发生；端口已占用时安静退出，不报错弹窗
+        print(f'端口 {port} 已被占用，服务已在运行，本次退出。')
+        raise SystemExit(0)
+    # 锁文件只用于观测：一目了然看到当前唯一实例的 PID
+    try:
+        with open(lock_file, 'w', encoding='utf-8') as f:
+            json.dump({'pid': os.getpid(), 'port': port,
+                       'startedAt': time.strftime('%Y-%m-%d %H:%M:%S')}, f)
+    except OSError:
+        pass
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        srv.server_close()
+        try:
+            if os.path.exists(lock_file):
+                os.remove(lock_file)
+        except OSError:
+            pass

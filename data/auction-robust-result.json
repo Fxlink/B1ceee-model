@@ -1,0 +1,454 @@
+{
+ "generatedAt": "2026-11-23 23:36:34",
+ "sections": {
+  "byQuarter": {
+   "2025Q4": {
+    "core": {
+     "n": 74,
+     "mean": -0.003,
+     "median": -3.641,
+     "winRate": 32.4,
+     "plRatio": 2.08,
+     "t": 0,
+     "profitFactor": 1
+    },
+    "poolAll": {
+     "n": 607,
+     "mean": -0.223,
+     "median": -3.617,
+     "winRate": 32.6,
+     "plRatio": 1.86,
+     "t": -1.02,
+     "profitFactor": 0.9
+    }
+   },
+   "2026Q1": {
+    "core": {
+     "n": 162,
+     "mean": 1.539,
+     "median": -1.591,
+     "winRate": 46.9,
+     "plRatio": 2.09,
+     "t": 3.13,
+     "profitFactor": 1.84
+    },
+    "poolAll": {
+     "n": 1300,
+     "mean": 0.077,
+     "median": -3.478,
+     "winRate": 39.2,
+     "plRatio": 1.61,
+     "t": 0.55,
+     "profitFactor": 1.04
+    }
+   },
+   "2026Q2": {
+    "core": {
+     "n": 212,
+     "mean": 0.795,
+     "median": -1.501,
+     "winRate": 45.3,
+     "plRatio": 1.73,
+     "t": 2.19,
+     "profitFactor": 1.43
+    },
+    "poolAll": {
+     "n": 1848,
+     "mean": 0.106,
+     "median": -2.52,
+     "winRate": 40,
+     "plRatio": 1.58,
+     "t": 0.93,
+     "profitFactor": 1.05
+    }
+   },
+   "2026Q3": {
+    "core": {
+     "n": 108,
+     "mean": 1.147,
+     "median": -2.797,
+     "winRate": 45.4,
+     "plRatio": 1.95,
+     "t": 2,
+     "profitFactor": 1.62
+    },
+    "poolAll": {
+     "n": 1496,
+     "mean": -0.03,
+     "median": -3.598,
+     "winRate": 36.2,
+     "plRatio": 1.74,
+     "t": -0.22,
+     "profitFactor": 0.99
+    }
+   },
+   "2026Q4": {
+    "core": {
+     "n": 37,
+     "mean": 0.57,
+     "median": -3.628,
+     "winRate": 32.4,
+     "plRatio": 2.62,
+     "t": 0.56,
+     "profitFactor": 1.26
+    },
+    "poolAll": {
+     "n": 546,
+     "mean": -0.413,
+     "median": -3.622,
+     "winRate": 33,
+     "plRatio": 1.66,
+     "t": -1.89,
+     "profitFactor": 0.82
+    }
+   }
+  },
+  "ladder": {
+   "① 全池 gap1-8%": {
+    "n": 5797,
+    "mean": -0.019,
+    "median": -3.588,
+    "winRate": 37.4,
+    "plRatio": 1.66,
+    "t": -0.29,
+    "profitFactor": 0.99
+   },
+   "② + gap4-7%": {
+    "n": 1696,
+    "mean": 0.215,
+    "median": -3.618,
+    "winRate": 38,
+    "plRatio": 1.79,
+    "t": 1.61,
+    "profitFactor": 1.1
+   },
+   "③ + 成交额≥5亿": {
+    "n": 958,
+    "mean": 0.566,
+    "median": -3.609,
+    "winRate": 41.1,
+    "plRatio": 1.83,
+    "t": 3.13,
+    "profitFactor": 1.28
+   },
+   "④ + 开板≥1（核心）": {
+    "n": 593,
+    "mean": 0.949,
+    "median": -3.579,
+    "winRate": 43.3,
+    "plRatio": 1.95,
+    "t": 3.95,
+    "profitFactor": 1.49
+   },
+   "⑤ + 市值≥30亿": {
+    "n": 584,
+    "mean": 0.977,
+    "median": -3.562,
+    "winRate": 43.7,
+    "plRatio": 1.95,
+    "t": 4.03,
+    "profitFactor": 1.51
+   }
+  },
+  "amountThreshold": {
+   "0": {
+    "n": 829,
+    "mean": 0.659,
+    "median": -3.612,
+    "winRate": 40.9,
+    "plRatio": 1.91,
+    "t": 3.24,
+    "profitFactor": 1.32
+   },
+   "2": {
+    "n": 750,
+    "mean": 0.766,
+    "median": -3.605,
+    "winRate": 41.7,
+    "plRatio": 1.93,
+    "t": 3.58,
+    "profitFactor": 1.38
+   },
+   "3": {
+    "n": 696,
+    "mean": 0.879,
+    "median": -3.598,
+    "winRate": 42.7,
+    "plRatio": 1.94,
+    "t": 3.93,
+    "profitFactor": 1.44
+   },
+   "5": {
+    "n": 593,
+    "mean": 0.949,
+    "median": -3.579,
+    "winRate": 43.3,
+    "plRatio": 1.95,
+    "t": 3.95,
+    "profitFactor": 1.49
+   },
+   "8": {
+    "n": 476,
+    "mean": 0.895,
+    "median": -3.594,
+    "winRate": 42.9,
+    "plRatio": 1.95,
+    "t": 3.37,
+    "profitFactor": 1.46
+   },
+   "10": {
+    "n": 411,
+    "mean": 0.886,
+    "median": -3.592,
+    "winRate": 42.6,
+    "plRatio": 1.97,
+    "t": 3.11,
+    "profitFactor": 1.46
+   },
+   "15": {
+    "n": 287,
+    "mean": 0.799,
+    "median": -3.614,
+    "winRate": 41.5,
+    "plRatio": 1.98,
+    "t": 2.36,
+    "profitFactor": 1.4
+   },
+   "20": {
+    "n": 217,
+    "mean": 0.457,
+    "median": -3.631,
+    "winRate": 37.8,
+    "plRatio": 2.01,
+    "t": 1.21,
+    "profitFactor": 1.22
+   }
+  },
+  "breakThreshold": {
+   "0": {
+    "n": 958,
+    "mean": 0.566,
+    "median": -3.609,
+    "winRate": 41.1,
+    "plRatio": 1.83,
+    "t": 3.13,
+    "profitFactor": 1.28
+   },
+   "1": {
+    "n": 593,
+    "mean": 0.949,
+    "median": -3.579,
+    "winRate": 43.3,
+    "plRatio": 1.95,
+    "t": 3.95,
+    "profitFactor": 1.49
+   },
+   "2": {
+    "n": 408,
+    "mean": 1.156,
+    "median": -3.527,
+    "winRate": 44.4,
+    "plRatio": 2.02,
+    "t": 3.93,
+    "profitFactor": 1.61
+   },
+   "3": {
+    "n": 305,
+    "mean": 1.288,
+    "median": -2.213,
+    "winRate": 46.6,
+    "plRatio": 1.95,
+    "t": 3.79,
+    "profitFactor": 1.7
+   },
+   "4": {
+    "n": 233,
+    "mean": 1.304,
+    "median": -3.594,
+    "winRate": 46.4,
+    "plRatio": 1.97,
+    "t": 3.36,
+    "profitFactor": 1.7
+   },
+   "6": {
+    "n": 148,
+    "mean": 0.811,
+    "median": -3.633,
+    "winRate": 44.6,
+    "plRatio": 1.76,
+    "t": 1.76,
+    "profitFactor": 1.42
+   }
+  },
+  "gapUpper": {
+   "3_4": {
+    "n": 345,
+    "mean": 0.4,
+    "median": -3.593,
+    "winRate": 40,
+    "plRatio": 1.8,
+    "t": 1.39,
+    "profitFactor": 1.2
+   },
+   "3_5": {
+    "n": 603,
+    "mean": 0.61,
+    "median": -3.598,
+    "winRate": 40.3,
+    "plRatio": 1.93,
+    "t": 2.67,
+    "profitFactor": 1.3
+   },
+   "3_6": {
+    "n": 786,
+    "mean": 0.72,
+    "median": -3.592,
+    "winRate": 41.7,
+    "plRatio": 1.91,
+    "t": 3.56,
+    "profitFactor": 1.36
+   },
+   "3_7": {
+    "n": 938,
+    "mean": 0.747,
+    "median": -3.592,
+    "winRate": 42.1,
+    "plRatio": 1.9,
+    "t": 4.03,
+    "profitFactor": 1.38
+   },
+   "3_8": {
+    "n": 1013,
+    "mean": 0.698,
+    "median": -3.598,
+    "winRate": 41.9,
+    "plRatio": 1.88,
+    "t": 3.93,
+    "profitFactor": 1.35
+   },
+   "4_5": {
+    "n": 258,
+    "mean": 0.891,
+    "median": -3.598,
+    "winRate": 40.7,
+    "plRatio": 2.11,
+    "t": 2.41,
+    "profitFactor": 1.44
+   },
+   "4_6": {
+    "n": 441,
+    "mean": 0.97,
+    "median": -3.562,
+    "winRate": 43.1,
+    "plRatio": 1.98,
+    "t": 3.45,
+    "profitFactor": 1.5
+   },
+   "4_7": {
+    "n": 593,
+    "mean": 0.949,
+    "median": -3.579,
+    "winRate": 43.3,
+    "plRatio": 1.95,
+    "t": 3.95,
+    "profitFactor": 1.49
+   },
+   "4_8": {
+    "n": 668,
+    "mean": 0.852,
+    "median": -3.598,
+    "winRate": 42.8,
+    "plRatio": 1.91,
+    "t": 3.8,
+    "profitFactor": 1.43
+   },
+   "5_8": {
+    "n": 410,
+    "mean": 0.827,
+    "median": -3.598,
+    "winRate": 44.1,
+    "plRatio": 1.8,
+    "t": 2.93,
+    "profitFactor": 1.43
+   }
+  },
+  "sensitivity": {
+   "stop0.955": {
+    "n": 593,
+    "mean": 0.989,
+    "median": -0.258,
+    "winRate": 48.6,
+    "plRatio": 1.56,
+    "t": 3.92,
+    "profitFactor": 1.48
+   },
+   "stop0.96": {
+    "n": 593,
+    "mean": 0.985,
+    "median": -1.176,
+    "winRate": 46.2,
+    "plRatio": 1.73,
+    "t": 3.98,
+    "profitFactor": 1.49
+   },
+   "stop0.965": {
+    "n": 593,
+    "mean": 0.949,
+    "median": -3.579,
+    "winRate": 43.3,
+    "plRatio": 1.95,
+    "t": 3.95,
+    "profitFactor": 1.49
+   },
+   "stop0.97": {
+    "n": 593,
+    "mean": 0.973,
+    "median": -3.118,
+    "winRate": 40.1,
+    "plRatio": 2.3,
+    "t": 4.18,
+    "profitFactor": 1.54
+   },
+   "stop0.975": {
+    "n": 593,
+    "mean": 0.807,
+    "median": -2.633,
+    "winRate": 35.1,
+    "plRatio": 2.74,
+    "t": 3.68,
+    "profitFactor": 1.48
+   },
+   "exit_core": {
+    "n": 593,
+    "mean": 0.949,
+    "median": -3.579,
+    "winRate": 43.3,
+    "plRatio": 1.95,
+    "t": 3.95,
+    "profitFactor": 1.49
+   },
+   "exit_close": {
+    "n": 593,
+    "mean": -0.363,
+    "median": -3.562,
+    "winRate": 42.7,
+    "plRatio": 1.09,
+    "t": -2.41,
+    "profitFactor": 0.81
+   }
+  },
+  "perDay": {
+   "dist": {
+    "0": 0,
+    "1": 55,
+    "2": 40,
+    "3": 39,
+    "4": 16,
+    "5": 15,
+    "6": 7
+   },
+   "daysWithPick": 190,
+   "totalDays": 240
+  }
+ }
+}

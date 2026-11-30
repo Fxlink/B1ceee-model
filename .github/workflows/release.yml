@@ -1,0 +1,64 @@
+name: 小冰模型 · 发布
+
+# 推送到 main 分支时自动构建发布包并发布到 GitHub Releases
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（留空则读 VERSION 文件）'
+        required: false
+      note:
+        description: '发布说明'
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 构建发布包
+        env:
+          REL_VERSION: ${{ github.event.inputs.version }}
+          REL_NOTE: ${{ github.event.inputs.note }}
+        run: |
+          ARGS=()
+          if [ -n "$REL_VERSION" ]; then ARGS+=(--version "$REL_VERSION"); fi
+          if [ -n "$REL_NOTE" ]; then ARGS+=(--note "$REL_NOTE"); fi
+          python deploy.py release "${ARGS[@]}"
+
+      - name: 读取版本号
+        id: ver
+        run: echo "version=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+
+      - name: 发布到 GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: 小冰模型 v${{ steps.ver.outputs.version }}
+          files: |
+            release/xiaobing-v${{ steps.ver.outputs.version }}.zip
+            release/xiaobing-v${{ steps.ver.outputs.version }}.zip.sha256
+            release/manifest.json
+            release/latest.json
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+
+      - name: 推送 release/ 到仓库（供 update 直接读取 raw）
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add release/
+          git commit -m "release: v${{ steps.ver.outputs.version }} [skip ci]" || echo "无变更"
+          git push
