@@ -22,6 +22,9 @@ data/live/status.json
 # 实盘运行时数据（持仓/信号/模拟盘/早盘记录，会持续变化，不入版本库）
 data/live/
 
+# 回测输入集（46MB，只在开发机跑回测用；原始副本在 data-资产备份/data/）
+data/dragon-backtest-input.json
+
 # 根目录运行时缓存（每次运行都会变）
 .cur_tail.json
 .cur_today.json

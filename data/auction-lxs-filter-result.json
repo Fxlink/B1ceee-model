@@ -1,0 +1,494 @@
+{
+  "generatedAt": "2026-11-30 16:59:20",
+  "window": {
+    "from": "20251125",
+    "to": "20261120",
+    "days": 240
+  },
+  "universe": {
+    "allBuyable": 1239,
+    "mainNonST": 1239,
+    "skip": {
+      "gapTooLow": 7168,
+      "noKline": 1752,
+      "unbuyable": 4558,
+      "gapTooHigh": 1560,
+      "noBar": 43
+    }
+  },
+  "engineNote": "本脚本沙箱加载 textbook.js + board.js + auction.js（= 线上现行引擎，可执行区间 gap 3%~5%、昨日成交额≥3亿）；与 data/auction-backtest-t1-result.json（旧引擎 gap 1%~8% 口径）不可直接比较。",
+  "groups": {
+    "基线·全部可买(主板非ST)": {
+      "n": 1239,
+      "mean": -0.686,
+      "winRate": 42.2,
+      "avgWin": 5.8,
+      "avgLoss": -5.42,
+      "t": -3.47,
+      "stopRate": 55,
+      "sealLuRate": 27.1
+    },
+    "S级全档": {
+      "n": 64,
+      "mean": 0.682,
+      "winRate": 54.7,
+      "avgWin": 7,
+      "avgLoss": -6.95,
+      "t": 0.65,
+      "stopRate": 56.3,
+      "sealLuRate": 42.2
+    },
+    "S级+价格≤15": {
+      "n": 34,
+      "mean": 1.089,
+      "winRate": 50,
+      "avgWin": 8.44,
+      "avgLoss": -6.26,
+      "t": 0.73,
+      "stopRate": 61.8,
+      "sealLuRate": 41.2
+    },
+    "S级+价格≤20": {
+      "n": 38,
+      "mean": 1.362,
+      "winRate": 52.6,
+      "avgWin": 8.34,
+      "avgLoss": -6.39,
+      "t": 0.98,
+      "stopRate": 60.5,
+      "sealLuRate": 44.7
+    },
+    "S级+流通≤35亿": {
+      "n": 5,
+      "mean": -7.408,
+      "winRate": 20,
+      "avgWin": 3.62,
+      "avgLoss": -10.17,
+      "t": -2.48,
+      "stopRate": 80,
+      "sealLuRate": 40
+    },
+    "S级+流通≤50亿": {
+      "n": 16,
+      "mean": -0.969,
+      "winRate": 37.5,
+      "avgWin": 9.31,
+      "avgLoss": -7.14,
+      "t": -0.42,
+      "stopRate": 75,
+      "sealLuRate": 43.8
+    },
+    "S级+成交额≥5亿": {
+      "n": 51,
+      "mean": 1.92,
+      "winRate": 60.8,
+      "avgWin": 7.21,
+      "avgLoss": -6.28,
+      "t": 1.69,
+      "stopRate": 52.9,
+      "sealLuRate": 45.1
+    },
+    "S级+成交额≥10亿": {
+      "n": 21,
+      "mean": -0.083,
+      "winRate": 47.6,
+      "avgWin": 7.95,
+      "avgLoss": -7.39,
+      "t": -0.04,
+      "stopRate": 61.9,
+      "sealLuRate": 38.1
+    },
+    "S级+连板≥2": {
+      "n": 64,
+      "mean": 0.682,
+      "winRate": 54.7,
+      "avgWin": 7,
+      "avgLoss": -6.95,
+      "t": 0.65,
+      "stopRate": 56.3,
+      "sealLuRate": 42.2
+    },
+    "S级+连板≥3": {
+      "n": 15,
+      "mean": 2.71,
+      "winRate": 66.7,
+      "avgWin": 8.72,
+      "avgLoss": -9.32,
+      "t": 1.11,
+      "stopRate": 60,
+      "sealLuRate": 53.3
+    },
+    "S级+价格≤15+连板≥2": {
+      "n": 34,
+      "mean": 1.089,
+      "winRate": 50,
+      "avgWin": 8.44,
+      "avgLoss": -6.26,
+      "t": 0.73,
+      "stopRate": 61.8,
+      "sealLuRate": 41.2
+    },
+    "S级+价格≤15+连板≥3": {
+      "n": 7,
+      "mean": 1.071,
+      "winRate": 57.1,
+      "avgWin": 7.78,
+      "avgLoss": -7.88,
+      "t": 0.3,
+      "stopRate": 85.7,
+      "sealLuRate": 28.6
+    },
+    "S级+价格≤20+连板≥2": {
+      "n": 38,
+      "mean": 1.362,
+      "winRate": 52.6,
+      "avgWin": 8.34,
+      "avgLoss": -6.39,
+      "t": 0.98,
+      "stopRate": 60.5,
+      "sealLuRate": 44.7
+    },
+    "A+S合计": {
+      "n": 235,
+      "mean": 0.04,
+      "winRate": 45.1,
+      "avgWin": 6.51,
+      "avgLoss": -5.28,
+      "t": 0.08,
+      "stopRate": 53.2,
+      "sealLuRate": 34.9
+    },
+    "A+S+价格≤15": {
+      "n": 124,
+      "mean": -0.645,
+      "winRate": 38.7,
+      "avgWin": 7.37,
+      "avgLoss": -5.71,
+      "t": -0.95,
+      "stopRate": 60.5,
+      "sealLuRate": 31.5
+    },
+    "A+S+价格≤15+连板≥2": {
+      "n": 34,
+      "mean": 1.089,
+      "winRate": 50,
+      "avgWin": 8.44,
+      "avgLoss": -6.26,
+      "t": 0.73,
+      "stopRate": 61.8,
+      "sealLuRate": 41.2
+    },
+    "A+S+成交额≥5亿": {
+      "n": 206,
+      "mean": 0.27,
+      "winRate": 45.6,
+      "avgWin": 6.52,
+      "avgLoss": -4.98,
+      "t": 0.56,
+      "stopRate": 52.9,
+      "sealLuRate": 34.5
+    },
+    "A+S+流通≤50亿": {
+      "n": 55,
+      "mean": 0.336,
+      "winRate": 40,
+      "avgWin": 8.73,
+      "avgLoss": -5.26,
+      "t": 0.31,
+      "stopRate": 56.4,
+      "sealLuRate": 38.2
+    },
+    "A+S+连板≥2": {
+      "n": 64,
+      "mean": 0.682,
+      "winRate": 54.7,
+      "avgWin": 7,
+      "avgLoss": -6.95,
+      "t": 0.65,
+      "stopRate": 56.3,
+      "sealLuRate": 42.2
+    },
+    "教材完整漏斗(价≤15 且 流通≤35 且 额≤3)": {
+      "n": 0
+    },
+    "龙头优先·5板以上(全部可买)": {
+      "n": 6,
+      "mean": 2.325,
+      "winRate": 66.7,
+      "avgWin": 3.89,
+      "avgLoss": -0.81,
+      "t": 1.87,
+      "stopRate": 83.3,
+      "sealLuRate": 66.7
+    }
+  },
+  "split": {
+    "midDate": "20260528",
+    "S级全档": {
+      "inSample": {
+        "n": 29,
+        "mean": 0.812,
+        "winRate": 44.8,
+        "avgWin": 9.55,
+        "avgLoss": -6.29,
+        "t": 0.47,
+        "stopRate": 58.6,
+        "sealLuRate": 41.4
+      },
+      "outSample": {
+        "n": 35,
+        "mean": 0.575,
+        "winRate": 62.9,
+        "avgWin": 5.5,
+        "avgLoss": -7.76,
+        "t": 0.45,
+        "stopRate": 54.3,
+        "sealLuRate": 42.9
+      }
+    },
+    "S级+价格≤15": {
+      "inSample": {
+        "n": 16,
+        "mean": 2.744,
+        "winRate": 43.8,
+        "avgWin": 11.8,
+        "avgLoss": -4.3,
+        "t": 1.24,
+        "stopRate": 56.3,
+        "sealLuRate": 43.8
+      },
+      "outSample": {
+        "n": 18,
+        "mean": -0.382,
+        "winRate": 55.6,
+        "avgWin": 6.09,
+        "avgLoss": -8.47,
+        "t": -0.2,
+        "stopRate": 66.7,
+        "sealLuRate": 38.9
+      }
+    },
+    "S级+连板≥2": {
+      "inSample": {
+        "n": 29,
+        "mean": 0.812,
+        "winRate": 44.8,
+        "avgWin": 9.55,
+        "avgLoss": -6.29,
+        "t": 0.47,
+        "stopRate": 58.6,
+        "sealLuRate": 41.4
+      },
+      "outSample": {
+        "n": 35,
+        "mean": 0.575,
+        "winRate": 62.9,
+        "avgWin": 5.5,
+        "avgLoss": -7.76,
+        "t": 0.45,
+        "stopRate": 54.3,
+        "sealLuRate": 42.9
+      }
+    },
+    "S级+价格≤15+连板≥2": {
+      "inSample": {
+        "n": 16,
+        "mean": 2.744,
+        "winRate": 43.8,
+        "avgWin": 11.8,
+        "avgLoss": -4.3,
+        "t": 1.24,
+        "stopRate": 56.3,
+        "sealLuRate": 43.8
+      },
+      "outSample": {
+        "n": 18,
+        "mean": -0.382,
+        "winRate": 55.6,
+        "avgWin": 6.09,
+        "avgLoss": -8.47,
+        "t": -0.2,
+        "stopRate": 66.7,
+        "sealLuRate": 38.9
+      }
+    },
+    "S级+成交额≥5亿": {
+      "inSample": {
+        "n": 20,
+        "mean": 2.23,
+        "winRate": 50,
+        "avgWin": 10.51,
+        "avgLoss": -6.05,
+        "t": 1.04,
+        "stopRate": 60,
+        "sealLuRate": 40
+      },
+      "outSample": {
+        "n": 31,
+        "mean": 1.72,
+        "winRate": 67.7,
+        "avgWin": 5.64,
+        "avgLoss": -6.51,
+        "t": 1.37,
+        "stopRate": 48.4,
+        "sealLuRate": 48.4
+      }
+    },
+    "A+S合计": {
+      "inSample": {
+        "n": 114,
+        "mean": -0.356,
+        "winRate": 37.7,
+        "avgWin": 7.72,
+        "avgLoss": -5.25,
+        "t": -0.51,
+        "stopRate": 57,
+        "sealLuRate": 31.6
+      },
+      "outSample": {
+        "n": 121,
+        "mean": 0.412,
+        "winRate": 52.1,
+        "avgWin": 5.69,
+        "avgLoss": -5.32,
+        "t": 0.66,
+        "stopRate": 49.6,
+        "sealLuRate": 38
+      }
+    },
+    "A+S+价格≤15": {
+      "inSample": {
+        "n": 65,
+        "mean": -0.171,
+        "winRate": 36.9,
+        "avgWin": 8.5,
+        "avgLoss": -5.25,
+        "t": -0.18,
+        "stopRate": 58.5,
+        "sealLuRate": 33.8
+      },
+      "outSample": {
+        "n": 59,
+        "mean": -1.167,
+        "winRate": 40.7,
+        "avgWin": 6.25,
+        "avgLoss": -6.25,
+        "t": -1.2,
+        "stopRate": 62.7,
+        "sealLuRate": 28.8
+      }
+    },
+    "A+S+连板≥2": {
+      "inSample": {
+        "n": 29,
+        "mean": 0.812,
+        "winRate": 44.8,
+        "avgWin": 9.55,
+        "avgLoss": -6.29,
+        "t": 0.47,
+        "stopRate": 58.6,
+        "sealLuRate": 41.4
+      },
+      "outSample": {
+        "n": 35,
+        "mean": 0.575,
+        "winRate": 62.9,
+        "avgWin": 5.5,
+        "avgLoss": -7.76,
+        "t": 0.45,
+        "stopRate": 54.3,
+        "sealLuRate": 42.9
+      }
+    }
+  },
+  "gapInTop": {
+    "g3_4": {
+      "n": 138,
+      "mean": -0.093,
+      "winRate": 45.7,
+      "avgWin": 5.92,
+      "avgLoss": -5.14,
+      "t": -0.16,
+      "stopRate": 55.1,
+      "sealLuRate": 32.6
+    },
+    "g4_5": {
+      "n": 97,
+      "mean": 0.228,
+      "winRate": 44.3,
+      "avgWin": 7.38,
+      "avgLoss": -5.47,
+      "t": 0.29,
+      "stopRate": 50.5,
+      "sealLuRate": 38.1
+    },
+    "g5_6": {
+      "n": 0
+    },
+    "g6_8": {
+      "n": 0
+    }
+  },
+  "lbcInTop": {
+    "lbc>=0": {
+      "n": 235,
+      "mean": 0.04,
+      "winRate": 45.1,
+      "avgWin": 6.51,
+      "avgLoss": -5.28,
+      "t": 0.08,
+      "stopRate": 53.2,
+      "sealLuRate": 34.9
+    },
+    "lbc>=1": {
+      "n": 235,
+      "mean": 0.04,
+      "winRate": 45.1,
+      "avgWin": 6.51,
+      "avgLoss": -5.28,
+      "t": 0.08,
+      "stopRate": 53.2,
+      "sealLuRate": 34.9
+    },
+    "lbc>=2": {
+      "n": 64,
+      "mean": 0.682,
+      "winRate": 54.7,
+      "avgWin": 7,
+      "avgLoss": -6.95,
+      "t": 0.65,
+      "stopRate": 56.3,
+      "sealLuRate": 42.2
+    },
+    "lbc>=3": {
+      "n": 15,
+      "mean": 2.71,
+      "winRate": 66.7,
+      "avgWin": 8.72,
+      "avgLoss": -9.32,
+      "t": 1.11,
+      "stopRate": 60,
+      "sealLuRate": 53.3
+    },
+    "lbc>=4": {
+      "n": 6,
+      "mean": 7.223,
+      "winRate": 100,
+      "avgWin": 7.22,
+      "avgLoss": 0,
+      "t": 4.04,
+      "stopRate": 50,
+      "sealLuRate": 66.7
+    },
+    "lbc>=5": {
+      "n": 1,
+      "mean": 8.1,
+      "winRate": 100,
+      "avgWin": 8.1,
+      "avgLoss": 0,
+      "t": null,
+      "stopRate": 100,
+      "sealLuRate": 100
+    }
+  }
+}

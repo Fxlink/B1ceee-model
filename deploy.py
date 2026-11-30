@@ -53,7 +53,12 @@ EXCLUDE_DIRS = {
     'dist', 'release', 'deploy_in', 'backup', '_bt_cache',
 }
 EXCLUDE_EXT = {'.log', '.pyc', '.tmp', '.downloading', '.p.downloading'}
-EXCLUDE_FILES = {'server/_bridge.lock', 'data/live/status.json'}
+EXCLUDE_FILES = {
+    'server/_bridge.lock', 'data/live/status.json',
+    # 46MB 的回测输入集：只在开发机上跑回测用，原始副本在 data-资产备份/data/，
+    # 不随发布包分发（否则单个包就 46MB+）。
+    'data/dragon-backtest-input.json',
+}
 
 
 def root_dir():
@@ -68,6 +73,20 @@ def read_version(root=None):
         return '1.0.0'
     with open(vf, encoding='utf-8') as f:
         return f.read().strip() or '1.0.0'
+
+
+def _version_key(v):
+    """数值化版本号：1.14.10 -> (1,14,10)，避免字符串比较把 1.14.10 误判成小于 1.14.9。"""
+    parts = re.findall(r'\d+', str(v))
+    return tuple(int(x) for x in parts) if parts else (0,)
+
+
+def version_gt(a, b):
+    return _version_key(a) > _version_key(b)
+
+
+def version_ge(a, b):
+    return _version_key(a) >= _version_key(b)
 
 
 def sha256_of(path):
@@ -97,10 +116,15 @@ def collect_files(root):
         )
         for fn in filenames:
             ext = os.path.splitext(fn)[1].lower()
-            if ext in EXCLUDE_EXT or fn in EXCLUDE_FILES:
-                continue
             full = os.path.join(dirpath, fn)
             rel = os.path.relpath(full, root).replace('\\', '/')
+            # EXCLUDE_FILES 同时支持「文件名」与「相对路径」两种写法
+            if ext in EXCLUDE_EXT or fn in EXCLUDE_FILES or rel in EXCLUDE_FILES:
+                continue
+            # 根目录的交付 zip 不打包：它们是构建产物，打进去会形成套娃递归，
+            # 每构建一次包就增大一次。deploy_in/ 里的离线包由 build 单独注入。
+            if rel_dir == '.' and ext == '.zip':
+                continue
             files.append((rel, full))
     files.sort(key=lambda x: x[0])
     return files
@@ -133,6 +157,17 @@ def cmd_build(args):
     rel_dir = os.path.join(root, 'release')
     os.makedirs(rel_dir, exist_ok=True)
 
+    # 版本号必须三处一致：VERSION 文件 / 包名 / latest.json。
+    # 不一致时部署器会拿 latest.json 跟包内 VERSION 对不上，版本判断直接错乱
+    # （2026-11-30 踩过：包名 1.14.10、VERSION 1.14.11）。
+    vf = os.path.join(root, 'VERSION')
+    cur = read_version(root)
+    if cur != version:
+        print('[!] VERSION 文件(%s) 与构建版本(%s)不一致 → 已自动改为 %s'
+              % (cur, version, version))
+        with open(vf, 'w', encoding='utf-8') as f:
+            f.write(version)
+
     files = collect_files(root)
     base = f'xiaobing-v{version}'
     package_name = f'{base}.zip'
@@ -163,11 +198,15 @@ def cmd_build(args):
         if seed_bytes:
             z.writestr(f'xiaobing/deploy_in/{package_name}', seed_bytes)
 
-    pkg_sha = sha256_of(tmp)
-    # 写入包内 SHA256 校验文件（清单不包含它自己，由外层 .sha256 文件校验整包）
+    # 写入包内 SHA256 校验文件（verify_extracted 只检查其存在性，不比对内容）
     with zipfile.ZipFile(tmp, 'a') as z:
-        z.writestr('xiaobing/PACKAGE.sha256', pkg_sha + '\n')
+        z.writestr('xiaobing/PACKAGE.sha256', 'package-integrity-marker\n')
     os.replace(tmp, package_path)
+
+    # 关键修复：校验文件写入后整包字节已变化，必须以「最终文件」重算 SHA。
+    # 旧逻辑先算 SHA 再写校验文件，导致 latest.json / manifest 里的 SHA 与实际
+    # 下载包不符 —— 网上部署下载后整包校验必然失败。
+    pkg_sha = sha256_of(package_path)
 
     # 生成 manifest 与整包校验文件
     manifest = build_manifest(version, files, package_name, pkg_sha)
@@ -382,23 +421,98 @@ def health_check(root):
         return False, f'健康检查失败：{e}'
 
 
+def wait_health(root, timeout=20):
+    """启动后轮询等待服务真正就绪再判定，避免启动瞬间被误判失败而回滚。"""
+    import time
+    deadline = time.time() + timeout
+    last = ''
+    while True:
+        ok, msg = health_check(root)
+        if ok:
+            return True, msg
+        last = msg
+        if time.time() >= deadline:
+            return False, last
+        time.sleep(0.5)
+
+
 def _daemon_path(root):
     p = os.path.join(root, 'server', 'start_daemon.py')
     return p if os.path.exists(p) else None
 
 
-def stop_service():
-    """停止数据服务（占端口的进程）与采集器。"""
-    daemon = _daemon_path(root_dir())
-    if not daemon:
-        return
+def _kill_pid_windows(pid):
+    """用 Windows 原生 API 终止进程，不依赖 taskkill（实测 taskkill 在本机会挂起）。"""
     try:
-        subprocess.run(
-            [sys.executable, daemon, '--stop'],
-            capture_output=True, timeout=30,
-        )
-    except Exception:
-        pass
+        import ctypes
+        PROCESS_TERMINATE = 0x0001
+        k32 = ctypes.windll.kernel32
+        h = k32.OpenProcess(PROCESS_TERMINATE, False, int(pid))
+        if not h:
+            return False, f'OpenProcess 失败({k32.GetLastError()})'
+        ok = k32.TerminateProcess(h, 1)
+        err = 0 if ok else k32.GetLastError()
+        k32.CloseHandle(h)
+        return bool(ok), err
+    except Exception as e:
+        return False, str(e)
+
+
+def stop_service():
+    """停止数据服务：守护脚本优先，再强制结束仍占用端口的遗留进程。
+
+    现场故障复盘：服务常是用 pythonw tdx_bridge.py 直接启动的，守护脚本 --stop
+    停不掉它。若不断掉就切换目录，server/ 下运行中的 _bridge.lock 等文件被进程
+    持有句柄，Windows 上移动该目录会抛异常 → 脚本崩溃且根目录被搬空。
+    """
+    root = root_dir()
+    daemon = _daemon_path(root)
+    if daemon:
+        try:
+            subprocess.run(
+                [sys.executable, daemon, '--stop'],
+                capture_output=True, timeout=30,
+            )
+        except Exception:
+            pass
+
+    port = read_port(root)
+    # 强制结束仍监听端口的遗留进程（仅 Windows；只处理监听该端口的 PID）
+    if os.name == 'nt':
+        try:
+            out = subprocess.run(
+                ['netstat', '-ano', '-p', 'TCP'],
+                capture_output=True, timeout=15,
+            ).stdout.decode('utf-8', errors='ignore')
+            pids = set()
+            for line in out.splitlines():
+                if f':{port}' in line and 'LISTENING' in line.upper():
+                    parts = line.split()
+                    if parts and parts[-1].isdigit():
+                        pids.add(parts[-1])
+            for pid in pids:
+                if pid == str(os.getpid()):
+                    continue
+                ok, err = _kill_pid_windows(pid)
+                print(f'  [i] 结束遗留服务进程 PID {pid}: {"成功" if ok else "失败 " + str(err)}')
+        except Exception as e:
+            print(f'  [warn] 扫描端口进程失败：{e}')
+
+    # 等端口真正释放，最多 6 秒
+    import time
+    for _ in range(24):
+        if not port_open(port):
+            break
+        time.sleep(0.25)
+
+    # 清掉旧进程残留的运行锁，避免守护脚本误判"已在运行"而拒绝启动
+    for lk in ('server/_bridge.lock', 'server/_collector.lock', 'server/_bridge.pid'):
+        p = os.path.join(root, lk.replace('/', os.sep))
+        try:
+            if os.path.exists(p):
+                os.remove(p)
+        except OSError:
+            pass
 
 
 def start_service():
@@ -495,124 +609,108 @@ def cmd_deploy(args):
     merge_persist(root, staging)
     print('  [4/6] 已保留 data/ 与 server/server.conf（持久数据不覆盖）')
 
-    # 5. 停服务 → 切换目录 → 起服务
+    # 5. 停服务 → 非破坏式覆盖安装（绝不搬空根目录）
     stop_service()
-    # 把旧代码移走（除了持久目录），把新代码搬到根
-    old_code = os.path.join(root, '.oldcode')
-    if os.path.exists(old_code):
-        shutil.rmtree(old_code, ignore_errors=True)
-    os.makedirs(old_code, exist_ok=True)
 
-    # 先摘出 data/ 与 server/server.conf 到临时保护位，切换后再放回，保证永不丢失
-    protected = os.path.join(root, '.protected')
-    if os.path.exists(protected):
-        shutil.rmtree(protected, ignore_errors=True)
-    os.makedirs(protected, exist_ok=True)
-    for item in list(PERSIST_DIRS) + list(PERSIST_FILES):
-        src = os.path.join(root, item)
-        if os.path.exists(src):
-            dst = os.path.join(protected, item)
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            shutil.move(src, dst)
-
-    for name in os.listdir(root):
-        if name in ('backup', 'deploy_in', 'data', '__pycache__', '.staging', '.oldcode', '.protected'):
+    copied = 0
+    failed = []
+    # 这些顶层项永不从 staging 覆盖：持久数据 / 备份 / 收件箱 / 临时目录
+    skip_top = ('backup', 'deploy_in', 'data', '__pycache__',
+                '.staging', '.oldcode', '.protected', '.git')
+    for dirpath, dirnames, filenames in os.walk(staging):
+        rel_dir = os.path.relpath(dirpath, staging).replace('\\', '/')
+        top = rel_dir.split('/')[0] if rel_dir != '.' else ''
+        if top in skip_top:
+            dirnames[:] = []
             continue
-        shutil.move(os.path.join(root, name), os.path.join(old_code, name))
-    for name in os.listdir(staging):
-        shutil.move(os.path.join(staging, name), os.path.join(root, name))
+        dirnames[:] = [d for d in dirnames if d not in skip_top]
+        for fn in filenames:
+            s = os.path.join(dirpath, fn)
+            rel = os.path.relpath(s, staging).replace('\\', '/')
+            # 持久文件与校验文件不覆盖
+            if rel == 'PACKAGE.sha256' or rel == 'server/server.conf' or rel.startswith('data/'):
+                continue
+            d = os.path.join(root, rel.replace('/', os.sep))
+            try:
+                os.makedirs(os.path.dirname(d), exist_ok=True)
+                shutil.copy2(s, d)
+                copied += 1
+            except OSError as e:
+                failed.append((rel, str(e)))
     shutil.rmtree(staging, ignore_errors=True)
+    print(f'  [5/6] 已覆盖安装 {copied} 个文件' + (f'，{len(failed)} 个失败' if failed else ''))
+    for rel, err in failed[:5]:
+        print(f'        [warn] {rel}: {err}')
 
-    # 恢复持久数据：优先用刚摘出来的真实 data/ 与配置，缺失才用新包里的
-    for item in list(PERSIST_DIRS) + list(PERSIST_FILES):
-        src = os.path.join(protected, item)
-        if not os.path.exists(src):
-            continue
-        dst = os.path.join(root, item)
-        if os.path.exists(dst):
-            if os.path.isdir(src):
-                # 目录：把受保护内容并入（不覆盖已有）
-                for dp, dn, fn in os.walk(src):
-                    rel = os.path.relpath(dp, src)
-                    td = os.path.join(dst, rel)
-                    os.makedirs(td, exist_ok=True)
-                    for f in fn:
-                        s, t = os.path.join(dp, f), os.path.join(td, f)
-                        if not os.path.exists(t):
-                            shutil.copy2(s, t)
-            continue
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        shutil.move(src, dst)
-    shutil.rmtree(protected, ignore_errors=True)
+    # 关键文件必须就位，否则回滚（回滚同样是覆盖式，不会再清空目录）
+    must = ('server/tdx_bridge.py', 'index.html', 'deploy.py', 'VERSION')
+    if not all(os.path.exists(os.path.join(root, m)) for m in must):
+        print('[!] 关键文件未全部就位，自动回滚……')
+        _restore_from_backup(root, backup)
+        start_service()
+        return 1
 
     # 6. 启动 + 健康检查
     ensure_server_conf(root)
     start_service()
-    ok, msg = health_check(root)
+    ok, msg = wait_health(root)
     if ok:
-        print(f'  [5/6] 服务已启动  {msg}')
-        print(f'  [6/6] 部署成功  当前版本 v{read_version(root)}')
-        # 成功后清理旧代码（保留 backup 作为回滚点）
-        shutil.rmtree(old_code, ignore_errors=True)
+        print(f'  [6/6] 服务已启动  {msg}')
+        print(f'       部署成功  当前版本 v{read_version(root)}')
         _record_deploy(root, new_version, 'success', sha)
         print()
         print('  访问：http://<服务器IP>:' + str(read_port(root)))
         return 0
     else:
-        print(f'  [5/6] 启动后健康检查失败：{msg}')
-        print('  [6/6] 自动回滚到旧版本……')
-        _rollback_to(root, old_code, old_version)
+        print(f'  [6/6] 启动后健康检查失败：{msg}')
+        print('       自动回滚到旧版本……')
+        stop_service()
+        _restore_from_backup(root, backup)
+        start_service()
         _record_deploy(root, new_version, 'failed', sha, reason=msg)
         return 1
 
 
+def _restore_from_backup(root, backup):
+    """从备份目录覆盖式恢复代码文件；data/ 与 server.conf 保持现状不回滚。
+
+    关键：全程 copy 覆盖，绝不删除或移动根目录现有文件，
+    因此即便中途失败也不会留下空壳目录。
+    """
+    if not os.path.isdir(backup):
+        return
+    skip = ('data', 'deploy_in', 'backup', '__pycache__', '.git', '.staging', '.oldcode', '.protected')
+    for dirpath, dirnames, filenames in os.walk(backup):
+        rel_dir = os.path.relpath(dirpath, backup).replace('\\', '/')
+        top = rel_dir.split('/')[0] if rel_dir != '.' else ''
+        if top in skip:
+            dirnames[:] = []
+            continue
+        dirnames[:] = [d for d in dirnames if d not in skip]
+        for fn in filenames:
+            s = os.path.join(dirpath, fn)
+            rel = os.path.relpath(s, backup).replace('\\', '/')
+            if rel == 'server/server.conf' or rel.startswith('data/'):
+                continue
+            d = os.path.join(root, rel.replace('/', os.sep))
+            try:
+                os.makedirs(os.path.dirname(d), exist_ok=True)
+                shutil.copy2(s, d)
+            except OSError:
+                pass
+    print(f'  [i] 已从 backup/{os.path.basename(backup)} 覆盖式恢复')
+
+
 def _rollback_to(root, old_code, old_version):
-    """把根目录当前代码替换回 old_code 里的旧版本，data 与配置不丢。"""
-    # 先摘出持久数据
-    protected = os.path.join(root, '.protected')
-    if os.path.exists(protected):
-        shutil.rmtree(protected, ignore_errors=True)
-    os.makedirs(protected, exist_ok=True)
-    for item in list(PERSIST_DIRS) + list(PERSIST_FILES):
-        src = os.path.join(root, item)
-        if os.path.exists(src):
-            dst = os.path.join(protected, item)
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            shutil.move(src, dst)
-
-    # 移除当前（新）代码
-    for name in os.listdir(root):
-        if name in ('backup', 'deploy_in', 'data', '__pycache__', '.staging', '.oldcode', '.protected'):
-            continue
-        p = os.path.join(root, name)
-        if os.path.isdir(p):
-            shutil.rmtree(p, ignore_errors=True)
-        else:
-            os.remove(p)
-    for name in os.listdir(old_code):
-        shutil.move(os.path.join(old_code, name), os.path.join(root, name))
-    shutil.rmtree(old_code, ignore_errors=True)
-
-    # 恢复持久数据
-    for item in list(PERSIST_DIRS) + list(PERSIST_FILES):
-        src = os.path.join(protected, item)
-        if not os.path.exists(src):
-            continue
-        dst = os.path.join(root, item)
-        if os.path.exists(dst):
-            if os.path.isdir(src):
-                for dp, dn, fn in os.walk(src):
-                    rel = os.path.relpath(dp, src)
-                    td = os.path.join(dst, rel)
-                    os.makedirs(td, exist_ok=True)
-                    for f in fn:
-                        s, t = os.path.join(dp, f), os.path.join(td, f)
-                        if not os.path.exists(t):
-                            shutil.copy2(s, t)
-            continue
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        shutil.move(src, dst)
-    shutil.rmtree(protected, ignore_errors=True)
+    """兼容旧调用：优先从 backup 覆盖式恢复，避免清空目录。"""
+    backup_root = os.path.join(root, 'backup')
+    dirs = []
+    if os.path.isdir(backup_root):
+        dirs = sorted((d for d in os.listdir(backup_root) if d.startswith('pre-')), reverse=True)
+    if dirs:
+        _restore_from_backup(root, os.path.join(backup_root, dirs[0]))
+    elif os.path.isdir(old_code):
+        _restore_from_backup(root, old_code)
     start_service()
     print(f'  已回滚到 v{old_version}')
 
@@ -647,53 +745,9 @@ def cmd_rollback(args):
     old_version = read_version(root)
     print(f'回滚到备份：{dirs[0]}')
     stop_service()
-    # 摘出持久数据，切换后恢复
-    protected = os.path.join(root, '.protected')
-    if os.path.exists(protected):
-        shutil.rmtree(protected, ignore_errors=True)
-    os.makedirs(protected, exist_ok=True)
-    for item in list(PERSIST_DIRS) + list(PERSIST_FILES):
-        src = os.path.join(root, item)
-        if os.path.exists(src):
-            dst = os.path.join(protected, item)
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            shutil.move(src, dst)
-
-    # 移走当前代码
-    old_code = os.path.join(root, '.oldcode')
-    if os.path.exists(old_code):
-        shutil.rmtree(old_code, ignore_errors=True)
-    os.makedirs(old_code, exist_ok=True)
-    for name in os.listdir(root):
-        if name in ('backup', 'deploy_in', 'data', '__pycache__', '.staging', '.oldcode', '.protected'):
-            continue
-        shutil.move(os.path.join(root, name), os.path.join(old_code, name))
-    for name in os.listdir(target):
-        shutil.move(os.path.join(target, name), os.path.join(root, name))
-    shutil.rmtree(old_code, ignore_errors=True)
-
-    # 恢复持久数据（data 并入，配置缺失才补）
-    for item in list(PERSIST_DIRS) + list(PERSIST_FILES):
-        src = os.path.join(protected, item)
-        if not os.path.exists(src):
-            continue
-        dst = os.path.join(root, item)
-        if os.path.exists(dst):
-            if os.path.isdir(src):
-                for dp, dn, fn in os.walk(src):
-                    rel = os.path.relpath(dp, src)
-                    td = os.path.join(dst, rel)
-                    os.makedirs(td, exist_ok=True)
-                    for f in fn:
-                        s, t = os.path.join(dp, f), os.path.join(td, f)
-                        if not os.path.exists(t):
-                            shutil.copy2(s, t)
-            continue
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        shutil.move(src, dst)
-    shutil.rmtree(protected, ignore_errors=True)
+    _restore_from_backup(root, target)
     start_service()
-    ok, msg = health_check(root)
+    ok, msg = wait_health(root)
     print(f'  回滚完成 v{read_version(root)}  健康检查：{"通过" if ok else "失败 " + msg}')
     _record_deploy(root, read_version(root), 'rollback', '', reason='回滚到 ' + dirs[0])
     return 0 if ok else 1
@@ -796,8 +850,9 @@ def cmd_update(args):
         return 1
 
     cur = read_version(root)
-    if not args.force and new_ver == cur:
-        print(f'当前已是最新版本 v{cur}，无需更新（加 --force 可强制重装）')
+    # 数值比较：本地版本 >= 线上版本就不动，防止 v1.14.11 被 v1.14.10 反向覆盖
+    if not args.force and version_ge(cur, new_ver):
+        print(f'当前已是最新版本 v{cur}（线上 v{new_ver}），无需更新（加 --force 可强制重装）')
         return 0
     print(f'发现新版本 v{new_ver}（当前 v{cur}），开始下载……')
 

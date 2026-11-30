@@ -1268,6 +1268,14 @@ def build_auction(extra_codes=None):
                     minutes[c] = m
 
     items = []
+    # 竞价量价字段的有效性（2026-12-01 修复）：
+    # auc_amt / auc_vol 取自「当前快照的累计成交额/量」，只有在 9:15~9:30 竞价时段
+    # 它才等于竞价成交额。收盘后取到的是全天数据，于是 amRatio 恒为 100%、
+    # aucTurn 高达几千%，被前端当成「竞价抢筹极强」给每只票加分 —— 全是假的。
+    # 这里显式标记有效性，前端据此不计分、不给结论。
+    _lt = time.localtime()
+    auction_valid = 915 <= (_lt.tm_hour * 100 + _lt.tm_min) < 930
+
     for code, y in universe.items():
         q = quotes.get(code)
         if not q or (not q.get('price') and not q.get('open')):
@@ -1325,17 +1333,34 @@ def build_auction(extra_codes=None):
             'sector': y.get('sector'),
             'sectorCount': sector_count.get((y.get('sector') or '').strip(), 0),
             'quoteTime': qtime, 'stale': stale,
+            'auctionValid': bool(auction_valid),
         })
 
     gap_up = len([x for x in items if x['gap'] > 0])
     breadth = round(gap_up / len(items) * 100, 1) if items else None
     lbcs = [x.get('lbc') or 0 for x in zt_items]
 
+    # 指数背景：龙行刺《1期第3课》「指数×题材四象限」要用上证指数涨跌。
+    # 取不到就返回 None —— 前端会明说「数据不足，不替你假设」，不猜。
+    index_state = None
+    try:
+        iq = fetch_quotes([('000001', '1')])   # setcode=1 → sh000001 上证指数
+        q0 = iq.get('000001') if isinstance(iq, dict) else None
+        if q0 and q0.get('changePct') is not None:
+            index_state = {
+                'code': '000001', 'name': '上证指数',
+                'price': q0.get('price'),
+                'changePct': round(float(q0.get('changePct')), 2),
+            }
+    except Exception as e:
+        warnings.append('指数获取失败：%s' % e)
+
     return {
         'phase': phase, 'phaseDesc': phase_desc,
         'mode': mode,
         'baseDate': base, 'auctionDate': auc_date,
         'time': time.strftime('%Y-%m-%d %H:%M:%S'),
+        'index': index_state,
         'sentiment': {
             'date': base,
             'limitUp': zt.get('total') or len(zt_items),

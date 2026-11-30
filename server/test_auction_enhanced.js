@@ -10,7 +10,11 @@ const ROOT = path.resolve(__dirname, '..');
 const sandbox = { console, Math, JSON, Number, String, Array, Object, Date, isNaN, isFinite, parseInt, parseFloat, Set };
 sandbox.window = sandbox;
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/auction.js'), 'utf8'), sandbox, { filename: 'auction.js' });
+// 同沙箱加载：textbook/board 必须在 auction 之前，
+// 且沙箱里不能有 `module`（UMD 会走 module.exports 分支，全局对象上就没有 TEXTBOOK）
+['textbook.js', 'board.js', 'auction.js'].forEach((f) => {
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'), sandbox, { filename: f });
+});
 
 let pass = 0, fail = 0;
 function ok(cond, msg, extra) {
@@ -75,7 +79,9 @@ console.log('\n[5] 超预期判断（庄主预期差）');
 // 昨日炸板今日高开 = 超预期
 const weakStrong = pick({ ystatus: 'broken', gap: 4, lbc: 1 });
 const wsScored = sandbox.AUCTION.build({ items: [weakStrong] }, {}).all[0];
-ok(wsScored.reasons.some(r => /超预期/.test(r)), '昨日炸板今日高开4% → 超预期加分', wsScored.reasons);
+// 2026-12-01：超预期判定改为输出结构化 expectation 字段，
+// 文案里用「弱转强」（庄主原文）而不是笼统的「超预期」，断言按新口径校验。
+ok(wsScored.expectation && wsScored.expectation.key === 'over', '昨日炸板今日高开4% → 判定为超预期', wsScored.expectation);
 
 // 昨日涨停今日低开 = 不及预期
 const strongWeak = pick({ ystatus: 'limit_up', gap: -1, lbc: 2 });

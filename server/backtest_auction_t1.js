@@ -40,10 +40,13 @@ function loadAuction() {
     console, Math, JSON, Number, String, Array, Object, Date,
     isFinite, isNaN, parseFloat, parseInt,
   };
-  sb.window = sb;
+  sb.window = sb; sb.self = sb;
   vm.createContext(sb);
-  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', 'auction.js'), 'utf8'), sb, {
-    filename: 'auction.js',
+  // 必须与线上页面同一套加载顺序：教材引擎 → 龙行刺引擎 → 板别 → 竞价引擎。
+  // 之前这里只加载 auction.js，导致 window.TEXTBOOK / window.LXS 为 null，
+  // 回测跑的不是线上那套打分口径，结论无法复现（2026-12-01 修正）。
+  ['textbook.js', 'textbook_lxs.js', 'board.js', 'auction.js', 'cycle.js'].forEach(f => {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'), sb, { filename: f });
   });
   return sb.AUCTION;
 }

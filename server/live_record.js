@@ -58,19 +58,33 @@ const T_NEXT_DAY_GUARD = 153000;
 const T_PAPERSIM = 93000; // 9:30:00 小冰实盘模拟交易开始
 
 /* ---------------- 引擎加载（与回测、页面完全同一份代码） ---------------- */
-function loadAuction() {
+/**
+ * 把若干 js 文件加载进同一个 vm 沙箱。
+ * 关键：必须同沙箱——auction.js 内部靠 window.TEXTBOOK 取教材引擎，
+ * 若各文件分开加载，后加载的 auction.js 在沙箱里找不到 window.TEXTBOOK，
+ * 而它的 require('./textbook.js') 又会相对「调用方」解析（在 server/ 目录下必然找不到）。
+ */
+function loadEngines(files) {
+  // 注意：沙箱里绝不能放 `module`——js/*.js 的 UMD 会优先走 module.exports 分支，
+  // 结果全局对象上没有 TEXTBOOK/AUCTION，auction.js 就找不到教材引擎。
   const sb = {
-    console, Math, JSON, Number, String, Array, Object, Date,
-    isFinite, isNaN, parseFloat, parseInt,
+    console, Math, JSON, Number, String, Array, Object, Date, Boolean, RegExp,
+    isFinite, isNaN, parseFloat, parseInt, require,
   };
   sb.window = sb;
+  sb.self = sb;
   vm.createContext(sb);
-  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', 'auction.js'), 'utf8'), sb, {
-    filename: 'auction.js',
+  files.forEach((f) => {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'), sb, { filename: f });
   });
-  return sb.AUCTION;
+  return sb;
 }
-const AUCTION = loadAuction();
+
+// 教材细则引擎（庄主 + 周期女王）→ 竞价引擎 → 周期阶段机，同一沙箱
+const SB = loadEngines(['textbook.js', 'textbook_lxs.js', 'board.js', 'auction.js', 'cycle.js']);
+const TEXTBOOK = SB.TEXTBOOK;
+const AUCTION = SB.AUCTION;
+const CYCLE = SB.CYCLE;
 
 // 小冰实盘模拟交易引擎（与页面共用 js/papersim.js 同一份代码）
 const PS = require(path.join(ROOT, 'js', 'papersim.js'));
@@ -335,6 +349,25 @@ function runningPid() {
 }
 
 /* ---------------- 任务一：9:25 采集信号 ---------------- */
+/**
+ * 取周期阶段判定（周期女王六阶段）。
+ * 数据源 /api/cycle → 与页面同一份 js/cycle.js 判定 → 保证前后端口径一致。
+ * 取不到就返回 null：教材规定「不替你假设安全」，由调用方按最保守处理。
+ */
+async function fetchCycle() {
+  try {
+    const j = await api('/api/cycle', 15000);
+    if (!j.ok || !j.data) return null;
+    const d = j.data;
+    if (!d.today) return null;
+    const res = CYCLE.judgeCycle(d.today, d.history || [], { prevPhase: null });
+    return res || null;
+  } catch (e) {
+    log('周期阶段判定获取失败：' + e.message);
+    return null;
+  }
+}
+
 async function jobSignal(force) {
   const today = ymd();
   const prev = readJsonl(F_SIG).filter(r => r.date === today);
@@ -361,13 +394,17 @@ async function jobSignal(force) {
     return { skipped: 'holiday' };
   }
 
-  const row = buildSignalRow(data, today);
+  // 周期阶段（周期女王六阶段）——决定小冰实盘的仓位上限
+  const cycle = await fetchCycle();
+
+  const row = buildSignalRow(data, today, cycle);
   appendJsonl(F_SIG, row);
   const picks = row.picks;
 
   state.lastTask = 'signal ' + today + '（' + picks.length + ' 只可买）';
   state.lastTaskAt = fmt();
   log('已记信号 ' + today + '：' + row.title +
+    '｜周期 ' + (row.cycleName || '未知') + '（' + (row.cyclePosition || '—') + '）' +
     '｜情绪分 ' + row.heat +
     '｜候选 ' + row.total + ' 只 → 可买 S/A/B ' + picks.length + ' 只' +
     (picks.length ? '：' + picks.map(p => p.code + '(' + p.grade + p.score + ')').join(' ') : ''));
@@ -378,7 +415,7 @@ async function jobSignal(force) {
 }
 
 /** 把 /api/auction 的返回变成一行日志（纯函数，便于 --dry 演练） */
-function buildSignalRow(data, today) {
+function buildSignalRow(data, today, cycle) {
   const built = AUCTION.build(data, { holdings: [] });
   const all = built.all || [];
 
@@ -405,22 +442,39 @@ function buildSignalRow(data, today) {
       amountYi: x.amountYi, amRatio: x.amRatio, aucTurn: x.aucTurn,
       breakCount: x.breakCount, sealFund: x.sealFund,
       sector: x.sector, sectorCount: x.sectorCount,
+      // ── 教材依据（庄主 + 周期女王）：随信号落盘，事后能回溯「当时为什么买」──
+      firstTime: x.firstTime,
+      expectation: x.expectation || null,   // 超预期判定
+      resonance: x.resonance || null,       // 竞价三要素共振
+      heightBlocked: !!x.heightBlocked,
+      tags: x.tags || [],
+      reasons: x.reasons || [],
+      risks: (x.risks || []).slice(0, 3),
       rank: picks.length + 1,
     });
   });
 
   return {
-    v: 1,
+    v: 2,
     date: today,
     at: fmt(),
     baseDate: data.baseDate || null,
     mode: data.mode || null,
     phase: built.meta.phase ? built.meta.phase.label : null,
+    // ── 周期阶段（周期女王六阶段）：小冰实盘按它控仓，教材原文 ──
+    cyclePhase: (cycle && cycle.phase) || null,
+    cycleName: (cycle && cycle.name) || null,
+    cyclePosition: (cycle && cycle.position) || null,
+    cycleReason: ((cycle && cycle.reasons) || []).slice(0, 3),
     late: data.mode === 'replay',            // 开盘后才补采，竞价量价是还原的
     heat: built.verdict.heat,
     level: built.verdict.level,
     title: built.verdict.title,
     desc: built.verdict.desc,
+    // ── 教材上下文：前交易日领涨 + 进攻方向 + 空仓红线 ──
+    leader: built.meta.leader || null,
+    direction: built.meta.direction || null,
+    emptyHits: built.verdict.emptyHits || [],
     breadth: built.meta.breadth,
     sentiment: built.meta.sentiment,
     total: all.length,
@@ -641,7 +695,12 @@ async function jobPaperSim() {
 
   const r = PS.tick(
     { capital: acct.capital, cash: acct.cash, positions: acct.positions, trades: acct.trades },
-    sig, quotes, { now: new Date(), date: today, capital: acct.capital || 100000 }
+    sig, quotes, {
+      now: new Date(), date: today, capital: acct.capital || 100000,
+      // 周期阶段（周期女王六阶段）→ 教材仓位上限
+      phase: sig.cyclePhase || null,
+      phaseName: sig.cycleName || null
+    }
   );
 
   // 有动作才写账本 + 事件流水；无动作账本不动（避免无意义写盘）
