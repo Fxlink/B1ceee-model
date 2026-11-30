@@ -1,0 +1,1038 @@
+{
+  "product": "小冰模型",
+  "version": "1.14.5",
+  "package": "xiaobing-v1.14.5.zip",
+  "package_sha256": "d268884f0407b8572be457652578bf0ae5ebf0fa3134ec794c055968fffda45e",
+  "built_at": "2026-11-30T08:26:22",
+  "file_count": 257,
+  "files": {
+    ".cur_tail.json": {
+      "size": 11517,
+      "sha256": "3d4e526d119c5e8b247f0e8b3f997c6c799e89f96b467f08ab779c58f3c97084"
+    },
+    ".cur_today.json": {
+      "size": 9660,
+      "sha256": "c5187f1e0b7e4e41ad473a2a56144ba046f11ff55075bd3eb0f153985c01a24f"
+    },
+    ".github/workflows/release.yml": {
+      "size": 1934,
+      "sha256": "6184631c1a88340d0a1fe5c68ee469de691e601c47e73f9f45e7e5b07a3ff588"
+    },
+    ".gitignore": {
+      "size": 453,
+      "sha256": "507a83d54bbfa4309c1d09896dd3dd76203e5c511a435bcbfdfabe24362b9132"
+    },
+    ".tail_board.json": {
+      "size": 4435,
+      "sha256": "655ce95aeca3cd32928ab9c733740f27bbc7ee6c0292eb4031a36a3fa3f77bf3"
+    },
+    "README-部署.md": {
+      "size": 7064,
+      "sha256": "f754a4ef4908a07bf15a27966c5a8fa08e57a71923194a2481baf1b34c6576b4"
+    },
+    "VERSION": {
+      "size": 6,
+      "sha256": "e0a4faf55f19baa84d9a35e1cce3cb1c024e84376ca7ed889eb8b15e79de6d73"
+    },
+    "css/style.css": {
+      "size": 122606,
+      "sha256": "116f04fbd0bec482cdb83cbbb5ed5d467e8ea262ca503abe0e0c6b86fca58c62"
+    },
+    "data/_601188_kline.json": {
+      "size": 12208,
+      "sha256": "e3ce1e329e31b044e0c201f358695cf57394a356248d554ba91a5aed7526fe7d"
+    },
+    "data/_auction_sample.json": {
+      "size": 100200,
+      "sha256": "16bb2eb7e4bc8e97ba720be1b271d9d1442eff19b354e408c5d14a157574aa7b"
+    },
+    "data/_cycle_sample.json": {
+      "size": 11537,
+      "sha256": "fe4451a0ffe400d7880958702a6d50e4faaa77f4099e3a3c964b8ed1e1a5acf4"
+    },
+    "data/_lhb_601188.json": {
+      "size": 3814,
+      "sha256": "a98b28fd53328353546a17dd077652ba9f2a1341c31dc886191484f0dd2b25d7"
+    },
+    "data/_pool_today.json": {
+      "size": 310133,
+      "sha256": "4286db0ccf98c079888ccb0367a270ce9ffa372330db09ec9e00896c3a5ebbff"
+    },
+    "data/_probe_history.json": {
+      "size": 4375,
+      "sha256": "1665c7a39fdbd7019e40d06cefc4cbae825455ebe14157fef0bb85f68fa32ce9"
+    },
+    "data/_validate_kline.json": {
+      "size": 25655,
+      "sha256": "cdcd6468555698e010dc68f6b242d5a17441994b852febed4d77b7a8883bfe59"
+    },
+    "data/_validate_rows.json": {
+      "size": 16790,
+      "sha256": "626ff7ff41e3fab5ca322de85b09421c7ff93be1989c5863dd5fc10e0fb8dc9f"
+    },
+    "data/_watchdata_sample.json": {
+      "size": 31446,
+      "sha256": "ac23190a7900d81991894b36f3fb071b0352a6abaeb710907c262488ab0439a9"
+    },
+    "data/auction-backtest-result.json": {
+      "size": 31519,
+      "sha256": "e1680df8d7f2e4a5f2223c7231310ed1f69e057dcbfe5f089e486dc02e47f33d"
+    },
+    "data/auction-backtest-t1-result.json": {
+      "size": 31576,
+      "sha256": "3543ae773c51deee87198393f015c56e0245aed41f71d142280d0d7b487e390e"
+    },
+    "data/auction-risk-result.json": {
+      "size": 24195,
+      "sha256": "12215b94760d011818271bae52b1328159ed5a1c61db1a3a24236c20edf70eef"
+    },
+    "data/auction-robust-result.json": {
+      "size": 7788,
+      "sha256": "f7522f8a6d2a361216808d68685c7fbd1ac09e70959335e2399f3f0e49ead014"
+    },
+    "data/auction-tune-result.json": {
+      "size": 14417,
+      "sha256": "f813788caf3d8c68c763425a51b5a51619d0a1cb87623259786fc5a24e1f199e"
+    },
+    "data/backtest-result.json": {
+      "size": 11330,
+      "sha256": "3ffa186aa8a11742c6c0c4ccbf4a27e93019cc961130cb2b26cc89a183fb68af"
+    },
+    "data/dragon-backtest-result.json": {
+      "size": 528962,
+      "sha256": "767702f789a3e7f047a7f24f9d98a01f6a8470cdcfdf5d67dd4f21551dc4ee7e"
+    },
+    "data/live/holdings.json": {
+      "size": 649,
+      "sha256": "8dd299c295ba3620a511f26183a0fa6d13aa26bff91bfa54ac69ddba3707755f"
+    },
+    "data/live/legacy_results.jsonl": {
+      "size": 8479,
+      "sha256": "ca7bb876c31ca22b5236cde41c94e291ccd5d6693b1c95aee6c670161a1fe847"
+    },
+    "data/live/morning.jsonl": {
+      "size": 3150,
+      "sha256": "0a6f1dfa1ed9dfab4733d4019326dbc974d9365b2afdcee59378896883559c35"
+    },
+    "data/live/morning/2026-11-26.json": {
+      "size": 11490,
+      "sha256": "d8b539bde253e25e309e1cd566e17e19779b1440b581b82c8af089815221096f"
+    },
+    "data/live/papersim.jsonl": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "data/live/papersim/account.json": {
+      "size": 1924,
+      "sha256": "521a8334755043ae6e2d6a5721e4d186dd8c5b41157ccb556e85418529dc356d"
+    },
+    "data/live/results.jsonl": {
+      "size": 19470,
+      "sha256": "75ee1692d01940d55ef3c2ffa2af315710e2a87c5b30db558c953776d08ff4c3"
+    },
+    "data/live/signals.jsonl": {
+      "size": 12455,
+      "sha256": "8358f40fda3ef85f94eca1d429b2bc37138f54eaef544f92a12d1eacbdb93219"
+    },
+    "data/live/ten_day_rank.json": {
+      "size": 35438,
+      "sha256": "abeb5ed2902156bafc6e7b772245010ef440d7fc102c088a06f9c89104fd2b76"
+    },
+    "data/live/validation-summary.json": {
+      "size": 1916,
+      "sha256": "81811f5fbd35021ba4d04f0c1f35d27126d66640a2088e013294d584a4ebaf6c"
+    },
+    "data/market-snapshot.json": {
+      "size": 585322,
+      "sha256": "da5bca9248135951e37b24984001e66efbe701290d7642d8f86fe1f91887a511"
+    },
+    "data/pool-cache.json": {
+      "size": 159169,
+      "sha256": "9bb73a234e2fc975a0c0509a6717fd8c3816eea3517c79e2d2a77a5522ce67fb"
+    },
+    "data/sentiment-history.json": {
+      "size": 11321,
+      "sha256": "c0dfa909c92e84be9a68b7ac0d8ed0e0c5bcbc0d1c925e60a6a4f423f1b813f1"
+    },
+    "data/tactics-library.json": {
+      "size": 24620,
+      "sha256": "d6c1830c5dc90eabe4dbb2589447cfe336feff019f5b5e0530f48940bcb98185"
+    },
+    "data/tactics-validation.json": {
+      "size": 3746,
+      "sha256": "20689dd28ead3f9c96e3f7f8b41da3b0bb6846480e41412621496fa032d3ac91"
+    },
+    "data/教材提取/K线的基础知识.txt": {
+      "size": 8691,
+      "sha256": "bd03fce961314e1e0b6ac5e57dbe230fe2fb19b6c4675cceb89a144e6c3c5824"
+    },
+    "data/教材提取/庄庄筹码第七讲.txt": {
+      "size": 5471,
+      "sha256": "77531e61384a1b79b5c0d086c900cec31454387b6bfdb790effcf6c388c16358"
+    },
+    "data/教材提取/庄庄筹码第三讲.txt": {
+      "size": 3296,
+      "sha256": "bc990c2ab1037c0c3f6201d34e0c9c361df942a2ebb1b81fbc5a9136359c27e9"
+    },
+    "data/教材提取/庄庄筹码第二讲.txt": {
+      "size": 2552,
+      "sha256": "08dcf1ddf9ef342a297cacc29735ba2cf1490a1cc58c0d480925789daff8c9cd"
+    },
+    "data/教材提取/庄庄筹码第六讲.txt": {
+      "size": 4376,
+      "sha256": "a112431b296953b7f577323f20fa16822d444e8000532d1cdbc361d760f46652"
+    },
+    "data/教材提取/看盘界面设置步骤.txt": {
+      "size": 1703,
+      "sha256": "d25cb70af44f2b84af151052cea7fa2fd53295acf366492cc238509382138f69"
+    },
+    "data/教材提取/短线基础专业术语.txt": {
+      "size": 4604,
+      "sha256": "cf6268be0cc1c896d1bfc2e2a59d3b38af49d926034d50131bf8dc443cc3ddb2"
+    },
+    "data/教材提取/视频转写/做t_01.上升趋势如何做T.md": {
+      "size": 2270,
+      "sha256": "38fe54e512c63e81749e990c12df24430bc482c45cf5511418114b6c105fb296"
+    },
+    "data/教材提取/视频转写/做t_02.如何分时卖股.md": {
+      "size": 2753,
+      "sha256": "3ccd61894f3ce17410caf381a1fe97659fff85eda3825f5ea48779cc30029e4d"
+    },
+    "data/教材提取/视频转写/做t_03.乖离4%分时做T法.md": {
+      "size": 2355,
+      "sha256": "87b64f1d3644779ae548e48a0fadf11dc285ebdb88ae7864de0d31173058bad4"
+    },
+    "data/教材提取/视频转写/做t_04.涨停不封板分时卖股法.md": {
+      "size": 2451,
+      "sha256": "9823b80f30be6b05687f60be0b12a6edd347b539fad0eb33e718c40fb8ae7d9b"
+    },
+    "data/教材提取/视频转写/做t_05.分时跳水做T法.md": {
+      "size": 2170,
+      "sha256": "24e3d593c79502db964440fd8d77a7257931d6928e36bcf78a385d903fee361d"
+    },
+    "data/教材提取/视频转写/做t_06.下降趋势做T技巧.md": {
+      "size": 2108,
+      "sha256": "9d088740768eb2b32c0d9f5480c5bf89761d2fa846d97537e87f7f5b1c3738c9"
+    },
+    "data/教材提取/视频转写/做t_07.分时做T细化分解.md": {
+      "size": 1954,
+      "sha256": "d9032f4307ce99f1362a8b61a5fc317132e18d0b4ad20cd979c30e546ae69280"
+    },
+    "data/教材提取/视频转写/做t_08.T+0实战技巧，分时圆弧底.md": {
+      "size": 1846,
+      "sha256": "c0cab76bb51037bc82ca55de8ce897c1cd8b224af2b651d534dbaaff8981937f"
+    },
+    "data/教材提取/视频转写/做t_09.分时窄幅箱体.md": {
+      "size": 1902,
+      "sha256": "5f0217dd8f9614c04290d146f3e76e7018171bb6de175cdc9c03518a2f051478"
+    },
+    "data/教材提取/视频转写/做t_10.分时宽幅箱体底部.md": {
+      "size": 1607,
+      "sha256": "87d2df09f94222caa8ad140b1785e3f51b9c97735934ba399a533112214c3fca"
+    },
+    "data/教材提取/视频转写/做t_11.分时V型底.md": {
+      "size": 1861,
+      "sha256": "000471dff064b6cc0217851070ed2d31cdb181c28cbcc8826f6ac2d052ee883a"
+    },
+    "data/教材提取/视频转写/做t_12.分时W型底.md": {
+      "size": 1454,
+      "sha256": "4375f7b840470148d2083fbfd2fc5f7d6f54dbbfcb50895aa07f24556377a251"
+    },
+    "data/教材提取/视频转写/做t_13.分时窄幅盘整顶.md": {
+      "size": 1760,
+      "sha256": "30361f6ac5bb94aee200012f462a05a1b992d2e6a10768a5a06344e3c3d59e35"
+    },
+    "data/教材提取/视频转写/做t_14.分时 M型顶部.md": {
+      "size": 2283,
+      "sha256": "01e82ea1bd68b675784b8ec32dabdfb21f8270f1b1f30a8227b188182b3ceb06"
+    },
+    "data/教材提取/视频转写/做t_15.分时A型顶.md": {
+      "size": 1234,
+      "sha256": "f6b6c0c4ed12bf224bc583689b86c3679cb6c028af1b52efc5ba74cea81d6120"
+    },
+    "data/教材提取/视频转写/做t_16.分时三角形态变盘点.md": {
+      "size": 1642,
+      "sha256": "7949f5bdd6b2d88c7b48968fe9d1fc46b468e75600abdf3f40531f3aca97db7e"
+    },
+    "data/教材提取/视频转写/做t_17.把握分时形态的关键点.md": {
+      "size": 1602,
+      "sha256": "aeb560a32b421d1ac6e7ea913aa2b6e89de4d048c14d761e104f2e08396deed7"
+    },
+    "data/教材提取/视频转写/做t_18.分时做T技巧，5%做T法（上）.md": {
+      "size": 1983,
+      "sha256": "2b3fd640aafb9918b850131f7e7f4c191fce25eb7de76106d7f54724028828b6"
+    },
+    "data/教材提取/视频转写/做t_19.分时做T技巧，5%做T法（中）.md": {
+      "size": 1807,
+      "sha256": "08b59d66f8c30036ebeb555ec40229a6484b6bd17a8974ba5b4cd89c9093d05a"
+    },
+    "data/教材提取/视频转写/做t_20.分时做T技巧，5%做T法（下）.md": {
+      "size": 1440,
+      "sha256": "fdb2fdc8e25a60de81e5bc5310632d9cdd7a1de502fa06d2f1316ac52430952c"
+    },
+    "data/教材提取/视频转写/做t_21.分时做T辅助技巧：5宫格做T法.md": {
+      "size": 1634,
+      "sha256": "836a4693b6d8c996d89e232e8d05b5c20dfeb5f63f8ad1215b7273c79db3fb05"
+    },
+    "data/教材提取/视频转写/做t_22.做T常见的K线结构：分时V型底.md": {
+      "size": 1362,
+      "sha256": "d7d1318fa056097c02c0d20ba2fe9f80a3d6dd61e63f9e951d208627d6e42677"
+    },
+    "data/教材提取/视频转写/做t_23.做T常见的分时K线结构：W型和箱体.md": {
+      "size": 2023,
+      "sha256": "9b252c72c84ae577f5c843d87f6fec00a8fbe23a1017d32be7ced199405008c0"
+    },
+    "data/教材提取/视频转写/做t_24.做T常见的分时结构：圆弧型.md": {
+      "size": 1748,
+      "sha256": "efe7a410dc8d78b4cc942272fdd5972ed23db3d7a637d8407e097f7727347b8f"
+    },
+    "data/教材提取/视频转写/做t_25.如何判断底部结构？.md": {
+      "size": 1959,
+      "sha256": "8318a011e0535fcaa2c15e8a0097cce98d7c41a1e1319a161426bb434e8206d3"
+    },
+    "data/教材提取/视频转写/做t_26.大小周期.md": {
+      "size": 2117,
+      "sha256": "08752cc4532f2a1d13994f369e1bdfe7b0af4b1c8c78276e91342b4571ffd426"
+    },
+    "data/教材提取/视频转写/做t_27.股市T+0实战技巧：中心值战法的失效状态.md": {
+      "size": 2284,
+      "sha256": "1a4734dea779f82af24149a7d64010cd71cd86b33a96fdab3f0c657c908eaa42"
+    },
+    "data/教材提取/视频转写/做t_28.股市实战技巧：中心值战法.md": {
+      "size": 1910,
+      "sha256": "a51bfadc91277a2e7d0a6b66bd16478e3eec6ace11cc4f968dedcb1fb7478bc4"
+    },
+    "data/教材提取/视频转写/做t_29.中心值战法失效情况的应对方式.md": {
+      "size": 2361,
+      "sha256": "dc6cf0227413c9abd453a767702392ba20788c3d98977734c994170a32e78914"
+    },
+    "data/教材提取/视频转写/做t_30.中心值战法 案例推演（上）.md": {
+      "size": 1907,
+      "sha256": "85b8da75f5fa48d3c6875e40fc36f00ec643ba65d7907bb91502fe5d93fd09d8"
+    },
+    "data/教材提取/视频转写/做t_31.中心值战法 案例推演（下）.md": {
+      "size": 2206,
+      "sha256": "d9c75aa044ea4bdfb1e25335f2b9183e3a6330c41a0def0827a2486b5617051a"
+    },
+    "data/教材提取/视频转写/做t_32.如何用中心值战法解套.md": {
+      "size": 2391,
+      "sha256": "8af15dc3c3c8767d05afd481a867daefc2459ccc92edd3628f426bbb50577cf1"
+    },
+    "data/教材提取/视频转写/周期女王_万法归一完结篇.md": {
+      "size": 6263,
+      "sha256": "22b99a7abfffb5a3e6c9bf6ad86c72f19c726057b0073ef70059c400ac58141f"
+    },
+    "data/教材提取/视频转写/周期女王_万法归一用势交易自强不息.md": {
+      "size": 4923,
+      "sha256": "c3438689a0986111c5079f6624f99b8fc2e7c90d2ae3d04de3ddbf167e4119be"
+    },
+    "data/教材提取/视频转写/周期女王_万法归一用状态交易.md": {
+      "size": 4633,
+      "sha256": "be4d7a06edaff9be6b4b23483fc98c98c93f5bc31a9de2d206127e862452d61e"
+    },
+    "data/教材提取/视频转写/周期女王_万法归一的应对思维.md": {
+      "size": 8476,
+      "sha256": "aec5716ddc841e884df192917934bd100c5b38e34855268e2ab517dda25fed03"
+    },
+    "data/教材提取/视频转写/周期女王_余温与孕化阶段的识别与应对.md": {
+      "size": 5195,
+      "sha256": "c467e297b2ca1f24356455146e225cb0a068f7843dc56f57f8cf0ba08d21d2ac"
+    },
+    "data/教材提取/视频转写/周期女王_十日区间涨幅榜多轨迹同列方法.md": {
+      "size": 3283,
+      "sha256": "5af3bab2d8183854b9b0e1f75ed5dfcbce5c17427385c1d8600ef36f060f2bf4"
+    },
+    "data/教材提取/视频转写/周期女王_十日区间看盘界面设置.md": {
+      "size": 3062,
+      "sha256": "55abc9be31f988cb1ed26a64a0dca68e1bf995625e8f8cfcc608e047026ffc39"
+    },
+    "data/教材提取/视频转写/周期女王_女王复盘日常.md": {
+      "size": 5559,
+      "sha256": "f49af91c363abeb6d1d2882d12fe11c5c929a0dfb5cc4a857761bbea46bbba51"
+    },
+    "data/教材提取/视频转写/周期女王_手机设置10日区间涨幅.md": {
+      "size": 1396,
+      "sha256": "312ef317778266c9456977475cf49ebdf433cdf7c4b891c0769f7630b69aaf91"
+    },
+    "data/教材提取/视频转写/周期女王_新人入圈怎么学.md": {
+      "size": 4086,
+      "sha256": "4cff1826e79376d74cc67878082ddcf76514ce0c39dec658b8426edffb9fe427"
+    },
+    "data/教材提取/视频转写/周期女王_用状态交易_20240204.md": {
+      "size": 6290,
+      "sha256": "28e98b2605d22661f34a130439d19d226330bf86e4323e1d52800f9ef6992d78"
+    },
+    "data/教材提取/视频转写/周期女王_用状态交易实战篇.md": {
+      "size": 3805,
+      "sha256": "04e73549251803a468ed529dc343c9cf11d7f6cd88313b4a805e1c8532ad6ba3"
+    },
+    "data/教材提取/视频转写/周期女王_看盘界面设置.md": {
+      "size": 1102,
+      "sha256": "8806ff63cec4e8bc35d949c1849671f508a7bfe52433eeaccc8edfb10cea9b94"
+    },
+    "data/教材提取/视频转写/周期女王_确认攻击的识别与把握.md": {
+      "size": 4392,
+      "sha256": "21e24cf2f47b27dcd718334c6d4d8049df4d6f6a5c2a46ac6f8b145ce0410f39"
+    },
+    "data/教材提取/视频转写/周期女王_缘起心法.md": {
+      "size": 7084,
+      "sha256": "44bd825c537549c28b283f8e071c5752afae4c1ccfbbbf638ab52ff4b0c9d33a"
+    },
+    "data/教材提取/视频转写/周期女王_翻倍个股的表现形式.md": {
+      "size": 7492,
+      "sha256": "25264f52d55c0571c8ca1422a96ec1d11ae631ef0aad4a390801d6966f0b2cf2"
+    },
+    "data/教材提取/视频转写/周期女王_自然之力九死一生.md": {
+      "size": 2683,
+      "sha256": "49c91989111b792a0da306a3fe37ff7699c04bffe67a7aef7d83c19530f7e132"
+    },
+    "data/教材提取/视频转写/周期女王_自然之力仓随势动.md": {
+      "size": 2348,
+      "sha256": "fd11a33afce87cd29c5c1614c2f5c847bd8ba61fa5f13b62df78baf4d17b68dd"
+    },
+    "data/教材提取/视频转写/周期女王_自然之力以一多元.md": {
+      "size": 2571,
+      "sha256": "ddd170260a1322ac53f5ffbdc48eec1aa6b6a1d1ea39df31b78a96215e23a523"
+    },
+    "data/教材提取/视频转写/周期女王_自然之力实战应对.md": {
+      "size": 2699,
+      "sha256": "5a0104378428b4548b15c779e4eee2215aabddf7b79fe8b5db871326523c4dbf"
+    },
+    "data/教材提取/视频转写/周期女王_自然之力效法天地.md": {
+      "size": 3076,
+      "sha256": "c457584d4e6ab66b4d540f127ae1a9ddf12069d55a94d7bbe44ba6e1d58b402e"
+    },
+    "data/教材提取/视频转写/周期女王_自然之力用势交易.md": {
+      "size": 5704,
+      "sha256": "cb79031c183636818fb5c6f9423fc1d978b629da317d28de90f097ad0f0ad5f2"
+    },
+    "data/教材提取/视频转写/周期女王_自然之力用状态交易_7.md": {
+      "size": 6570,
+      "sha256": "70340e2dbe6480a41535e9f50cf1c69ef8575fd8bfd5af06ab4c1221a763a06d"
+    },
+    "data/教材提取/视频转写/周期女王_自然之力用状态交易_8.md": {
+      "size": 7396,
+      "sha256": "523c2735c168ec4e2b57f2683dbaef881a1fcb1c6cd9ac78c0f11f71f40c07a0"
+    },
+    "data/教材提取/视频转写/周期女王_自然之力落到实处看个股.md": {
+      "size": 3959,
+      "sha256": "267462702a7442444b66063a6bd4ca260a7d6fcd85131b8ed1b632d565070a6e"
+    },
+    "data/教材提取/视频转写/周期女王_课本导图模板提取.md": {
+      "size": 2351,
+      "sha256": "384f3e12961bb5b9acd7516383ed825c158e790d1557345b6e31bbe7835edbbd"
+    },
+    "data/教材提取/视频转写/周期女王_道法术器.md": {
+      "size": 6600,
+      "sha256": "ee373ddd591656849b05f621ac62e1e3bac28164902ddcb41a2af3203d424cdf"
+    },
+    "data/教材提取/视频转写/庄主_分时半路追龙战法.md": {
+      "size": 1117,
+      "sha256": "8a9d3097ef438d4b702039878aabaa5b04b01af7df7baae0b23e3dc34999784b"
+    },
+    "data/教材提取/视频转写/庄主_分时承接的核心.md": {
+      "size": 1242,
+      "sha256": "492eb3e02fde7336c035fd3707ccd7b1844d58790669d02944486c4f4ef217ee"
+    },
+    "data/教材提取/视频转写/庄主_分时精准做T.md": {
+      "size": 2885,
+      "sha256": "7c39959cad7ebc3ad5a9ebba25c83b91fd4de7621a5e711a5a0bcec425276df3"
+    },
+    "data/教材提取/视频转写/庄主_地天板的奥义.md": {
+      "size": 3689,
+      "sha256": "8a19de8ace86c4a79f2d2ae1ce1a7e59bee803113266cc672c7977561ce979ed"
+    },
+    "data/教材提取/视频转写/庄主_如何分辨真假龙头.md": {
+      "size": 1066,
+      "sha256": "274077cda4e1ad46e796f0dbc21bd177c92a74b18fb645828784225e488eb138"
+    },
+    "data/教材提取/视频转写/庄主_如何判断主力洗盘.md": {
+      "size": 1455,
+      "sha256": "0cfc8313e2e1b5abb4f6930acd5d37d0b6a3ba0f4c7174e235c63183ee8b9c6e"
+    },
+    "data/教材提取/视频转写/庄主_如何复盘.md": {
+      "size": 1786,
+      "sha256": "b30d8a42213d78d2310db968204168285aec7220043e0b50f38d3ceaed53ec19"
+    },
+    "data/教材提取/视频转写/庄主_如何推演预判.md": {
+      "size": 7609,
+      "sha256": "d879ef5369ced6f171c44652b55fdc5fb5eabc85921eda4442b5ec84e1373a23"
+    },
+    "data/教材提取/视频转写/庄主_寻龙诀的奥义.md": {
+      "size": 3509,
+      "sha256": "62f543948fc3c6d629fd5111939e3278a47501cac295797f2ea532fc9c2aa3dd"
+    },
+    "data/教材提取/视频转写/庄主_建立属于你的交易系统.md": {
+      "size": 2949,
+      "sha256": "232ec947160087cfccbe006d538584372793ad6dd5b9139f3d55dac2d97a0593"
+    },
+    "data/教材提取/视频转写/庄主_板块轮动核心.md": {
+      "size": 5573,
+      "sha256": "88f4b0f7556e30aca4569f1980664b3b74fb982b9217754b767106e55ad74887"
+    },
+    "data/教材提取/视频转写/庄主_短线预期与超预期.md": {
+      "size": 1722,
+      "sha256": "a3bf05115d4b05815b420e0a1cc8f015b6471637b189c151179a7b8e17191c59"
+    },
+    "data/教材提取/视频转写/庄主_稳健打板圣经.md": {
+      "size": 2493,
+      "sha256": "d4aa5cabe009abf897bd7fd1d06b76da1e1b4d5ad4046892bb979c9c693d3e82"
+    },
+    "data/教材提取/视频转写/庄主_第五讲选股.md": {
+      "size": 2259,
+      "sha256": "bd1cf32ef75f89f6bbd64db8a8958a74c9415a73cedda27b2502ac7ed27e3d2e"
+    },
+    "data/教材提取/视频转写/庄主_第六讲筹码（一）.md": {
+      "size": 3849,
+      "sha256": "5f60c48104528b71b92c5a127ed78f45ce56564ea2f795f02499c692adbc2b96"
+    },
+    "data/教材提取/视频转写/庄主_第四讲预期与竞价.md": {
+      "size": 2529,
+      "sha256": "81c4a5a4caa9a17f05671d16764e97a52b5d3db12bbc3afe662812d2ec8ba514"
+    },
+    "data/教材提取/视频转写/庄主_精准挖掘补涨.md": {
+      "size": 3398,
+      "sha256": "1212d86c9534efe7f295a85f53176f91badc813283377d28ce6d308dbbfc88c9"
+    },
+    "data/教材提取/视频转写/庄主_超短入门.md": {
+      "size": 1877,
+      "sha256": "a584cfb1694bca5940dbd35f32ed35baad303daa678679de48cf5ce82e4af09b"
+    },
+    "data/教材提取/视频转写/庄主_超短择时.md": {
+      "size": 1653,
+      "sha256": "f34344757fe3fb07be7f58fd8cfed9fdf3ad951412317416db2378a9511ae856"
+    },
+    "data/教材提取/视频转写/庄主_车轮战法轮动.md": {
+      "size": 3871,
+      "sha256": "e258c507b14dff1e9a94923dc2c4f94cf1423142e766654e19496207ae044284"
+    },
+    "data/教材提取/视频转写/庄主_隔夜挂单战法.md": {
+      "size": 1233,
+      "sha256": "9d0e23d0c7ffd9b5f74fde6c10d9cd5c2a276a734dd34b0580a771aca44fbac7"
+    },
+    "data/教材提取/视频转写/庄主_集合竞价干货.md": {
+      "size": 1626,
+      "sha256": "b45f1e8cb2cfda327e443fc9899e11ad557b37993231fed88937b3d94e16c195"
+    },
+    "data/教材提取/视频转写/庄主_集合竞价识别反包.md": {
+      "size": 2047,
+      "sha256": "9e32a0d37e31a5655213fb1dc6480b41ea8daec494f1411253953afe45d8d2ce"
+    },
+    "data/教材提取/视频转写/庄主_黄金分割战法.md": {
+      "size": 2250,
+      "sha256": "1cf35e755d397c9ea964bca22cc0a96968ca8df8615b2e5abe93638acd8c45f5"
+    },
+    "data/教材提取/视频转写/庄主_龙回头二波战法.md": {
+      "size": 2238,
+      "sha256": "c2f3fe494303753c0f093e59c3d2c4981f11c2eab2618d795c706a27fe8bb14d"
+    },
+    "data/教材提取/视频转写/庄主_龙头低吸战法.md": {
+      "size": 2111,
+      "sha256": "12d49edad51ebce1bb0d1fb0d28f1f32ec32d3eb72fe34ff79cc84d3875e883a"
+    },
+    "data/教材提取/视频转写/庄主_龙头战法1进2打板.md": {
+      "size": 2408,
+      "sha256": "d471f4bd56b7a179d9b4e715bc2aa1daa074e806d4d64cec82488e8ae4946d0b"
+    },
+    "data/教材提取/视频转写/庄主_龙头战法之弱转强.md": {
+      "size": 2269,
+      "sha256": "95c52eb97c0e6c997a8e4131caba703b6b8eb2ec4d35bbd36f9e7d437232dd88"
+    },
+    "data/教材提取/视频转写/庄主_龙头战法之潜伏龙头教学.md": {
+      "size": 3232,
+      "sha256": "9a4710a44f7b13b78fe045d71f08d620b35d2b9580305a30d39816663163ee8c"
+    },
+    "data/教材提取/视频转写/庄主_龙头战法之短线情绪周期.md": {
+      "size": 1107,
+      "sha256": "d6ac7c60d5321eb155a26ee24c3ef13fe738542e25d571ae1e0683ecf5d948c5"
+    },
+    "data/教材提取/视频转写/庄主_龙头板块如何形成.md": {
+      "size": 2145,
+      "sha256": "c355631b4fe55652ae1730ee4e9e0bf5dfc074763b61e062e42167325f2d6774"
+    },
+    "data/教材提取/视频转写/庄主_龙首阴战法.md": {
+      "size": 1603,
+      "sha256": "cd12fb1a1acd27fb674066d08171c45635c16708e79f1adddc25ac7d6b234d32"
+    },
+    "data/教材提取/龙虎榜游资掘金.txt": {
+      "size": 58633,
+      "sha256": "d858df7a82f64e6d557b00049c5552c8a895f53094feb2ab6fba02ee5c5c9912"
+    },
+    "deploy.py": {
+      "size": 28531,
+      "sha256": "16f2cefa24d341111c80340efc57bcdf51fb800c3cc7ef223726e98c36e567a9"
+    },
+    "index.html": {
+      "size": 23121,
+      "sha256": "52f0567a1d3081811d5149975270911622e0ebbf2dc7fb4548c3d9de3d2010bd"
+    },
+    "js/app.js": {
+      "size": 210007,
+      "sha256": "e29e6ada10f4175ee443f4a762224bd0da19b1ef4a24512801f11d1162fa52be"
+    },
+    "js/auction.js": {
+      "size": 23977,
+      "sha256": "fae4329728945fb89ac11f292f59425b7a38659182d47c8adf2b87cc09924fcc"
+    },
+    "js/auction_order.js": {
+      "size": 13190,
+      "sha256": "ec005851de18a7808a0eb02fb9e67c07ef3ad0ae81ec086c43618e5b611e5e7d"
+    },
+    "js/auth.js": {
+      "size": 1549,
+      "sha256": "572f6aa4f2c62d7bda65728c8de86122f3526e9ebcc6056f631ae9302b87154b"
+    },
+    "js/board.js": {
+      "size": 1979,
+      "sha256": "c38147412322af2a271943b60ea2739e55b1d2f14a03561fe8907cf7ce7ece02"
+    },
+    "js/buypoint.js": {
+      "size": 37933,
+      "sha256": "5ff79beb300f64d663db87726d2e07afeba5f8ca3517a630540b7c412d504ab6"
+    },
+    "js/compliance.js": {
+      "size": 5835,
+      "sha256": "d03479b38d4a1c38e8b56db4ffd9704f5b0db59e61cbe1eb9c010230d791fb65"
+    },
+    "js/cycle.js": {
+      "size": 20001,
+      "sha256": "828d12e0b7e6b28193a2f1ebab23a2faf300af298eca4305c254ad5af069489e"
+    },
+    "js/dragonxuan.js": {
+      "size": 26312,
+      "sha256": "b4eab7dd339b17f4aa8503810ffa633a0fe5e1ca9c361fd7d7c2fd33f42b286b"
+    },
+    "js/engine.js": {
+      "size": 15909,
+      "sha256": "d3fb69142ea855cf7774f3b421b7923b549d7a11dbecc0a5e69eb5e4862d45ff"
+    },
+    "js/indicators.js": {
+      "size": 11603,
+      "sha256": "4fb3fa4483ee01ada74e2351975f3b745a6b9810385157c6cd64aba26188fa4c"
+    },
+    "js/live.js": {
+      "size": 27013,
+      "sha256": "db22b8d00a01291a11ddfd074499bd157e993baa381ba60dac41f0cf0ab5fb02"
+    },
+    "js/morning.js": {
+      "size": 31590,
+      "sha256": "427dcacf74ed70ae7c839d4ebc6e3c0b0e3b58708b7986217a27db3659c775e3"
+    },
+    "js/papersim.js": {
+      "size": 20246,
+      "sha256": "e0cdccb89d6e7c59c49bb09ddb2600539ae3f5243c93dec84a941c5ba57be220"
+    },
+    "js/plain.js": {
+      "size": 39182,
+      "sha256": "0fe4603118417e2c4018578671f225893e707655385db2fdd4071643c0335611"
+    },
+    "js/portfolio.js": {
+      "size": 41230,
+      "sha256": "be8af0f1b8b086666b30662a78fba9260b3a4ea194ba6eb99c2410c02bc51d75"
+    },
+    "js/realtime.js": {
+      "size": 6811,
+      "sha256": "57d402d8abf9357c5c527bcd760ab236fdb7a252e28a753af548f8c4bd82466d"
+    },
+    "js/review.js": {
+      "size": 14734,
+      "sha256": "6f5b0ddc2beab871e93fdc9e84aa4fd171d1f5d932b4da139f83ea4e4e410808"
+    },
+    "js/rules.js": {
+      "size": 7646,
+      "sha256": "d4e901db18facdc05f601269b457eb3101b1fb7a586e9f5a474dfd841852c871"
+    },
+    "js/tactics.js": {
+      "size": 16102,
+      "sha256": "f36b1b9596d3b14153a5b3894030df17e92a798808169c7cd078a085bc75d826"
+    },
+    "js/tailboard.js": {
+      "size": 21301,
+      "sha256": "0dd3e2b9585f9d56ffede7395c8ce12f27ce7ea378236b82bf500b0955cfca19"
+    },
+    "js/tob.js": {
+      "size": 11093,
+      "sha256": "56822c03fca1148ff3e09c2c8bbe3243f16a82e723871d7791c34dc43c0d3f93"
+    },
+    "js/topstrategy.js": {
+      "size": 15175,
+      "sha256": "58b73ae67a13c88ee8862adc68e4535d1322dd299795eb24c1f129c922360750"
+    },
+    "js/watchline.js": {
+      "size": 11972,
+      "sha256": "7e476ed99681e1fbaddf86caf7a65c171ae92f1907d5c83cd17e9cbf74301e44"
+    },
+    "js/wxtext.js": {
+      "size": 15782,
+      "sha256": "4cb73312d38f69e9353a1d5c36cedd485d662ac5fe71f9f36ab1cdedbb615bd1"
+    },
+    "server/backfill_settle.js": {
+      "size": 4072,
+      "sha256": "ff8702d8e366d732d1ccfdd62046a099f8ff0421ec69a6e24e9a93279f00e84d"
+    },
+    "server/backtest.js": {
+      "size": 14633,
+      "sha256": "1d479465a3a57710c24979247015d45bc768f23c0ac7ae608bb323dced0218fc"
+    },
+    "server/backtest_auction.js": {
+      "size": 20769,
+      "sha256": "030209d3860cf845f284941eb418c661427c2e9f84e1e04e055a29ed8691930d"
+    },
+    "server/backtest_auction_risk.js": {
+      "size": 23436,
+      "sha256": "d3b77b566e39d33efc710d1b1d63b284351b787a05fbf89e79f8e85e4c6b6406"
+    },
+    "server/backtest_auction_robust.js": {
+      "size": 9757,
+      "sha256": "0bb6a0424d03b239f9978b8d00d765bb3e0a833cd9df89d1cd5813acb90c79c4"
+    },
+    "server/backtest_auction_t1.js": {
+      "size": 21981,
+      "sha256": "d8408d94caf6968ff0330ab2dfc97d57796b620927a87c777b63b13f5ae75d86"
+    },
+    "server/backtest_auction_tune.js": {
+      "size": 12527,
+      "sha256": "bfb6ef8041078ba630dfd54239023e74218081e8b1b9981ea2276be765b2d564"
+    },
+    "server/backtest_dragon.js": {
+      "size": 26883,
+      "sha256": "a4c69514e7531ca1994a821718cd52a295be3622cfb2b4a53b6037fd490e94a7"
+    },
+    "server/build_release.py": {
+      "size": 7592,
+      "sha256": "84d9366c04ec941ac10221277a7937bb83d0682ce6deb785fcb4ab3723f257db"
+    },
+    "server/build_sentiment_history.py": {
+      "size": 5096,
+      "sha256": "bc1ba85f4ae2d15a9aaf7c0fe9b2daf0c0b872ab0e68d2371746d86d4c066f73"
+    },
+    "server/build_ten_day_report.py": {
+      "size": 20106,
+      "sha256": "df0f526b7c7468d0d55fa1419253df8687c521d7d9b896b55f4f752f17d45830"
+    },
+    "server/config.py": {
+      "size": 1146,
+      "sha256": "023185f865838951d2d3b476746f463216a5ccdd0c89e7d1af47e80b04ba600a"
+    },
+    "server/fetch_dragon_history.py": {
+      "size": 12725,
+      "sha256": "a7cc92b53e7e4abbcccf3f70ed528137d9ce47c1ede0e05921ffffa848d93387"
+    },
+    "server/fetch_klines_parallel.py": {
+      "size": 2465,
+      "sha256": "31d27b62bf9030ade67d6d86f29914807f179dfc913e97067937b0c64a7d1a0d"
+    },
+    "server/fetch_ten_day_rank.py": {
+      "size": 5560,
+      "sha256": "cae44842f8afffc2d730056eced388a7d657523fedb756931c9705c75e37072a"
+    },
+    "server/install_autostart.py": {
+      "size": 4958,
+      "sha256": "117d55239fb3c9eb1829c81e777276b699b596fb7dcbc3e36e9fd514feef3381"
+    },
+    "server/live_record.js": {
+      "size": 34853,
+      "sha256": "e6848f2dd1db91ad5e3b8d065e72d73b918f901b3b72762980758acec157b6c6"
+    },
+    "server/merge_training.py": {
+      "size": 13360,
+      "sha256": "16ef33da30d0182209d5cc66273080c82f1d5ea85c94c26071abc816567f420a"
+    },
+    "server/probe_history.py": {
+      "size": 1918,
+      "sha256": "66004ff2fb542431940835b00f9b3110fd1defd3e306773cbc492c380b38bfb6"
+    },
+    "server/probe_ths.py": {
+      "size": 2596,
+      "sha256": "14fe7be23b3f04200643f2f54733743fc26f39d966197f3bd10ec74272f89a60"
+    },
+    "server/server.conf.example": {
+      "size": 982,
+      "sha256": "44407eecb3280ec5ee2fa3ca3edcfe445b9094fd8ab6ed650ef10e2993d2e472"
+    },
+    "server/start_daemon.py": {
+      "size": 11061,
+      "sha256": "5518a653d067d9a5526ebcdcf3e2b7f98e423ab8e1925a021bb03f0ca8180331"
+    },
+    "server/tactics_validate.js": {
+      "size": 5397,
+      "sha256": "e4f454871b7818e4867f0040cb55ca7e57c511a7ce7915cdaddf04fc1d9f9549"
+    },
+    "server/tdx_bridge.py": {
+      "size": 84490,
+      "sha256": "aa9dad6d4adfd8a47ae1345480318de221f80ff6d3e8041bace18d5cef09393e"
+    },
+    "server/test_auction.js": {
+      "size": 6789,
+      "sha256": "f8d290ef2c3b015274c68b6ce1393e93ad18c5b3c5559046a3d7af825c30137f"
+    },
+    "server/test_auction_order.js": {
+      "size": 7561,
+      "sha256": "61297a36427d8df9df0f240a9df59f5577dbec46a030c568a973ca99ec972240"
+    },
+    "server/test_auction_render.js": {
+      "size": 5006,
+      "sha256": "14831ea09455ffa94b37d55068dbd54d2c041780612a1a7d58625217292acda1"
+    },
+    "server/test_buypoint.js": {
+      "size": 16984,
+      "sha256": "be0a00caa527d6c6eaaa5d992d70dac8aa864137c1ce96fc8e56a2d1e3aa3f5d"
+    },
+    "server/test_cycle.js": {
+      "size": 7051,
+      "sha256": "3989d358607a21ba76a84c40e7c5c1063694fdae9eff8f59327acbc4855c0d1d"
+    },
+    "server/test_dragon.js": {
+      "size": 7021,
+      "sha256": "be72ee6011eb5970334b9b9f9aec505a8251eb6be075ccf297e46aa476ba26c8"
+    },
+    "server/test_dragon_render.js": {
+      "size": 3889,
+      "sha256": "388e020413edb0bf78a7fce456e39c86d986d1393c5486ec4c0757c1cde980cc"
+    },
+    "server/test_holding_quote.js": {
+      "size": 6086,
+      "sha256": "c2bd776156de25a27973f5cb6dfaee862e8b715bd1d838879dea065a8428927d"
+    },
+    "server/test_live.js": {
+      "size": 8733,
+      "sha256": "1bf14f8f26a56c89248a9df63ff7c12412215c00d8d80baef2da3464033dfae2"
+    },
+    "server/test_live_render.js": {
+      "size": 7000,
+      "sha256": "a1e055f4ecd53ae16cab00f4db98ed5164ad516740ac5b8d6139832b706b716c"
+    },
+    "server/test_morning.js": {
+      "size": 11999,
+      "sha256": "3ac7059e3f234df1bcb563b6e3d75482f89b878608c61f6e325977458a2d5de5"
+    },
+    "server/test_morning_api.py": {
+      "size": 3583,
+      "sha256": "071959fe1c2d9b578bc41b24d47b63b869e20ef055af121e8cff894569eca578"
+    },
+    "server/test_morning_http.py": {
+      "size": 3791,
+      "sha256": "8818916d3a2c9791b5e13dd91049b39049f1fbe386b60d3226804b3c6af467f2"
+    },
+    "server/test_papersim.js": {
+      "size": 12183,
+      "sha256": "82619569c7af1935eaaa16d9e8a944a375d83dad832e1a4e59df2293c6d44dc4"
+    },
+    "server/test_papersim_api.py": {
+      "size": 3495,
+      "sha256": "83143156a0d636ecd03d8cd32a8b094cefc394a02608e61a75e40d047043833b"
+    },
+    "server/test_plain.js": {
+      "size": 9145,
+      "sha256": "8f7de5634af754ebcc9195a9039cc75fdad26611478b7ed430e7c0c900dd0d1a"
+    },
+    "server/test_portfolio.js": {
+      "size": 7292,
+      "sha256": "34f4c89e47d169789f7addf5838d93f947547d918e7d4a73c46f4a346a27bc95"
+    },
+    "server/test_prereq.js": {
+      "size": 3886,
+      "sha256": "19353343cc5379eb90118218e9b6645d50790814406ecb6a0d1e1f574d1f4f94"
+    },
+    "server/test_publish.js": {
+      "size": 3836,
+      "sha256": "ec679dbcf2d37b2c54fd425fe7755d38c6dc1d620fbc92bd060cdc1621aa64f7"
+    },
+    "server/test_publish_render.js": {
+      "size": 4695,
+      "sha256": "b764051c3f5b6761901386fd8fca9a0133f43b0c4284f3a9bbeb5d0af40b48b8"
+    },
+    "server/test_review.js": {
+      "size": 8660,
+      "sha256": "2adc00ae006d3eefee70ddac1db4668629a31a246cb63b3f77f2328cfea6c45a"
+    },
+    "server/test_tailboard.js": {
+      "size": 16380,
+      "sha256": "9138c6ebc18a705d5bb5cf44a62e655a7723a809c964a6dd2f4ac322aba09c05"
+    },
+    "server/test_topstrategy.js": {
+      "size": 5725,
+      "sha256": "4f77188d2208009bace1d94563731119135451d49e50f075eab9df4fdec4bf18"
+    },
+    "server/test_watch_render.js": {
+      "size": 7454,
+      "sha256": "68b90e6897e3cef13c4651bddf3587aeb67255ad7b3ab29338750f8fc5cf6180"
+    },
+    "server/test_watchfill.js": {
+      "size": 2461,
+      "sha256": "acc185726b7121b11481b7b65228b84343b8b9134ae2bf21406997a23451d923"
+    },
+    "server/test_watchline.js": {
+      "size": 6265,
+      "sha256": "ee5f1ae8420079845b215cceb46c3f863c622a84588739d39b5233856743b64e"
+    },
+    "server/test_wx.js": {
+      "size": 3803,
+      "sha256": "6e592a4c94e36ea11049e8ca2605cc16ac47bc183482c6dfc6f742077f934809"
+    },
+    "server/verify_rules.js": {
+      "size": 6620,
+      "sha256": "7923ea6b293cc2b0e785fdf1f5e843bc5d84be7f7e66959593a28b6a2fb7d165"
+    },
+    "server/静默采集.vbs": {
+      "size": 1640,
+      "sha256": "1e42f2709677cfc3cea5563942039578ac16122e5df29bb01c4612f4e84a2a80"
+    },
+    "vendor/chart.umd.min.js": {
+      "size": 205125,
+      "sha256": "74401d738dd3e03ee5dfb3b6841210fe2c4ead8a960c4011ca4ba0b78a9fd8f3"
+    },
+    "一键部署.bat": {
+      "size": 2239,
+      "sha256": "560090b21bdbb8f243f1fd4e62d392104d24f711028c5a827868d2a4a3bff915"
+    },
+    "卸载开机自启.bat": {
+      "size": 300,
+      "sha256": "964edc06eb013778c18e713f0fcf3c69c28bc1b5150ca1ddbcbd8f067d5f7958"
+    },
+    "启动器.py": {
+      "size": 1053,
+      "sha256": "73dbbf553e637dcd0a4c836b377d15ea812bf6425dc69cc1bdb09b3e71d2d724"
+    },
+    "启动工作台.bat": {
+      "size": 2616,
+      "sha256": "9dc749222aa43ebbdea81cb1e1f88a2e58d930ea4fe17d9f44d0d8c732c100b9"
+    },
+    "安装开机自启_服务看门狗.bat": {
+      "size": 2335,
+      "sha256": "99b1f8767caca7609ac450ca55453077d1be83fb9d282bf891712c5d6e82a9e5"
+    },
+    "工具/卸载后台采集.bat": {
+      "size": 1615,
+      "sha256": "59e7b039a09e27735f9f821fa31675ad26c1e8d79de839323ccb40ff6702c199"
+    },
+    "工具/启动实盘采集.bat": {
+      "size": 1694,
+      "sha256": "0d34bce82649a81ec0057573b9604b188d2520e157ad2586e0c7a59b6b97434f"
+    },
+    "工具/启动实盘采集_静默.vbs": {
+      "size": 3201,
+      "sha256": "0050c0ae5388cae774b3f56050516f503b99d6da101d57ec772091ed6cf41f55"
+    },
+    "工具/启动工作台_高级.bat": {
+      "size": 4578,
+      "sha256": "903dcefdd489c4c87f2e574bc28fe7bbe760130c5a6a9042fc88dba039dccbe9"
+    },
+    "工具/启动数据服务_静默.vbs": {
+      "size": 2523,
+      "sha256": "430d276dbf57e19a45c9dc1a53924a88cde75da65276b40ef3ce04eaf59fa4cc"
+    },
+    "工具/安装后台采集.bat": {
+      "size": 3309,
+      "sha256": "a14e47770a04243971a4d42f44bb57af564ff07afecd2462fa99a9bc65a8d334"
+    },
+    "文档/CHANGELOG.md": {
+      "size": 38471,
+      "sha256": "2a3a92e940958e3fc9de70679140243e747a689db9c83bbf1e8915f404e48743"
+    },
+    "文档/README.md": {
+      "size": 11155,
+      "sha256": "2fffafef57875ec914ab972a2df924d3b0bc22a0d0dc6113df8e49d8962f95d7"
+    },
+    "文档/WorkBuddy开发说明.md": {
+      "size": 32744,
+      "sha256": "ceba62ed83f2fab3205f2f0e3cd20ade95fb549e2180bc75591f6b5438c50fac"
+    },
+    "文档/九阳股份_1126操作单.md": {
+      "size": 5114,
+      "sha256": "1e816452c2e70d8e8127f5a876efca5943d6b3fa8553473ead6442227fc50f36"
+    },
+    "文档/使用说明.md": {
+      "size": 69130,
+      "sha256": "5747793067882358b8fb807cb8acb38a4a350b58e3ca70114bacfd12b8bac426"
+    },
+    "文档/十日追龙_主板10日涨幅榜前30教学分析_20261126.html": {
+      "size": 35695,
+      "sha256": "61712bcc405307498b8428225d648ec2aff3a0ad8d8abebda6ec9dcf28195988"
+    },
+    "文档/周期阶段与仓位.md": {
+      "size": 8635,
+      "sha256": "f7bc97ef0b406adbfa670c8fdaeafe9bc791f587b34f87a258ea4cb8f8040216"
+    },
+    "文档/回测验证报告.md": {
+      "size": 4354,
+      "sha256": "b9468952f94122182ab8f46507d89883be72a21dbc157952a53a4955ef77c352"
+    },
+    "文档/小冰第一步交易系统.md": {
+      "size": 12686,
+      "sha256": "58fbe65d0c0de48b4b6c86c47b379d8bb9510c6601d124895102052267257088"
+    },
+    "文档/小冰第一步战法.md": {
+      "size": 9690,
+      "sha256": "e5f93c7ea0a0f3d8f7f1e170bf5bca6c671b6726be4daaa63c1a991a5b7c326d"
+    },
+    "文档/战法辅助与有效性验证报告.md": {
+      "size": 4780,
+      "sha256": "ec3e4978fc611eb4066188873e0447f9cf52c15bda7fee3b254b783bbd299227"
+    },
+    "文档/打板回测报告.md": {
+      "size": 9380,
+      "sha256": "9229e54de3788ab75417bf264278dd92c49d6a1a5b2acf9477fb4ceb17f2a315"
+    },
+    "文档/教材规则实盘验证.md": {
+      "size": 15144,
+      "sha256": "b884a898eae4ecf8ee1d295e02f9f7fdc8047fcb0aedbc199c6ec3f7b60853c5"
+    },
+    "文档/竞价战法回测报告.md": {
+      "size": 22919,
+      "sha256": "08b6bdd3c100b9f4c0ad3307e6cb6db821bde4d75b7c4231f288e29bda73a9c0"
+    },
+    "文档/通达信公式/00_公式索引与教材依据.md": {
+      "size": 4335,
+      "sha256": "e99c5d03dc8b86077b42d95e5c93533e4b3826684bade580947bd1bd219b90de"
+    },
+    "文档/通达信公式/01_竞价绝杀S级选股.txt": {
+      "size": 4711,
+      "sha256": "2607b9e4ae1e23ff0cc95d7b673a0d011217d57f66409986c638bf0bdbd8d166"
+    },
+    "文档/通达信公式/02_筹码密集峰突破选股.txt": {
+      "size": 3869,
+      "sha256": "0a6af19325f4ae9ac5707a40c86177fac8fcf0b11ec6c9409a046b71064aea7a"
+    },
+    "文档/通达信公式/03_弱转强竞价观察.txt": {
+      "size": 3532,
+      "sha256": "874be3885b6c027a276dd95c0bebe07c3f7d2eb4a495b9145d32e6656ed02c80"
+    },
+    "文档/通达信公式/04_尾盘扫板候选.txt": {
+      "size": 4620,
+      "sha256": "024dc935dad5e1b1727efa9a1b2e4aa0ac9b54046e47815722769ae1f076ad9b"
+    },
+    "文档/通达信公式/05_20日线低吸.txt": {
+      "size": 3962,
+      "sha256": "3d40784d1ce7ef95d602a4c0376e0b1a0af221910d7a1c9b344708c980a3a4ae"
+    },
+    "文档/通达信集成方案.md": {
+      "size": 10600,
+      "sha256": "03e8d093ace099acdd1fe629fd17e87d1463a4e674fa5a6ac4b31b8dd6025854"
+    },
+    "文档/龙轩龙战法.md": {
+      "size": 26376,
+      "sha256": "798b3506cf4a3f3e5b90178a1bff18f815f068440eef25a9f9ab8b039163d92a"
+    },
+    "服务器部署改造方案.md": {
+      "size": 10264,
+      "sha256": "9f274481836d27a0e0088acc63931e44ad7783a575a3d9094445578c76df7335"
+    },
+    "部署/卸载服务器服务.bat": {
+      "size": 1041,
+      "sha256": "ee5cea3044074923ad907c7d46b50926b7766d2bacbf9f28f55e29e85c688bf6"
+    },
+    "部署/安装服务器服务.bat": {
+      "size": 1983,
+      "sha256": "ea1781c5cdca27b0bb87c4d25021ec8d22481fa67996cf35f3d01ea0e7c5f163"
+    },
+    "部署/防火墙放行.ps1": {
+      "size": 1415,
+      "sha256": "9186c7ed7b534c2fc274b2fa835ae6f0b39cd4e8cdaedf6c22a10176f2707e85"
+    },
+    "项目交接文档.md": {
+      "size": 28677,
+      "sha256": "3c695ca8bdb531e0967f2dfe91e7198c8bc351027610f542b89df824111ad1d9"
+    }
+  }
+}

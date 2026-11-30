@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小冰第一步</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- 侧边栏 -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">❄️</div>
+      <div><h1>小冰第一步</h1><p>早盘 9:25 竞价战法</p></div>
+    </div>
+    <nav class="nav">
+      <div class="nav-item active" data-view="today"><span class="ni">🌅</span> 小冰第一步 · 早盘 9:25 <em id="todayDot" class="nav-dot"></em></div>
+      <div class="nav-item" data-view="papersim"><span class="ni">🧊</span> 小冰实盘 <em id="papersimDot" class="nav-dot"></em></div>
+      <div class="nav-item" data-view="portfolio"><span class="ni">📒</span> 昨日买入 · 今日操作</div>
+      <div class="nav-item" data-view="tailboard"><span class="ni">🌆</span> 尾盘 14:00 <em id="tailDot" class="nav-dot"></em></div>
+      <details class="nav-more">
+        <summary><span class="ni">⋯</span> 更多功能</summary>
+        <div class="nav-more-body">
+          <div class="nav-item" data-view="live"><span class="ni">📒</span> 实盘复盘</div>
+          <div class="nav-item" data-view="watchlist"><span class="ni">☆</span> 十日追龙 <em id="watchCount">0</em></div>
+          <div class="nav-item" data-view="tactics"><span class="ni">🎯</span> 战法辅助</div>
+          <div class="nav-item" data-view="dashboard"><span class="ni">◫</span> 仪表盘</div>
+          <div class="nav-item" data-view="screener"><span class="ni">⚡</span> 量化选股</div>
+          <div class="nav-item" data-view="recommend"><span class="ni">🐉</span> 龙轩龙战法</div>
+          <div class="nav-item" data-view="publish"><span class="ni">📣</span> 复盘发布</div>
+          <div class="nav-item" data-view="market"><span class="ni">◈</span> 市场风格</div>
+        </div>
+      </details>
+    </nav>
+    <div class="sidebar-foot">
+      <button id="exportBtn" class="side-btn">⬇ 导出分析报告</button>
+      <button id="syncTdxBtn" class="side-btn">⇅ 同步通达信自选</button>
+      <button id="pushTdxBtn" class="side-btn">⬆ 推送自选到通达信</button>
+      <div id="appVer" class="app-ver">v—</div>
+      <div class="disclaimer-mini">指标逻辑源自通达信三层框架<br>仅供研究，不构成投资建议</div>
+    </div>
+  </aside>
+
+  <!-- 主内容 -->
+  <main class="main">
+    <!-- 悬浮窗控制条（仅 float 模式显示） -->
+    <div id="floatBar" class="float-bar" style="display:none">
+      <span class="fb-title">❄️ 小冰第一步</span>
+      <span id="fbStatus" class="fb-status">连接中</span>
+      <button id="fbHide" title="隐藏到后台">—</button>
+      <button id="fbTop" title="置顶/取消置顶">📌</button>
+      <button id="fbClose" title="关闭">✕</button>
+    </div>
+
+    <header class="topbar">
+      <div class="market-status">
+        <span class="dot" id="statusDot"></span>
+        <div><b id="marketRegime">加载中…</b><small id="marketRegimeDesc"></small></div>
+      </div>
+      <div class="topbar-right">
+        <span id="refreshStatus" class="refresh-status">
+          <span class="rs-text" id="rsText">未连接</span>
+          <span class="rs-count" id="rsCount"></span>
+        </span>
+        <span id="snapshotDate" class="date-tag"></span>
+        <button id="refreshBtn" class="top-btn">↻ 立即刷新</button>
+      </div>
+    </header>
+
+    <!-- 小冰实盘：5 万本金模拟交易，9:30 起复用小冰第一步战法 -->
+    <section id="view-papersim" class="view">
+      <div class="section-head">
+        <div><h2>小冰实盘 · 模拟交易</h2><p>从每个交易日 9:30 起，用 5 万元本金做纸上模拟交易（不接真实下单），复用小冰第一步战法（主板 + 高开 4%~7% + S 级连板/A 级首板高分）选票，T+1 纪律，没有合适标的就空仓</p></div>
+        <div class="head-actions">
+          <span id="papersimTime" class="pool-time">—</span>
+          <button id="papersimRunBtn" class="primary-btn">▶ 立即跑一轮</button>
+        </div>
+      </div>
+      <div id="papersimBody"></div>
+      <div class="disclaimer-full">⚠ 模拟交易仅用规则化计算推演战法有效性，不构成投资建议、不承诺收益，也不代表真实资金可取得同样结果。买卖判定与实际盘口存在差异。</div>
+    </section>
+
+    <!-- 今日买点（交易时只看这一页） -->
+    <section id="view-today" class="view visible">
+      <!-- 竞价挂单置顶：9:25 一出来，先看今天开盘该挂单买什么（唯一能执行的窗口） -->
+      <div id="todayOrder"></div>
+      <div id="todayBuyTable"></div>
+      <div id="watchPanel"></div>
+      <div id="morningRecs"></div>
+      <div id="todayTop"></div>
+      <div id="todayBody"></div>
+      <details class="stage-fold">
+        <summary>今天的选股复盘（9:25 选的票走到哪一步了）</summary>
+        <div id="todayReview"></div>
+      </details>
+    </section>
+
+    <!-- 仪表盘 -->
+    <section id="view-dashboard" class="view">
+      <!-- 今日买点结论条（点击进买点页） -->
+      <div id="dashToday"></div>
+
+      <!-- 一号位：今天该干什么（结论先行） -->
+      <div id="dashVerdict"></div>
+
+      <div class="dash-sec">
+        <div class="dash-sec-head">
+          <div><h3><span class="ds-num">1</span>我的持仓与自选</h3>
+            <p>只统计你自己关心的标的，不是全市场</p></div>
+          <button class="link-btn" data-goto-view="watchlist">查看十日榜 →</button>
+        </div>
+        <div id="statCards" class="stat-grid"></div>
+      </div>
+
+      <div class="dash-sec">
+        <div class="dash-sec-head">
+          <div><h3><span class="ds-num">2</span>今天的市场环境</h3>
+            <p>指数涨跌只决定背景，真正决定能不能做短线的是情绪（涨停数、炸板率、高度）</p></div>
+          <button class="link-btn" data-goto-view="market">看完整分析 →</button>
+        </div>
+        <div class="grid-2">
+          <div class="panel" id="marketMini"></div>
+          <div class="panel">
+            <div class="panel-title">自选评分分布 <small class="pt-hint">横轴评分，越高越符合趋势条件</small></div>
+            <div class="chart-box"><canvas id="scoreChart"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dash-sec">
+        <div class="dash-sec-head">
+          <div><h3><span class="ds-num">3</span>今天的短线机会</h3>
+            <p>来自龙轩龙战法的接力/狙击候选，仅作观察排序，不作为买入依据</p></div>
+          <button class="link-btn" data-goto-view="recommend">进短线池 →</button>
+        </div>
+        <div class="grid-2 lower">
+          <div class="panel" id="topRecommend"></div>
+          <div class="panel" id="watchBrief"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 量化选股 -->
+    <section id="view-screener" class="view">
+      <div class="section-head">
+        <div><h2>量化选股</h2><p>配置指标阈值、维度权重与筛选规则，实时生成候选股池</p></div>
+        <div class="head-actions">
+          <button id="resetRulesBtn" class="top-btn">恢复默认</button>
+          <button id="saveRulesBtn" class="primary-btn">保存并重新选股</button>
+        </div>
+      </div>
+
+      <div class="rules-layout">
+        <aside class="rules-panel">
+          <div class="rules-title">规则配置</div>
+
+          <details open><summary>① 维度权重</summary>
+            <div id="weightsConfig" class="config-group"></div>
+            <div class="weight-total">合计 <b id="weightTotal">100</b>%</div>
+          </details>
+
+          <details open><summary>② 指标阈值</summary>
+            <div id="thresholdsConfig" class="config-group"></div>
+          </details>
+
+          <details open><summary>③ 筛选规则</summary>
+            <div id="filtersConfig" class="config-group"></div>
+          </details>
+
+          <details open><summary>④ 刷新设置</summary>
+            <div id="refreshConfig" class="config-group"></div>
+          </details>
+
+          <details><summary>⑤ 通达信联动</summary>
+            <div class="config-group">
+              <p class="hint">自选股文件路径由服务端配置（默认 <code>D:\tdx\T0002\blocknew\zxg.blk</code>），服务器部署请改 <code>server/server.conf</code>。</p>
+              <button id="syncTdxBtn2" class="wide-btn">⇅ 从通达信导入自选股</button>
+              <button id="pushTdxBtn2" class="wide-btn">⬆ 推送自选股到通达信</button>
+              <p id="tdxInfo" class="hint">未同步</p>
+            </div>
+          </details>
+        </aside>
+
+        <div class="screener-results">
+          <div class="result-head">
+            <div>
+              <h3>候选标的 <span id="candidateCount" class="count-badge">0</span></h3>
+              <p id="screeningMeta">等待选股…</p>
+            </div>
+            <div class="result-toolbar">
+              <input id="candidateSearch" class="search" placeholder="搜索候选股…">
+              <select id="candidateSort">
+                <option value="score">按评分</option>
+                <option value="changePct">按涨跌幅</option>
+                <option value="risk">按风险等级</option>
+                <option value="reasons">按命中数</option>
+              </select>
+            </div>
+          </div>
+          <div id="candidateList" class="candidate-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 战法辅助 -->
+    <section id="view-tactics" class="view">
+      <div class="section-head">
+        <div><h2>战法辅助 · 9:25 竞价博弈</h2><p>每天竞价结果出来后取当日数据，先判断「今天有没有值得博弈的短线票」，再做战法体检</p></div>
+        <div class="head-actions">
+          <span id="auctionTime" class="pool-time">—</span>
+          <button id="auctionRefreshBtn" class="primary-btn">↻ 取当日竞价数据</button>
+        </div>
+      </div>
+
+      <div class="tab-bar" id="tacticsTabs">
+        <button class="tab-btn active" data-tab="auction">9:25 竞价博弈</button>
+        <button class="tab-btn" data-tab="screen">战法体检</button>
+      </div>
+
+      <div id="tab-auction">
+        <div id="auctionAlert"></div>
+        <div id="auctionBacktest"></div>
+        <div id="auctionPlain"></div>
+        <div id="auctionVerdict"></div>
+        <div id="auctionWx"></div>
+        <div id="auctionHoldings"></div>
+        <div class="section-head sub"><div><h3>可博弈候选</h3><p>昨日涨停池 + 昨日炸板池 + 自选，按竞价强度排序；A 级才是可下手，B 级要开盘确认</p></div></div>
+        <div id="auctionPicks" class="auction-grid"></div>
+        <div class="section-head sub"><div><h3>放弃 / 回避</h3><p>竞价已经给出答案，不要在这里浪费子弹</p></div></div>
+        <div id="auctionDrops" class="auction-drops"></div>
+        <div class="disclaimer-full">⚠ 竞价只能筛掉明显不该碰的，不能保证涨。逐秒红绿柱（教材核心手法）无公开接口，必须自己在通达信看竞价分时：9:20 后红柱断崖式下跌＝主力诱多，红柱持续增长＝真抢筹。</div>
+      </div>
+
+      <div id="tab-screen" class="hidden">
+        <div id="tacticsMeta" class="tactics-meta"></div>
+        <div id="tacticsMarket" class="tactics-market"></div>
+        <div class="section-head sub"><div><h3>可交易候选</h3><p>命中可量化战法且无风险信号</p></div></div>
+        <div id="tacticsCandidates" class="tactics-grid"></div>
+        <div class="section-head sub"><div><h3>观望 / 空仓</h3><p>不满足交易条件，明确给出原因</p></div></div>
+        <div id="tacticsWatch" class="tactics-watch"></div>
+        <div class="section-head sub"><div><h3>战法库与有效性</h3><p>源自文件夹内战法文档，标注适用条件、失效场景与数据限制</p></div></div>
+        <div id="tacticsLibrary" class="tactics-library"></div>
+        <div class="disclaimer-full">⚠ 本页面所有内容为规则化计算结果，不构成投资建议、不承诺收益。依赖实时盘口、龙虎榜、筹码分布的战法无法自动获取，仅作人工复核提示。</div>
+      </div>
+    </section>
+
+    <!-- 实盘跟踪（后台采集器每天记账，这里看实际胜率） -->
+    <section id="view-live" class="view">
+      <div class="section-head">
+        <div><h2>实盘跟踪 · 每天自动记账</h2><p>后台采集器每个交易日 9:25 记下推荐、收盘后自动结算，用真实发生的结果检验这套战法到底还行不行</p></div>
+        <div class="head-actions">
+          <span id="liveTime" class="pool-time">—</span>
+          <button class="mini-btn" data-goto-view="today">早盘买点</button>
+          <button class="mini-btn" data-goto-view="publish">复盘文稿</button>
+          <button id="liveRunBtn" class="primary-btn">▶ 立即记一笔</button>
+        </div>
+      </div>
+      <div id="liveBody"></div>
+    </section>
+
+    <!-- 第三阶段：尾盘 14:00 能买什么 -->
+    <section id="view-tailboard" class="view">
+      <div id="tailTop"></div>
+      <div id="tailBody"></div>
+    </section>
+
+    <!-- 第二阶段：昨天买了什么，今天怎么操作 -->
+    <section id="view-portfolio" class="view">
+      <div class="section-head">
+        <div><h2>昨日买入 · 今日操作</h2><p>T+1：昨天买的今天才能卖。录入昨天成交的票，这里直接给今天的卖点、持有条件和止损线</p></div>
+        <div class="head-actions">
+          <button class="mini-btn" data-goto-view="watchlist">查看十日榜</button>
+          <button id="addHoldingBtn" class="primary-btn">+ 录入昨天买入</button>
+        </div>
+      </div>
+      <div id="stageHoldTip" class="stage-hold-tip"></div>
+      <div id="portfolioSummary" class="portfolio-summary"></div>
+      <div id="portfolioList" class="portfolio-list"></div>
+      <div class="disclaimer-full">⚠ 操作建议为规则化计算结果，不构成投资建议、不承诺收益。请结合自身风险承受能力独立决策；实盘前请在通达信中复核行情与盘口。</div>
+    </section>
+
+    <!-- 自选股 -->
+    <section id="view-watchlist" class="view">
+      <div class="section-head">
+        <div><h2>十日追龙 · 主板10日涨幅榜前30</h2><p>按榜单顺序跟踪，每只票一句话说清在什么状态、该怎么办</p></div>
+        <button id="addWatchBtn" class="primary-btn">+ 添加标的</button>
+      </div>
+      <div id="watchGuide"></div>
+      <div id="watchPlain"></div>
+      <div class="toolbar">
+        <input id="searchInput" class="search" placeholder="搜索名称 / 代码 / 行业…">
+        <select id="sortField"><option value="score">按综合评分</option><option value="changePct">按涨跌幅</option><option value="price">按现价</option></select>
+        <select id="sortDir"><option value="desc">降序</option><option value="asc">升序</option></select>
+        <select id="filterRisk"><option value="all">全部风险等级</option><option value="0">低风险</option><option value="1">中低风险</option><option value="2">中风险</option><option value="3">中高风险</option><option value="4">高风险</option></select>
+        <select id="filterSignal"><option value="all">全部信号</option><option value="buy">买入信号</option><option value="sell">卖出信号</option><option value="watch">关注信号</option></select>
+      </div>
+      <div id="watchHint" class="watch-hint"></div>
+      <div id="watchGroups"></div>
+      <div id="watchBasis"></div>
+      <div class="disclaimer-full">⚠ 所有评分与诊断都是规则化计算结果，不构成投资建议。分数只说明「当前技术状态」，不预测涨跌；短线以 2-3 天不涨就卖为纪律，不要用评分替代止损。</div>
+    </section>
+
+    <!-- 龙轩龙战法 -->
+    <section id="view-recommend" class="view">
+      <div class="section-head">
+        <div><h2>龙轩龙战法</h2><p>先判情绪档位（该不该出手），再给打板计划（打哪只、几点打、什么价打、错了在哪走）</p></div>
+        <div class="head-actions">
+          <span id="poolTime" class="pool-time">—</span>
+          <button id="poolRefresh" class="mini-btn">刷新数据</button>
+        </div>
+      </div>
+      <div id="dragonAlert"></div>
+      <div id="dragonCycle"></div>
+      <div id="dragonState"></div>
+      <div id="dragonSentiment"></div>
+      <div id="dragonCash"></div>
+      <div id="dragonRelay"></div>
+      <div id="dragonSniper"></div>
+      <div id="dragonFoot"></div>
+    </section>
+
+    <!-- 市场风格 -->
+    <!-- 复盘发布 -->
+    <section id="view-publish" class="view">
+      <div class="section-head">
+        <div><h2>复盘发布</h2><p>把当天的竞价与情绪自动整理成群消息和公众号文章，改完直接复制；每份都过一遍合规体检</p></div>
+        <div class="head-actions">
+          <span id="pubTime" class="pool-time">—</span>
+          <button id="pubRefresh" class="primary-btn">↻ 重新生成</button>
+        </div>
+      </div>
+
+      <div class="tab-bar" id="pubTabs">
+        <button class="tab-btn active" data-ptab="group">微信群消息</button>
+        <button class="tab-btn" data-ptab="article">公众号文章</button>
+        <button class="tab-btn" data-ptab="rules">合规要点</button>
+      </div>
+
+      <div id="ptab-group">
+        <div class="pub-tip">发群里用这个：短、能一屏看完、结论在前。<b>可以直接在下面改</b>，改完点复制。</div>
+        <textarea id="pubGroupText" class="pub-editor" spellcheck="false" placeholder="点右上「重新生成」拉取今日数据后生成…"></textarea>
+        <div id="pubGroupCheck"></div>
+        <div class="pub-actions">
+          <button class="mini-btn" id="pubGroupSanitize">一键净化高风险表述</button>
+          <button class="primary-btn" id="pubGroupCopy">复制群消息</button>
+        </div>
+      </div>
+
+      <div id="ptab-article" class="hidden">
+        <div class="pub-tip">发公众号用这个：完整复盘结构（市场 → 方向 → 观察名单 → 纪律 → 风险提示）。<b>标题已避开夸张词</b>，正文里的个股只写「观察点」和「失效条件」，不写推荐与目标价。</div>
+        <textarea id="pubArticleText" class="pub-editor pub-editor-lg" spellcheck="false" placeholder="点右上「重新生成」拉取今日数据后生成…"></textarea>
+        <div id="pubArticleCheck"></div>
+        <div class="pub-actions">
+          <button class="mini-btn" id="pubArticleSanitize">一键净化高风险表述</button>
+          <button class="primary-btn" id="pubArticleCopy">复制文章</button>
+        </div>
+      </div>
+
+      <div id="ptab-rules" class="hidden"></div>
+
+      <div class="disclaimer-full">⚠ 本页生成的是个人复盘记录素材，不是投资建议。公开发布前请自行确认：不代客理财、不承诺收益、不推荐个股买卖、不诱导交易。合规体检只能挡住常见措辞风险，不能替代专业法务意见。</div>
+    </section>
+
+    <section id="view-market" class="view">
+      <div class="section-head"><div><h2>市场风格分析</h2><p>从热点板块、资金流向、强弱趋势、波动水平四维度判断当前环境</p></div></div>
+      <div id="marketDetail"></div>
+    </section>
+  </main>
+</div>
+
+<!-- 添加自选股弹窗 -->
+<div id="addModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-head"><h3>添加自选股</h3><button id="modalClose" class="close-btn">✕</button></div>
+    <input id="modalSearch" class="search" placeholder="搜索标的…">
+    <div id="modalCandidates" class="modal-candidates"></div>
+    <div class="modal-foot"><button id="modalConfirm" class="primary-btn">确认添加</button></div>
+  </div>
+</div>
+
+<!-- 持仓录入/编辑弹窗 -->
+<div id="holdingModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-head"><h3 id="holdingModalTitle">录入持仓</h3><button id="holdingModalClose" class="close-btn">✕</button></div>
+    <div class="holding-form">
+      <label>标的代码<input id="hfCode" class="hinput" placeholder="如 601188" maxlength="6"></label>
+      <label>标的名称<input id="hfName" class="hinput" placeholder="如 龙江交通（可留空自动识别）"></label>
+      <label>持仓数量（股）<input id="hfQty" class="hinput" type="number" placeholder="如 10000" min="0" step="100"></label>
+      <label>成本价（元）<input id="hfCost" class="hinput" type="number" placeholder="如 4.615" min="0" step="0.001"></label>
+      <label class="full">备注<input id="hfNote" class="hinput" placeholder="选填，如 全仓持有"></label>
+    </div>
+    <div class="modal-foot">
+      <button id="holdingDelete" class="danger-btn" style="display:none">删除</button>
+      <button id="holdingSave" class="primary-btn">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 个股详情抽屉 -->
+<div id="detailDrawer" class="drawer">
+  <div id="detailBody" class="drawer-body"></div>
+</div>
+<div id="drawerMask" class="drawer-mask" onclick="closeDetail()"></div>
+
+<div id="toast" class="toast"></div>
+
+<script src="js/auth.js"></script>
+<script src="vendor/chart.umd.min.js"></script>
+<script src="js/indicators.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/tactics.js"></script>
+<script src="js/portfolio.js"></script>
+<script src="js/tob.js"></script>
+<script src="js/cycle.js"></script>
+<script src="js/dragonxuan.js"></script>
+<script src="js/auction.js"></script>
+<script src="js/board.js"></script>
+<script src="js/auction_order.js"></script>
+<script src="js/watchline.js"></script>
+<script src="js/morning.js"></script>
+<script src="js/papersim.js"></script>
+<script src="js/buypoint.js"></script>
+<script src="js/topstrategy.js"></script>
+<script src="js/tailboard.js"></script>
+<script src="js/review.js"></script>
+<script src="js/live.js"></script>
+<script src="js/plain.js"></script>
+<script src="js/compliance.js"></script>
+<script src="js/wxtext.js"></script>
+<script src="js/realtime.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

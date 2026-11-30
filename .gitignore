@@ -1,0 +1,35 @@
+# 运行时与构建产物（不入库、不进包）
+__pycache__/
+*.pyc
+*.log
+*.tmp
+*.downloading
+.p.downloading
+
+# 部署运行时目录（release/ 是要入库的发布真相，不能忽略）
+dist/
+deploy_in/
+backup/
+.staging/
+.oldcode/
+
+# 运行时状态文件（含他人 PID）
+server/_bridge.lock
+server/_collector.log
+server/_bridge.log
+data/live/status.json
+
+# 实盘运行时数据（持仓/信号/模拟盘/早盘记录，会持续变化，不入版本库）
+data/live/
+
+# 根目录运行时缓存（每次运行都会变）
+.cur_tail.json
+.cur_today.json
+.tail_board.json
+
+# 本地配置（含令牌，不入库）
+server/server.conf
+
+# IDE
+.idea/
+.vscode/

@@ -1,0 +1,144 @@
+/**
+ * 周期阶段机 · 判定 + 渲染验证
+ * 依据《周期女王（完）》万法归一/仓随势动
+ *
+ * 验证点：
+ *   1) 六个阶段都能被对应数据触发（冰点/退潮/切割/余温/运化/确认）
+ *   2) 今日真实数据（7 连冰后涨停 28→146）必须判为「运化攻击」而不是「确认攻击」
+ *   3) 仪表盘结论条与阶段卡渲染无 undefined / NaN
+ *
+ * 运行：node server/test_cycle.js
+ */
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '..');
+const els = {};
+function mkEl(id) {
+  return {
+    id, innerHTML: '', textContent: '', value: '', disabled: false,
+    dataset: {}, style: {}, className: '',
+    classList: { add() {}, remove() {}, toggle() {} },
+    addEventListener() {}, querySelectorAll() { return []; }, querySelector() { return null; },
+    appendChild() {}, remove() {}
+  };
+}
+const getEl = id => (els[id] || (els[id] = mkEl(id)));
+const store = {};
+const sandbox = {
+  console, Math, JSON, Number, String, Array, Object, Date,
+  isNaN, isFinite, parseInt, parseFloat, setTimeout, clearTimeout, setInterval, clearInterval,
+  encodeURIComponent,
+  localStorage: {
+    getItem: k => (k in store ? store[k] : null),
+    setItem: (k, v) => { store[k] = String(v); },
+    removeItem: k => { delete store[k]; }
+  }
+};
+sandbox.window = sandbox;
+sandbox.document = {
+  getElementById: getEl, querySelector: () => mkEl('q'), querySelectorAll: () => [],
+  addEventListener() {}, body: mkEl('body'), createElement: () => mkEl('new')
+};
+sandbox.location = { search: '', protocol: 'http:', host: 'localhost:8765' };
+sandbox.fetch = () => Promise.resolve({ ok: false, json: () => Promise.resolve({}) });
+sandbox.Chart = function () { return { destroy() {}, update() {} }; };
+
+vm.createContext(sandbox);
+['js/indicators.js', 'js/engine.js', 'js/rules.js', 'js/tactics.js', 'js/portfolio.js',
+  'js/tob.js', 'js/cycle.js', 'js/dragonxuan.js', 'js/auction.js', 'js/app.js']
+  .forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), sandbox, { filename: f }));
+
+let fail = 0;
+const check = (name, ok, detail) => {
+  console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? '  [' + detail + ']' : ''));
+  if (!ok) fail++;
+};
+
+const CYCLE = sandbox.CYCLE;
+
+/* ---------- 构造序列的工具 ---------- */
+function day(o) {
+  return Object.assign({
+    date: '20260101', limitUp: 50, broken: 10, limitDown: 5,
+    maxBoards: 3, multiBoards: 5, firstBoard: 30, highBoard: 2, iceStreak: 0
+  }, o);
+}
+// 用一串"前史"让 prev 落在预期位置
+function withPrev(prev, today) {
+  const hist = [day({ date: '20260101', limitUp: 60 }), prev, today];
+  return CYCLE.judgeCycle(today, hist, {});
+}
+
+console.log('=== 1. 阶段触发 ===');
+
+// 冰点：连续亏钱效应枯竭
+let r = CYCLE.judgeCycle(
+  day({ date: '20260110', limitUp: 22, maxBoards: 2, multiBoards: 3, iceStreak: 5 }),
+  [day({ date: '20260108', limitUp: 25, iceStreak: 4 }), day({ date: '20260109', limitUp: 20, iceStreak: 5 }),
+   day({ date: '20260110', limitUp: 22, maxBoards: 2, multiBoards: 3, iceStreak: 5 })], {});
+check('冰点期', r.phase === 'ice', r.phase);
+check('冰点期仓位为 0-1 成', r.positionPct <= 5, String(r.positionPct));
+
+// 退潮：跌停多 + 炸板率高
+r = withPrev(day({ date: '20260109', limitUp: 40, limitDown: 8 }),
+  day({ date: '20260110', limitUp: 28, broken: 22, limitDown: 16, maxBoards: 2, multiBoards: 2, brokenRate: 44 }));
+check('退潮期', r.phase === 'retreat', r.phase + ' 涨停' + r.metrics.limitUp + ' 跌停' + r.metrics.limitDown);
+
+// 切割：昨日 5 板今日断板、涨停骤降
+r = withPrev(day({ date: '20260109', limitUp: 90, maxBoards: 5, multiBoards: 14 }),
+  day({ date: '20260110', limitUp: 52, maxBoards: 3, multiBoards: 6, brokenRate: 26 }));
+check('切割期', r.phase === 'cut', r.phase);
+
+// 余温：高度还在，跟风掉队、封板变差
+r = withPrev(day({ date: '20260109', limitUp: 95, maxBoards: 5, multiBoards: 15, brokenRate: 15 }),
+  day({ date: '20260110', limitUp: 68, maxBoards: 6, multiBoards: 9, brokenRate: 24 }));
+check('余温期', r.phase === 'yuwin', r.phase + ' 涨停' + r.metrics.limitUp);
+
+// 确认攻击：连续两日三项成立
+const confirmPrev = day({ date: '20260109', limitUp: 120, maxBoards: 6, multiBoards: 18, brokenRate: 14 });
+r = withPrev(confirmPrev, day({ date: '20260110', limitUp: 132, maxBoards: 7, multiBoards: 20, brokenRate: 12 }));
+check('确认攻击', r.phase === 'confirm', r.phase);
+check('确认攻击仓位 70%', r.positionPct === 70, String(r.positionPct));
+
+/* ---------- 2. 今日真实数据 ---------- */
+console.log('\n=== 2. 今日真实数据（7 连冰 → 涨停 146） ===');
+const live = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/_cycle_sample.json'), 'utf8'));
+r = CYCLE.judgeCycle(live.today, live.history, {});
+console.log('  判定：' + r.name + ' / ' + r.position);
+check('冰点后第一天判为运化攻击', r.phase === 'yunhua', r.phase);
+check('运化期仓位 30%（不是 70%）', r.positionPct === 30, String(r.positionPct));
+check('识别出 7 日冰点', (r.iceStreak === 0 && r.reasons.some(x => x.includes('7 日冰点'))) ||
+  r.reasons.some(x => x.includes('冰点')), r.reasons.join(' | ').slice(0, 80));
+check('提示不要直接上 7 成', r.warnings.some(x => x.includes('7 成')), '');
+
+/* ---------- 3. 渲染 ---------- */
+console.log('\n=== 3. 渲染 ===');
+sandbox.__live = live;
+const out = vm.runInContext(`
+  state.cycleData = __live;
+  state.cycleResult = CYCLE.judgeCycle(__live.today, __live.history, {});
+  state.marketCtx = { regime: '震荡', regimeDesc: '测试', hotSectors: [{name:'机器人'}], fundFlowTop3Yi: 1.2, breadth: 0.6, avgIndexChange: 0.5, hotAvgChange: 2 };
+  state.analyses = []; state.watchlist = []; state.recommendations = [];
+  renderDashVerdict();
+  renderDragonCycle();
+  renderStatCards();
+  ({ dv: document.getElementById('dashVerdict').innerHTML,
+     cyc: document.getElementById('dragonCycle').innerHTML,
+     stat: document.getElementById('statCards').innerHTML });
+`, sandbox);
+
+check('结论条有内容', out.dv.length > 200, String(out.dv.length));
+check('结论条显示阶段名', out.dv.includes(r.name), '');
+check('结论条显示仓位数字', /\d+<small>%<\/small>/.test(out.dv), '');
+check('阶段卡有内容', out.cyc.length > 300, String(out.cyc.length));
+check('阶段卡含三项指标', out.cyc.includes('持续度') && out.cyc.includes('包容度') && out.cyc.includes('强硬度'), '');
+check('阶段卡含升级/降档', out.cyc.includes('怎么升级') && out.cyc.includes('怎么降档'), '');
+check('无 undefined', !/undefined/.test(out.dv + out.cyc + out.stat), '');
+check('无 NaN', !/NaN/.test(out.dv + out.cyc + out.stat), '');
+check('柱子数量 = 12', (out.cyc.match(/<div class="cyc-bar[\s"]/g) || []).length === 12,
+  String((out.cyc.match(/<div class="cyc-bar[\s"]/g) || []).length));
+
+console.log('\n' + (fail ? 'FAILED ' + fail : 'ALL_CYCLE_PASSED'));
+process.exit(fail ? 1 : 0);

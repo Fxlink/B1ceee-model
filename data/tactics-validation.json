@@ -1,0 +1,150 @@
+{
+  "meta": {
+    "generatedAt": "2026-11-23T07:08:55.206Z",
+    "universe": "主板小冰 13 只",
+    "window": "2026-08-24 ~ 2026-10-26",
+    "decisionDays": 40,
+    "noLookAhead": true,
+    "note": "每个历史时点仅用当日及之前K线。战法信号用K线可得数据近似；无真实筹码/竞价/龙虎榜数据的战法未纳入自动验证。"
+  },
+  "baseline": {
+    "f5": 0.106,
+    "f10": 0.796,
+    "f20": 1.674
+  },
+  "results": {
+    "MOS三层框架": {
+      "hitCount": 49,
+      "metrics": {
+        "f5": {
+          "n": 49,
+          "avg": -2.694,
+          "median": -2.17,
+          "winRate": 26.5,
+          "baseline": 0.106,
+          "excess": -2.8
+        },
+        "f10": {
+          "n": 49,
+          "avg": -3.183,
+          "median": -0.717,
+          "winRate": 46.9,
+          "baseline": 0.796,
+          "excess": -3.979
+        },
+        "f20": {
+          "n": 49,
+          "avg": -5.133,
+          "median": -1.215,
+          "winRate": 44.9,
+          "baseline": 1.674,
+          "excess": -6.807
+        }
+      }
+    },
+    "筹码峰突破(近似)": {
+      "hitCount": 80,
+      "metrics": {
+        "f5": {
+          "n": 80,
+          "avg": 5.25,
+          "median": 1.6,
+          "winRate": 62.5,
+          "baseline": 0.106,
+          "excess": 5.144
+        },
+        "f10": {
+          "n": 80,
+          "avg": 10.545,
+          "median": 4.262,
+          "winRate": 65,
+          "baseline": 0.796,
+          "excess": 9.748
+        },
+        "f20": {
+          "n": 80,
+          "avg": 18.152,
+          "median": 2.259,
+          "winRate": 57.5,
+          "baseline": 1.674,
+          "excess": 16.478
+        }
+      }
+    },
+    "超跌反弹": {
+      "hitCount": 3,
+      "metrics": {
+        "f5": {
+          "n": 3,
+          "avg": -12.002,
+          "median": -15.23,
+          "winRate": 0,
+          "baseline": 0.106,
+          "excess": -12.108
+        },
+        "f10": {
+          "n": 3,
+          "avg": -13.82,
+          "median": -18.667,
+          "winRate": 33.3,
+          "baseline": 0.796,
+          "excess": -14.616
+        },
+        "f20": {
+          "n": 3,
+          "avg": -16.615,
+          "median": -26.685,
+          "winRate": 33.3,
+          "baseline": 1.674,
+          "excess": -18.289
+        }
+      }
+    },
+    "强者恒强": {
+      "hitCount": 122,
+      "metrics": {
+        "f5": {
+          "n": 122,
+          "avg": 2.684,
+          "median": -0.615,
+          "winRate": 47.5,
+          "baseline": 0.106,
+          "excess": 2.578
+        },
+        "f10": {
+          "n": 122,
+          "avg": 5.254,
+          "median": -1.144,
+          "winRate": 42.6,
+          "baseline": 0.796,
+          "excess": 4.458
+        },
+        "f20": {
+          "n": 122,
+          "avg": 6.791,
+          "median": -3.001,
+          "winRate": 45.1,
+          "baseline": 1.674,
+          "excess": 5.117
+        }
+      }
+    }
+  },
+  "nonQuantified": [
+    {
+      "name": "筹码集中度筛选规则",
+      "reason": "本工作台无筹码分布数据，此规则仅作人工复核提示。",
+      "applicability": "突破前筛选，判断主力筹码是否沉淀"
+    },
+    {
+      "name": "集合竞价弱转强/强转弱战法",
+      "reason": "本工作台无实时竞价数据，此战法仅作人工复核清单，不产生自动信号。",
+      "applicability": "仅热门短线股、强趋势中线股；冷门股/中长线股不适用"
+    },
+    {
+      "name": "龙虎榜避坑规则",
+      "reason": "本工作台无龙虎榜数据，此规则仅作人工复核清单，不产生自动信号。",
+      "applicability": "短线交易前的风险排除，主要用途是避坑而非找票"
+    }
+  ]
+}
