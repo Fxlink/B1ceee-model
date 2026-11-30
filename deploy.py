@@ -649,9 +649,13 @@ def cmd_rollback(args):
 
 # ---------- 更新（从 GitHub） ----------
 
+# 默认 GitHub 仓库（已按你的仓库预配置；也可用 --repo 参数或环境变量 XIAOBING_REPO 覆盖）
+DEFAULT_REPO = 'Fxlink/B1ceee-model'
+
+
 def cmd_update(args):
     root = root_dir()
-    repo = args.repo or os.environ.get('XIAOBING_REPO')
+    repo = args.repo or os.environ.get('XIAOBING_REPO') or DEFAULT_REPO
     if not repo:
         print('[!] 未指定 GitHub 仓库。用法：--repo <owner>/<name>，或设环境变量 XIAOBING_REPO')
         return 1
