@@ -2,8 +2,8 @@
   "product": "小冰模型",
   "version": "1.14.10",
   "package": "xiaobing-v1.14.10.zip",
-  "package_sha256": "a3a6b6796754c465bdeb660569d4d4530a70e4d53127d89997485773f7152ebc",
-  "built_at": "2026-12-01T01:26:38",
+  "package_sha256": "50275ae60cc1ecdc01a8c318b38115d35b99dc57a47ae2d4496e5612c8a655c1",
+  "built_at": "2026-12-01T02:42:42",
   "file_count": 367,
   "files": {
     ".github/workflows/release.yml": {
@@ -11,8 +11,8 @@
       "sha256": "571284dcc6a5bb8444eb5a423877aab4af25d862c75b871e9689db749601f19e"
     },
     ".gitignore": {
-      "size": 705,
-      "sha256": "e14f019f4e906f3d7066baa7a140a18b8992c2314f2b02de3d411ebf61465434"
+      "size": 841,
+      "sha256": "677079ea12b46f55c9cf699c22545f40e9cebebe0ce084e5062137a70052e1f7"
     },
     "README-部署.md": {
       "size": 7234,
@@ -41,10 +41,6 @@
     "data/_auction_sample.json": {
       "size": 100200,
       "sha256": "16bb2eb7e4bc8e97ba720be1b271d9d1442eff19b354e408c5d14a157574aa7b"
-    },
-    "data/_bt_new_engine.json": {
-      "size": 31255,
-      "sha256": "88e5e9713408497abfda3e97990d6e50a46438dd22436ebeb6283a5b26ed3b3e"
     },
     "data/_cycle_sample.json": {
       "size": 11537,
@@ -766,6 +762,10 @@
       "size": 5617,
       "sha256": "9fc0e50660fc7f6f0eae545dc16e077800462eb14f2866ad44f8275f6dfc13da"
     },
+    "data/教材提取/视频转写/龙行刺_1期0730直播情绪周期全流程.md": {
+      "size": 4865,
+      "sha256": "c2d3011259ff1b39ea776c6e2c06d9110a5bd301f265436e1f84ebab7403ebc9"
+    },
     "data/教材提取/视频转写/龙行刺_1期第01课如何复盘与推演次日预期.md": {
       "size": 5573,
       "sha256": "fbfe93e0a106ecdd7629d39e2f4245c238af2885b93471dff7085cf5d8f4300c"
@@ -1423,12 +1423,12 @@
       "sha256": "a8bfab8016dba97ccea307a313f4f07d108d41d6c96ebf091ac6b9df0022dd36"
     },
     "文档/龙行刺战法提炼汇总.md": {
-      "size": 9864,
-      "sha256": "64dec77cc18c90016df86ccf9b95b3c20850c1f1429710161c9f53e9a063b68c"
+      "size": 10676,
+      "sha256": "47d73ddc312e60276b6ca550fe3dbf901f1fb77c96607e3fa71a2691da4c63c2"
     },
     "文档/龙行刺转写进度与续做清单.md": {
-      "size": 6921,
-      "sha256": "9d97af766ae998af77eedb8f56ac990f07f87184b69473b2bb0cd9fb906d8941"
+      "size": 7186,
+      "sha256": "c687ff9d5319c29a3058e867300b656a63260876e74d25c6de1c71dd1587ede1"
     },
     "文档/龙轩龙战法.md": {
       "size": 26376,
