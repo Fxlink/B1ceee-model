@@ -1,26 +1,26 @@
 {
   "product": "小冰模型",
-  "version": "1.14.15",
-  "package": "xiaobing-v1.14.15.zip",
-  "package_sha256": "0639b2e40524c491fc9d547e951cf29942986ea3603a1af12d856f54c26aaaa4",
-  "built_at": "2026-12-01T08:26:02",
-  "file_count": 438,
+  "version": "1.14.16",
+  "package": "xiaobing-v1.14.16.zip",
+  "package_sha256": "5e6f6256f6586846ab6455c1b11a7e79ffeec045326991c5d552dc3dbee96e4e",
+  "built_at": "2026-12-01T09:09:16",
+  "file_count": 442,
   "files": {
     ".github/workflows/release.yml": {
       "size": 1814,
       "sha256": "571284dcc6a5bb8444eb5a423877aab4af25d862c75b871e9689db749601f19e"
     },
     ".gitignore": {
-      "size": 841,
-      "sha256": "677079ea12b46f55c9cf699c22545f40e9cebebe0ce084e5062137a70052e1f7"
+      "size": 1011,
+      "sha256": "8b5379adaff3e6fe9775e4258ac1fb9504b2e5e685e138c30f447512baa4db6b"
     },
     "README-部署.md": {
       "size": 7234,
       "sha256": "d3993ce724fc0c614d27b49ae68f03d22ad4c793abd83dd96d139da6dc75fbb2"
     },
     "VERSION": {
-      "size": 7,
-      "sha256": "f4446d8d4881214b29853a17e961b7323119267078e8110decea8be2b6cd227e"
+      "size": 8,
+      "sha256": "5afbc0086bc2d45cd0647480748d1012c4b5d0af7b121c6000684777e55f232f"
     },
     "_fix_env_bat.py": {
       "size": 3360,
@@ -31,8 +31,8 @@
       "sha256": "f4e4f356eee5481ff3eb8c62665548d3975afa42c973051c26bfcb122ff0a250"
     },
     "css/style.css": {
-      "size": 132281,
-      "sha256": "a1b864fb4907b3635df293f9ce1db7210e181ce2934280cfdcc9c27fc85f9386"
+      "size": 136547,
+      "sha256": "3a47a50ee159afca02bb09486f8641239d98c44a56b2e172cf938a0a1d3583ef"
     },
     "data/_601188_kline.json": {
       "size": 12208,
@@ -75,8 +75,8 @@
       "sha256": "a7706a2713e65e09f2f8594cd3a6487192586feccdd91a0b9b5fba1cd293e34b"
     },
     "data/auction-backtest-t1-result.json": {
-      "size": 31255,
-      "sha256": "88e5e9713408497abfda3e97990d6e50a46438dd22436ebeb6283a5b26ed3b3e"
+      "size": 38800,
+      "sha256": "2f4343720611eec0e253cbb6fc6f05061080c76ca307211ad6375d7bcf539d4f"
     },
     "data/auction-backtest-t1-result.oldengine.json": {
       "size": 33751,
@@ -106,6 +106,10 @@
       "size": 555814,
       "sha256": "e3c9f5fc79248cdddd2cf5fb3d54d500b294ef0442ba8d5f1d2a25b4bafe6dec"
     },
+    "data/kb-rule-validation.json": {
+      "size": 21794,
+      "sha256": "114718febe89b453e373d3ecde6a4d48c741526fb82856701b63896ef700e614"
+    },
     "data/lesson-cases.json": {
       "size": 45920,
       "sha256": "ff717074b7505f7ff298abc28b7debedaadbc105660ca21dc76f8216792fd664"
@@ -132,7 +136,7 @@
     },
     "data/pool-cache.json": {
       "size": 342281,
-      "sha256": "9a7577f1408993c8054d3d209784a31944e84035ea66726bf5959949b24185f9"
+      "sha256": "dd9d55d809bb0cde76112aa7bbc889fae2903e73f630f83d3ee74822e0faddab"
     },
     "data/sentiment-history.json": {
       "size": 11321,
@@ -1127,20 +1131,20 @@
       "sha256": "d858df7a82f64e6d557b00049c5552c8a895f53094feb2ab6fba02ee5c5c9912"
     },
     "deploy.py": {
-      "size": 37710,
-      "sha256": "ed3fc13a88b8a97c6b472cc03ae6bc0c72040151e0598ff9d5e138e34787fa9c"
+      "size": 37918,
+      "sha256": "50b0cdd378d0fd422d83e4031b4704cc13e9a9e7a9df95a49abe0842feb8c320"
     },
     "index.html": {
-      "size": 23772,
-      "sha256": "96cc52a64bbc42ea5bde3182ce491a9e57c050c80bcafbd635812733f291fe8b"
+      "size": 23932,
+      "sha256": "d8d80cd99a16ba34c3198f308b7b61bc36f302357495c94ff7267b6562043a34"
     },
     "js/app.js": {
-      "size": 216373,
-      "sha256": "6fa95f4a2b0cc9b7b5a638e75f0e2f507c543eeab2c82622cf7a9ff249900dcf"
+      "size": 223066,
+      "sha256": "0d6ad8da76f8d6d85bba0a06f64017b7dc24695cbff3e6bdd25873258b716e92"
     },
     "js/auction.js": {
-      "size": 51648,
-      "sha256": "b9d1a563893d0e45a8e69654f1d97508f1cd8c66468ace4df7d3e25d8955b9cd"
+      "size": 54077,
+      "sha256": "c59ba17c575d1bde09d976ce2679255b8a8ba762b39099482b800e8b409df8c7"
     },
     "js/auction_order.js": {
       "size": 13927,
@@ -1155,8 +1159,8 @@
       "sha256": "d61a7c671da81106626f665047385a5c01b81902cf6e0cba97fdf6c9363aef3e"
     },
     "js/buypoint.js": {
-      "size": 37933,
-      "sha256": "5ff79beb300f64d663db87726d2e07afeba5f8ca3517a630540b7c412d504ab6"
+      "size": 40053,
+      "sha256": "445c6aa9074d95e24c7b26837a138c7a9eea30de4242802c9870ef993739bed9"
     },
     "js/compliance.js": {
       "size": 5835,
@@ -1179,8 +1183,8 @@
       "sha256": "68009e646d5962efd58649e409174af6582416723d190e4545e77b6740c8e2e7"
     },
     "js/lesson.js": {
-      "size": 12845,
-      "sha256": "e4dccc6a0909a733001406518ba494bc9016a0f6ae4758e8d772b4051c2e1a0b"
+      "size": 18409,
+      "sha256": "a37bf9e3fbcbc53a1b7b894942fec427cdd5edf2159da1a69c13c606019343f4"
     },
     "js/live.js": {
       "size": 27563,
@@ -1267,8 +1271,8 @@
       "sha256": "d78895f23d5dd574be870d8e4841532513201b67a2c8b17d16c911ba9bbc42ed"
     },
     "server/backtest_auction_t1.js": {
-      "size": 22364,
-      "sha256": "83e34aa5a824483671848aaf390235863d86c44485e091a2eb47a49be4719035"
+      "size": 26515,
+      "sha256": "875fdfe9cd2d0ff57ccbcafda13c51a3863c67dd93a5e79ff0b5d7bc1edc3790"
     },
     "server/backtest_auction_tune.js": {
       "size": 12527,
@@ -1318,6 +1322,14 @@
       "size": 5110,
       "sha256": "c9bac76d8b825a23f9b6afe17c04234dfb32699030b1e799d7a9530239c78132"
     },
+    "server/kb_build_samples.js": {
+      "size": 7633,
+      "sha256": "6468d47e87c420e24c3315be4f09d7303a3ad504f9e9cd972f91b4269f1197e5"
+    },
+    "server/kb_validate_rules.js": {
+      "size": 23646,
+      "sha256": "e756b23a624468aa0ca1945da04db5817844c2a27a8179f3f5c38142cd9a574a"
+    },
     "server/live_record.js": {
       "size": 37756,
       "sha256": "6d93f68b00cba3ecb6d888670081949f8491a18e6acd7cbcb456d0eb6a310fa8"
@@ -1355,8 +1367,8 @@
       "sha256": "685869632498ad076ec2edc9b253e5bfd504214a6986a765c400a710c69ae542"
     },
     "server/test_auction.js": {
-      "size": 6789,
-      "sha256": "f8d290ef2c3b015274c68b6ce1393e93ad18c5b3c5559046a3d7af825c30137f"
+      "size": 7513,
+      "sha256": "3565cfd7883072eff97ba821e87ba87055804f98e68d5e7d662b31b75932eff0"
     },
     "server/test_auction_enhanced.js": {
       "size": 5732,
@@ -1371,8 +1383,8 @@
       "sha256": "14831ea09455ffa94b37d55068dbd54d2c041780612a1a7d58625217292acda1"
     },
     "server/test_buypoint.js": {
-      "size": 16984,
-      "sha256": "be0a00caa527d6c6eaaa5d992d70dac8aa864137c1ce96fc8e56a2d1e3aa3f5d"
+      "size": 17769,
+      "sha256": "54cc76e87ce1251fab52980a3b6e78f3dcd0ca5b6d7479100277cbc5bb56fbe7"
     },
     "server/test_cycle.js": {
       "size": 7195,
@@ -1389,6 +1401,10 @@
     "server/test_holding_quote.js": {
       "size": 6795,
       "sha256": "0adda63841f647766aec35c3d1859c6e385dd165da4989b06be71e9482838068"
+    },
+    "server/test_kb_rules.js": {
+      "size": 8588,
+      "sha256": "ac74ec7c4dde984b11080897747716cd48080c1b5c1a59ccc84b0c0d1cdbc167"
     },
     "server/test_lesson.js": {
       "size": 5880,
@@ -1583,8 +1599,8 @@
       "sha256": "aa169c5c969a97d810f37ff0bc8f19168996e32acb19c16ee0bb55ce11373193"
     },
     "文档/CHANGELOG.md": {
-      "size": 49171,
-      "sha256": "1ed4cf54b17f60a352fcc2b73f7913ce9c985721c3d91d03d622455fbd3764c2"
+      "size": 53200,
+      "sha256": "5468dece43bcad624f9c4b043261235e29586ff18f8c0fcd3c4606da808a8af6"
     },
     "文档/README-部署.md": {
       "size": 7234,
@@ -1647,8 +1663,8 @@
       "sha256": "9229e54de3788ab75417bf264278dd92c49d6a1a5b2acf9477fb4ceb17f2a315"
     },
     "文档/教学知识库_跨师总表.md": {
-      "size": 19521,
-      "sha256": "f9f7f69fbcd1aba06e0e1afc9e110f7ad92939eaa1a16076e47fad41b9dde1a2"
+      "size": 51559,
+      "sha256": "258617b3af39c3462a9276ed841011c7a12551bca9ea03fc943f013915e1bf9f"
     },
     "文档/教材学习完成度检查报告.md": {
       "size": 8105,

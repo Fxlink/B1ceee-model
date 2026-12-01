@@ -58,6 +58,9 @@ EXCLUDE_FILES = {
     # 46MB 的回测输入集：只在开发机上跑回测用，原始副本在 data-资产备份/data/，
     # 不随发布包分发（否则单个包就 46MB+）。
     'data/dragon-backtest-input.json',
+    # 6.8MB 的逐笔明细：kb_build_samples.js 随手可重建，结论文件
+    # data/kb-rule-validation.json 才是页面要读的那份，别把中间产物打进包。
+    'data/kb-samples.json',
 }
 
 

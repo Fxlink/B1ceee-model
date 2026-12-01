@@ -32,9 +32,19 @@ eq(BP.phase(at('09:26:00')).key, 'auction_done', '09:26 竞价已定，等 9:30 
 eq(BP.phase(at('09:40:00')).key, 'early', '09:40 开盘买入窗口（9:30-10:30）');
 eq(BP.phase(at('10:30:00')).key, 'trade', '10:30 盘中（打板窗口已过）');
 eq(BP.phase(at('12:00:00')).key, 'noon', '12:00 午间休市');
-eq(BP.phase(at('14:50:00')).key, 'afternoon', '14:50 午后（不是买点窗口）');
+eq(BP.phase(at('13:20:00')).key, 'afternoon', '13:20 午后（只卖不买）');
+eq(BP.phase(at('14:50:00')).key, 'tail', '14:50 尾盘卖出窗口（14:30-15:00）');
 eq(BP.phase(at('15:10:00')).key, 'closed', '15:10 已收盘');
 eq(BP.phase(new Date('2026-11-28T10:00:00')).key, 'holiday', '周六休市');
+
+// 三个大阶段（2026-12-01 用户交易时段切分）
+eq(BP.phase(at('09:22:00')).stage.key, 'buy', '09:22 属早盘追龙（买入）');
+eq(BP.phase(at('10:00:00')).stage.key, 'buy', '10:00 仍属早盘追龙');
+eq(BP.phase(at('11:00:00')).stage.key, 'sell', '11:00 属盘中观察（卖出）');
+eq(BP.phase(at('14:50:00')).stage.key, 'sell', '14:50 仍属盘中观察');
+eq(BP.phase(at('16:00:00')).stage.key, 'review', '16:00 属盘后复盘');
+ok(BP.phase(at('10:30:00')).stage.key === 'sell', '10:30 之后不再开新仓，进入卖出阶段');
+ok(BP.phase(at('09:40:00')).stage.key === 'buy' && BP.phase(at('09:40:00')).decisive, '只有 buy 阶段且竞价已定才给买点');
 
 ok(BP.phase(at('09:22:00')).decisive === false, '9:25 之前 decisive=false（不能当买点用）');
 ok(BP.phase(at('09:26:00')).decisive === true, '9:25 之后 decisive=true');

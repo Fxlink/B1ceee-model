@@ -63,35 +63,62 @@
    * live     = 现价是否还在跳动（决定要不要高频刷新）
    */
   /**
-   * 时段机 —— 窗口划分照教材，但成交口径按用户实际（2026-11-26 更新）：
+   * 三个大阶段（2026-12-01 按用户交易时段切分）。
+   * 细分时段（phase.key）照旧保留，但页面顶部只显示这三个——因为它回答的是
+   * 「现在这个钟点，我该做哪件事」，比十六个细分状态更有用。
+   *
+   *   buy    9:15–10:30  早盘追龙：选股 + 买入
+   *   sell   10:30–15:30 盘中观察：只卖不买
+   *   review 15:30–次日9:15 盘后复盘
+   */
+  var STAGE = {
+    buy: { key: 'buy', label: '早盘追龙', range: '9:15–10:30', act: '选股 → 买入',
+      hint: '9:25 竞价定名单，9:30 开盘后按开盘价买入一笔；10:30 之后不再开新仓' },
+    sell: { key: 'sell', label: '盘中观察', range: '10:30–15:30', act: '只卖不买',
+      hint: '不开新仓。昨日买入的持仓在此窗口兑现——回测 1239 笔显示尾盘卖优于开盘卖，14:50 前后处理' },
+    review: { key: 'review', label: '盘后复盘', range: '15:30–次日 9:15', act: '复盘 → 备选',
+      hint: '复盘当日、筛明日候选；次日 9:15 竞价开始验证' },
+  };
+
+  /**
+   * 时段机 —— 窗口划分照教材，但成交口径按用户实际：
    *   用户做不到 9:24 挂单/9:25 撮合，最快 9:30 开盘后成交，且可能比开盘价稍高。
    *   → 9:15-9:25 竞价只用来「选股」（9:20 后量价才真实），不是成交窗口。
    *   → 真正的买入窗口 = 9:30-10:30，按开盘价买入（容忍小幅滑点）。
-   *   → 10:30 后不再开新仓，只做持仓管理。T+1 当日不卖。
+   *   → 10:30 后不再开新仓，进入卖出窗口（当日买入的仍不能卖，T+1）。
    *
    * 教材依据：庄主《集合竞价》9:20-9:25 量价真实；《短线市场三大定律》10 点前的板有溢价、
    *   物极必反（高潮不打板）；周期女王先判周期再出手。
+   *
+   * 卖出窗口 10:30–15:30 的额外依据（本机 240 日 1239 笔回测，2026-12-01）：
+   *   次日开盘相对前日收盘平均跳空 -0.226%，而卖出日盘中「收盘/开盘」平均 +0.369%，
+   *   → 开盘是卖出日最差的价格，尾盘更好。S/A/B/C/D 五个档位全部同向。
    */
   function phase(now) {
     var t = now || new Date();
     var d = t.getDay();
     var hms = t.getHours() * 10000 + t.getMinutes() * 100 + t.getSeconds();
+    var st = function (name) { return STAGE[name]; };
     if (d === 0 || d === 6) {
-      return { key: 'holiday', label: '周末休市', decisive: false, live: false, hint: '下一个交易日 9:30 开盘后再买' };
+      return { key: 'holiday', label: '周末休市', decisive: false, live: false, stage: st('review'), hint: '下一个交易日 9:30 开盘后再买' };
     }
-    if (hms < 91500) return { key: 'pre', label: '盘前', decisive: false, live: false, hint: '9:15 开始才有竞价数据（只用于选股），买入等 9:30 开盘' };
-    if (hms < 92000) return { key: 'auction_open', label: '竞价可撤单', decisive: false, live: true, hint: '9:15-9:20 可撤单，主力会诱多诱空，别当真' };
-    if (hms < 92500) return { key: 'auction_locked', label: '竞价锁单中', decisive: false, live: true, hint: '9:20-9:25 不可撤单，量价才真实——这段只用来选股，不是成交窗口' };
+    if (hms < 91500) return { key: 'pre', label: '盘前', decisive: false, live: false, stage: st('review'), hint: '9:15 开始才有竞价数据（只用于选股），买入等 9:30 开盘' };
+    if (hms < 92000) return { key: 'auction_open', label: '竞价可撤单', decisive: false, live: true, stage: st('buy'), hint: '9:15-9:20 可撤单，主力会诱多诱空，别当真' };
+    if (hms < 92500) return { key: 'auction_locked', label: '竞价锁单中', decisive: false, live: true, stage: st('buy'), hint: '9:20-9:25 不可撤单，量价才真实——这段只用来选股，不是成交窗口' };
     // 9:25-9:30：竞价结果已出、选股名单已定（结论可以给），但还不能成交。
     // 所以 decisive=true（结论确定），文案强调 9:30 开盘才下单。
-    if (hms < 93000) return { key: 'auction_done', label: '竞价已定 · 等开盘', decisive: true, live: true, hint: '9:25 竞价出结果，名单已定；9:30 开盘后按开盘价买入（还差几分钟，别急）' };
-    if (hms < 103000) return { key: 'early', label: '开盘买入窗口', decisive: true, live: true, hint: '9:30-10:30 按开盘价买入一笔（开盘价 -0.5%~+1%，容忍小幅滑点）' };
-    if (hms < 113000) return { key: 'trade', label: '盘中·不开新仓', decisive: true, live: true, hint: '10:30 后不再开新仓，只做持仓管理；当日无论涨跌都不卖（T+1）' };
-    if (hms < 130000) return { key: 'noon', label: '午间休市', decisive: true, live: false, hint: '13:00 开盘后仍只做持仓管理，不开新仓' };
-    if (hms < 150000) return { key: 'afternoon', label: '午后·持仓管理', decisive: true, live: true, hint: '不开新仓；盯止损线，跌破次日开盘执行线离场' };
-    if (hms < 153000) return { key: 'closed', label: '已收盘', decisive: true, live: false, hint: '今天结束了，明天 9:30 开盘后再买' };
-    return { key: 'after', label: '盘后', decisive: true, live: false, hint: '今天结束了，明天 9:30 开盘后再买' };
+    if (hms < 93000) return { key: 'auction_done', label: '竞价已定 · 等开盘', decisive: true, live: true, stage: st('buy'), hint: '9:25 竞价出结果，名单已定；9:30 开盘后按开盘价买入（还差几分钟，别急）' };
+    if (hms < 103000) return { key: 'early', label: '开盘买入窗口', decisive: true, live: true, stage: st('buy'), hint: '9:30-10:30 按开盘价买入一笔（开盘价 -0.5%~+1%，容忍小幅滑点）' };
+    if (hms < 113000) return { key: 'trade', label: '盘中·只卖不买', decisive: true, live: true, stage: st('sell'), hint: '10:30 后不再开新仓。持仓等卖出窗口，别急着按开盘价甩——尾盘通常更好' };
+    if (hms < 130000) return { key: 'noon', label: '午间休市', decisive: true, live: false, stage: st('sell'), hint: '13:00 继续只做卖出，不开新仓' };
+    if (hms < 143000) return { key: 'afternoon', label: '午后 · 只卖不买', decisive: true, live: true, stage: st('sell'), hint: '不开新仓；持仓留到 14:50 前后处理，别急着甩' };
+    if (hms < 150000) return { key: 'tail', label: '尾盘卖出窗口', decisive: true, live: true, stage: st('sell'), hint: '现在处理持仓：14:50 前后兑现（回测 1239 笔：尾盘卖比开盘卖平均多 0.30 个点）' };
+    if (hms < 153000) return { key: 'closed', label: '已收盘', decisive: true, live: false, stage: st('review'), hint: '今天结束了，明天 9:30 开盘后再买' };
+    return { key: 'after', label: '盘后复盘', decisive: true, live: false, stage: st('review'), hint: '复盘当日、筛明日候选；次日 9:15 竞价开始验证' };
   }
+
+  /** 当前大阶段（buy / sell / review），给页面顶部时段条用 */
+  function stageOf(now) { return phase(now).stage; }
 
   /** 当前时段是不是「买入窗口」（9:30-10:30） */
   function isBuyWindow(ph) {
@@ -159,7 +186,7 @@
     // 过了 10:30，临时起意买进去都不叫「买点」，叫追涨。
     if (ph) {
       var k = ph.key;
-      if (k === 'trade' || k === 'afternoon' || k === 'closed' || k === 'after' || k === 'noon') {
+      if (k === 'trade' || k === 'noon' || k === 'afternoon' || k === 'tail' || k === 'closed' || k === 'after') {
         return out('offwindow', 'gray', '买点窗口已过',
           '今天买点是 9:30–10:30（按开盘价买）；10:30 后只做持仓管理，现在买不叫买点，明天再来');
       }

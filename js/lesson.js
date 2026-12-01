@@ -14,7 +14,7 @@
 (function (global) {
   'use strict';
 
-  var state = { data: null, loading: false, error: null, group: 'all' };
+  var state = { data: null, rules: null, loading: false, error: null, group: 'all', mode: 'cases' };
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -39,6 +39,88 @@
     t1_close: '次日收盘卖出',
     wait_next: '待次日数据结算',
   };
+
+  /* ---------- 本机回测验证（第二步：把教材规则逐条拿数据验） ----------
+   * 数据来源 data/kb-rule-validation.json，由 server/kb_validate_rules.js 生成。
+   * 四档判定是写死的门槛（n≥100 且 |t|≥1.6），不是拍脑袋：
+   *   样本不够或统计不显著的一律「部分成立」，绝不硬说有效。 */
+  var VERDICT = {
+    verified: { cls: 'lb-ok', txt: '✅ 本机有效' },
+    refuted: { cls: 'lb-bad', txt: '❌ 本机反向' },
+    partial: { cls: 'lb-part', txt: '◐ 部分成立' },
+    noData: { cls: 'lb-nodata', txt: '— 无法验证' },
+  };
+
+  function pctCls(v) { return v == null ? '' : (v > 0 ? 'ls-up' : (v < 0 ? 'ls-down' : '')); }
+  function pctTxt(v) { return v == null ? '—' : ((v > 0 ? '+' : '') + v + '%'); }
+
+  /** 把 detail 数组渲染成小表；卖出口径那张是「开盘 vs 尾盘」两列对照 */
+  function renderDetail(rule) {
+    var rows = rule.detail || [];
+    if (!rows.length) return '';
+    var isCompare = rows[0] && rows[0].openMean !== undefined &&
+      rows[0].closeMean !== undefined && rows[0].mean === undefined;
+
+    var head, body;
+    if (isCompare) {
+      head = '<tr><th>档位</th><th>笔数</th><th>开盘卖</th><th>尾盘卖</th><th>差</th></tr>';
+      body = rows.map(function (r) {
+        return '<tr><td>' + esc(r.band || r.grade) + '</td>' +
+          '<td>' + (r.n == null ? '—' : r.n) + '</td>' +
+          '<td class="' + pctCls(r.openMean) + '">' + pctTxt(r.openMean) + '</td>' +
+          '<td class="' + pctCls(r.closeMean) + '">' + pctTxt(r.closeMean) + '</td>' +
+          '<td class="' + pctCls(r.edge) + '">' + (r.edge == null ? '—' : (r.edge > 0 ? '+' : '') + r.edge + 'pct') + '</td></tr>';
+      }).join('');
+    } else {
+      head = '<tr><th>分档</th><th>笔数</th><th>均值</th><th>胜率</th><th>t 值</th></tr>';
+      body = rows.map(function (r) {
+        return '<tr><td>' + esc(r.band) + '</td>' +
+          '<td>' + (r.n == null || r.n === 0 ? '—' : r.n) + '</td>' +
+          '<td class="' + pctCls(r.mean) + '">' + pctTxt(r.mean) + '</td>' +
+          '<td>' + (r.winRate == null ? '—' : r.winRate + '%') + '</td>' +
+          '<td>' + (r.t == null ? '—' : r.t) + '</td></tr>';
+      }).join('');
+    }
+    return '<div class="ls-tblwrap"><table class="ls-tbl">' + head + body + '</table></div>';
+  }
+
+  function renderRule(r) {
+    var v = VERDICT[r.verdict] || VERDICT.partial;
+    return '' +
+      '<div class="ls-card ls-rule">' +
+        '<div class="ls-card-head">' +
+          '<div class="ls-title">' + esc(r.title) + '<span class="ls-badge ' + v.cls + '">' + v.txt + '</span></div>' +
+        '</div>' +
+        '<div class="ls-meta">' +
+          '<div class="ls-meta-item"><i>教材主张</i>' + fmt(r.claim) +
+            (r.src ? '<br><span class="ls-src">出处：' + esc(r.src) + '</span>' : '') + '</div>' +
+        '</div>' +
+        renderDetail(r) +
+        (r.note ? '<div class="ls-statnote">📐 ' + fmt(r.note) + '</div>' : '') +
+      '</div>';
+  }
+
+  function renderRules() {
+    var d = state.rules;
+    if (!d) return '<div class="ls-loading">正在读取验证结果…</div>';
+    var c = d.counts;
+    var sum = '' +
+      '<div class="ls-summary">' +
+        '<div class="ls-sum-item"><b>' + c.total + '</b><span>已验规则</span></div>' +
+        '<div class="ls-sum-item ls-ok"><b>' + c.verified + '</b><span>本机有效</span></div>' +
+        '<div class="ls-sum-item ls-bad"><b>' + c.refuted + '</b><span>本机反向</span></div>' +
+        '<div class="ls-sum-item"><b>' + c.partial + '</b><span>部分成立</span></div>' +
+        '<div class="ls-sum-item ls-mute"><b>' + c.noData + '</b><span>无数据可验</span></div>' +
+        '<div class="ls-sum-note">' + esc(d.note) + '</div>' +
+      '</div>';
+    var body = (d.rules || []).map(renderRule).join('');
+    return sum + body +
+      '<div class="ls-foot">' +
+        '判定门槛写死在脚本里：n≥100 且 |t|≥1.6 才给「有效 / 反向」，其余一律「部分成立」。<br>' +
+        '「无法验证」不是否定教材，是本机缺字段（板块归属、竞价换手、分钟 K、逐笔笔数）——' +
+        '这七条要等数据补齐，不猜结论。' +
+      '</div>';
+  }
 
   /* ---------- 单个案例 ---------- */
   function renderCase(c, idx) {
@@ -223,11 +305,24 @@
       }).join('');
     }
 
-    box.innerHTML = sum + tabs + body + '' +
+    var modeBar = '<div class="ls-mode">' +
+      '<span class="ls-mode-item' + (state.mode === 'cases' ? ' on' : '') + '" data-lm="cases">📚 场景案例</span>' +
+      '<span class="ls-mode-item' + (state.mode === 'rules' ? ' on' : '') + '" data-lm="rules">🔬 本机回测验证</span>' +
+    '</div>';
+
+    if (state.mode === 'rules') {
+      box.innerHTML = modeBar + renderRules();
+      var meta0 = document.getElementById('lessonMeta');
+      if (meta0 && state.rules) meta0.textContent = '验证于 ' + state.rules.generatedAt;
+      return;
+    }
+
+    box.innerHTML = modeBar + sum + tabs + body + '' +
       '<div class="ls-foot">' +
         '案例全部来自真实历史行情，按线上引擎打分后复现 T+1 执行，不是模拟编造，也不是某个人的实际成交单。' +
         '收益已扣双边 0.15% 成本。<br>' +
         '教材给边界，回测给最优档 —— 两者冲突时以回测为准，冲突项已在卡片里逐条标明。' +
+        '想看每条教材规则在本机数据上到底成立不成立，切到「本机回测验证」。' +
       '</div>';
 
     var meta = document.getElementById('lessonMeta');
@@ -235,21 +330,29 @@
   }
 
   /* ---------- 加载 ---------- */
+  function getJson(url) {
+    return fetch(url + '?t=' + Date.now()).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  }
+
   function load(force) {
     if (state.data && !force) return Promise.resolve(state.data);
     state.loading = true;
     state.error = null;
     render();
-    return fetch('data/lesson-cases.json?t=' + Date.now())
-      .then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      })
-      .then(function (d) {
-        state.data = d;
+    // 两份数据并行拉：场景案例是主内容，规则验证是附件——附件失败不影响主内容。
+    return Promise.all([
+      getJson('data/lesson-cases.json'),
+      getJson('data/kb-rule-validation.json').catch(function () { return null; }),
+    ])
+      .then(function (arr) {
+        state.data = arr[0];
+        state.rules = arr[1];
         state.loading = false;
         render();
-        return d;
+        return arr[0];
       })
       .catch(function (e) {
         state.loading = false;
@@ -264,6 +367,12 @@
     if (!box || box.dataset.bound === '1') return;
     box.dataset.bound = '1';
     box.addEventListener('click', function (e) {
+      var m = e.target.closest('[data-lm]');
+      if (m) {
+        state.mode = m.dataset.lm;
+        render();
+        return;
+      }
       var t = e.target.closest('[data-lg]');
       if (!t) return;
       state.group = t.dataset.lg;
