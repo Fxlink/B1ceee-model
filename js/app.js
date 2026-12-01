@@ -237,6 +237,7 @@ async function init() {
   // 竞价窗口内 loadToday() 已经包含 /api/auction，不再单独预取，避免同一个接口取两次。
   startTodayLoop();
   startStageLoop();
+  startMarketLoop();
   startTailLoop();
   if (state.activeView === 'today' || state.activeView === 'dashboard') loadToday();
   if (state.activeView === 'tailboard') loadTailboard();
@@ -702,8 +703,15 @@ function render() {
 
 function renderHeader() {
   const m = state.marketCtx;
-  document.getElementById('marketRegime').textContent = m.regime;
-  document.getElementById('marketRegimeDesc').textContent = m.regimeDesc;
+  // 顶栏同时给两层：周期阶段（该不该出手、几成仓）+ 风格四档（做哪种票）。
+  // 只写四档时，用户看不出「弱势调整」是刚开始还是已经跌了一个月。
+  const c = state.cycleResult;
+  const regimeText = c ? `${c.name} · ${m.regime}` : m.regime;
+  const regimeDesc = c
+    ? `${c.positionPct}% 仓位 · ${m.regimeDesc}`
+    : m.regimeDesc;
+  document.getElementById('marketRegime').textContent = regimeText;
+  document.getElementById('marketRegimeDesc').textContent = regimeDesc;
   // 日期优先用「实时行情时间」（最新），快照 tradeDate 是静态的、可能停在旧交易日
   let date = '';
   const rt = state.realtimeQuotes || {};
@@ -717,6 +725,11 @@ function renderHeader() {
       if (m) date = m[1] + '-' + m[2] + '-' + m[3] + ' ' + m[4] + ':' + m[5];
       else date = t;
     }
+  }
+  if (!date) {
+    // 9:15 盘前腾讯还没行情时间，快照 meta 停在上个交易日 —— 优先用当日实时数据的日期
+    const cdd = state.cycleData && state.cycleData.date;
+    if (cdd && cdd.length === 8) date = cdd.slice(0, 4) + '-' + cdd.slice(4, 6) + '-' + cdd.slice(6, 8) + '（实时）';
   }
   if (!date) date = (state.snapshot && state.snapshot.meta && state.snapshot.meta.tradeDate)
     || (state.snapshot && state.snapshot.meta && state.snapshot.meta.generatedAt) || '';
@@ -1285,6 +1298,45 @@ function startStageLoop() {
   if (state.stageTimer) clearInterval(state.stageTimer);
   renderStageBar();
   state.stageTimer = setInterval(renderStageBar, 1000);
+}
+
+/* ============ 交易日实时刷新（9:15 起整个界面切到当天数据） ============
+ * 2026-12-01 用户要求：9:15 打开就该是今天这个交易日的实时数据，不能再看到昨天的池子。
+ * 三件事：
+ *   1) 日切——页面跨日开着时，到点自动整体换到新交易日（不要手动刷新）
+ *   2) 9:10–15:05 每 90 秒重拉周期数据（当日涨停/炸板池在盘中会长出来）
+ *   3) 短线池每 3 分钟重拉（池子来源是昨日涨停+炸板，成交额会变，但不必更勤）
+ * 竞价（9:15–9:25）本身由 loadToday() 的 10 秒节奏负责，这里不重复拉。 */
+function startMarketLoop() {
+  if (state.marketTimer) clearInterval(state.marketTimer);
+  state.marketTimer = setInterval(marketTick, 30000);
+  marketTick();
+}
+
+function marketTick() {
+  const now = new Date();
+  const dayKey = '' + now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate());
+  const hm = now.getHours() * 100 + now.getMinutes();
+  const weekday = now.getDay() >= 1 && now.getDay() <= 5;
+  const inWindow = weekday && hm >= 910 && hm <= 1535;
+
+  // 日切：从旧交易日跨到新交易日，整页数据必须重新取
+  if (state.dayKey !== dayKey) {
+    const hadDay = !!state.dayKey;
+    state.dayKey = dayKey;
+    if (hadDay && weekday && hm >= 900) {
+      loadDragonPool();
+      loadCycle();
+      if (state.activeView === 'today' || state.activeView === 'dashboard') loadToday();
+      if (state.activeView === 'tailboard') loadTailboard();
+    }
+    return;
+  }
+
+  if (!inWindow || document.hidden) return;
+  const nowMs = Date.now();
+  if (nowMs - (state.lastCycleAt || 0) > 90000) loadCycle();
+  if (nowMs - (state.lastDragonAt || 0) > 180000) loadDragonPool();
 }
 
 /* ============ 视图1：仪表盘 ============ */
@@ -2079,6 +2131,7 @@ async function loadDragonPool() {
     state.dragonResult = null;
   } finally {
     state.dragonLoading = false;
+    state.lastDragonAt = Date.now();
     if (btn) { btn.disabled = false; btn.textContent = '刷新数据'; }
     if (state.activeView === 'recommend') render();
   }
@@ -2096,8 +2149,14 @@ async function loadCycle() {
     const j = await r.json();
     if (!j.ok) throw new Error(j.error || '接口返回失败');
     state.cycleData = j.data;
-    state.cycleResult = (window.CYCLE && j.data && j.data.today)
-      ? CYCLE.judgeCycle(j.data.today, j.data.history, { prevPhase: state.cycleResult ? state.cycleResult.phase : null })
+    // 判定用 base（最后一根完整交易日收盘）：9:15~15:00 当日池是残缺的，
+    // 拿它判周期会永远判成冰点。today 只用于展示「今天实时跑到哪」
+    const judgeOn = (j.data && (j.data.base || j.data.today)) || null;
+    state.cycleResult = (window.CYCLE && judgeOn)
+      ? CYCLE.judgeCycle(judgeOn, j.data.history, {
+          prevPhase: state.cycleResult ? state.cycleResult.phase : null,
+          dataGap: (j.data.historyGap || j.data.staleGap) || null
+        })
       : null;
     state.cycleError = null;
   } catch (e) {
@@ -2105,7 +2164,8 @@ async function loadCycle() {
     state.cycleResult = null;
   } finally {
     state.cycleLoading = false;
-    if (state.activeView === 'recommend' || state.activeView === 'dashboard') render();
+    state.lastCycleAt = Date.now();
+    if (state.activeView === 'recommend' || state.activeView === 'dashboard' || state.activeView === 'market') render();
   }
 }
 
@@ -2188,16 +2248,16 @@ function renderDragonWarnings(r) {
  * 涨停 146 家的第一天：四档会判「进攻 60-80%」，阶段机判「运化 3 成」。
  * 后者才是教材口径——没走出连续验证之前，那不是确认攻击。
  */
-function renderDragonCycle() {
-  const host = document.getElementById('dragonCycle');
-  if (!host) return;
-  const c = state.cycleResult;
-
+/**
+ * 周期卡 HTML —— 抽成纯函数，仪表盘、龙头页、市场风格页共用同一份渲染。
+ * 之前市场风格页只有「强势普涨/弱势调整」四档，用户看不出处在轮回哪一段，
+ * 而四档是「今天有多强」的截面，不是「该不该出手」的定位，必须两套并存讲清楚。
+ */
+function cycleCardHtml(c) {
   if (!c) {
-    host.innerHTML = state.cycleLoading
+    return state.cycleLoading
       ? '<div class="cyc-card cyc-loading">正在计算周期阶段…</div>'
       : (state.cycleError ? `<div class="cyc-card cyc-loading">${escHtml(state.cycleError)}</div>` : '');
-    return;
   }
 
   const cls = 'cyc-' + c.phase;
@@ -2214,7 +2274,42 @@ function renderDragonCycle() {
     </div>`;
   }).join('');
 
-  host.innerHTML = `
+  // 数据缺口：情绪序列缺交易日时，"昨日环比"跨天比，方向会判反，必须显式说明。
+  // 只有 historyGap（序列中间缺）才走这里；基准落后（staleGap）由下面的 staleHtml 说，
+  // 两者不能同时渲染，否则同一件事讲两遍、还会出现「undefined 家」。
+  const gap = (c.dataGap && c.dataGap.prevDate) ? c.dataGap : null;
+  const gapHtml = gap ? `
+    <div class="cyc-gap">
+      <b>⚠ 情绪序列缺 ${gap.days} 个交易日</b>（${gap.from} ~ ${gap.to}），
+      引擎看到的「上一天」其实是 ${gap.prevDate}${gap.prevLimitUp != null ? ' 的 ' + gap.prevLimitUp + ' 家' : ''}，
+      不是真正的昨日。上面所有「环比」数字都跨了缺口，只能当趋势参考，不能当真实环比。
+      <em>补法：每个交易日收盘后跑一次 <code>python3 server/build_sentiment_history.py</code>（东财历史涨停池不可回溯，实测同一天换 pagesize 会返回 75~403 个不同代码，不能拿来补）。</em>
+    </div>` : '';
+
+  // 基准日条：判定用的是哪一天的收盘，今天实时跑到哪，必须写在卡上，
+  // 否则 9:15 看到「涨停 146 家」会以为是今天
+  const cd = state.cycleData || {};
+  const asOf = cd.asOf || (c.metrics && c.metrics.date) || '';
+  const live = cd.live || null;
+  const nowZt = live && live.limitUp != null ? live.limitUp : null;
+  const asOfTxt = asOf ? `${asOf.slice(0, 4)}-${asOf.slice(4, 6)}-${asOf.slice(6, 8)}` : '—';
+  const liveTxt = (cd.intraday && nowZt != null)
+    ? `今日实时 ${nowZt} 家（未收盘，只作观察）`
+    : (live && live.date === asOf ? '已收盘，判定即当日' : '');
+  const asOfHtml = `
+    <div class="cyc-asof">
+      <span>判定基准：<b>${asOfTxt} 收盘</b></span>
+      ${liveTxt ? `<span class="cyc-live">${escHtml(liveTxt)}</span>` : ''}
+    </div>`;
+  const staleGap = cd.staleGap || null;
+  const staleHtml = (staleGap && staleGap.days > 0) ? `
+    <div class="cyc-gap">
+      <b>⚠ 判定基准停在 ${staleGap.baseDate}，落后 ${staleGap.days} 个交易日</b>
+      收盘情绪没写进 data/sentiment-history.json（缺 ${staleGap.from} ~ ${staleGap.to}），
+      上面的阶段与仓位是拿那天的市场判的，今天开盘后应当先跑一次补齐。
+    </div>` : '';
+
+  return `
   <div class="cyc-card ${cls}">
     <div class="cyc-head">
       <div class="cyc-title">
@@ -2230,9 +2325,13 @@ function renderDragonCycle() {
       </div>
     </div>
 
+    ${asOfHtml}
+    ${staleHtml}
+    ${gapHtml}
+
     <div class="cyc-bar-wrap">${bars}</div>
     <div class="cyc-bar-cap">
-      近 12 个交易日涨停家数（灰＝冰点 &lt;50 家，红框＝今日）
+      ${gap ? '近 12 条情绪记录（中间有缺口，<b>不是连续交易日</b>）' : '近 12 个交易日涨停家数（灰＝冰点 &lt;50 家，红框＝今日）'}
       ${c.iceStreak ? `<b class="cyc-ice">连续冰点 ${c.iceStreak} 日</b>` : ''}
     </div>
 
@@ -2261,6 +2360,12 @@ function renderDragonCycle() {
       <span class="cyc-cite">教材依据：${escHtml(c.citation || '')}</span>
     </div>
   </div>`;
+}
+
+function renderDragonCycle() {
+  const host = document.getElementById('dragonCycle');
+  if (!host) return;
+  host.innerHTML = cycleCardHtml(state.cycleResult);
 }
 
 /** 档位卡：先回答"今天该不该出手" */
@@ -2496,7 +2601,23 @@ function renderDragonFoot(r) {
 
 function renderMarket() {
   const m = state.marketCtx;
+  const cyc = state.cycleResult;
+  const cycTag = cyc ? `${cyc.emoji} ${cyc.name} · ${cyc.season}` : (state.cycleLoading ? '计算中…' : '未就绪');
   document.getElementById('marketDetail').innerHTML = `
+    <div class="mk-sec-head">
+      <div>
+        <h3>当前周期定位 <span class="mk-sec-tag">${escHtml(cycTag)}</span></h3>
+        <p>情绪轮回走到哪一段 —— 它决定<b>今天能不能出手、给几成仓</b>。这一层比下面的四档重要：阶段错了，选股再准也是逆着走。</p>
+      </div>
+    </div>
+    ${cycleCardHtml(cyc)}
+
+    <div class="mk-sec-head">
+      <div>
+        <h3>市场风格四档 <span class="mk-sec-tag">${escHtml(m.regime)}</span></h3>
+        <p>截面上「今天有多强」—— 它决定<b>做哪种票</b>：普涨做扩散、结构性只做主线、弱势只做超跌反抽。和周期定位一起看，不要单看一个。</p>
+      </div>
+    </div>
     <div class="market-hero">
       <div class="mh-regime">${m.regime}</div>
       <div class="mh-desc">${m.regimeDesc}</div>
