@@ -691,6 +691,8 @@ function render() {
   else if (state.activeView === 'recommend') renderRecommend();
   else if (state.activeView === 'publish') renderPublish();
   else if (state.activeView === 'market') renderMarket();
+  // 战法学习：案例库是静态文件，进页面才拉一次，不占首屏
+  else if (state.activeView === 'lesson') { if (window.LESSON) window.LESSON.init(); }
   document.getElementById('view-' + state.activeView)?.classList.add('visible');
   document.querySelectorAll('.view').forEach(v => {
     if (v.id !== 'view-' + state.activeView) v.classList.remove('visible');
