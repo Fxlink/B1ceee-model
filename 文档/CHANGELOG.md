@@ -8,6 +8,32 @@
 
 9:25 取数时点修正 + 界面接当天实时 + 执行卡闸门重写
 
+## v1.14.20 · 2026-12-01
+
+**主题：整页接当天数据 —— 行情快照日更（原来仪表盘/选股一直在用 11-23 的旧快照）**
+
+### 1. 根因：`fetch_kline` 打的是已经不通的域名
+
+- `fetch_kline()` 用 `web.ifzq.gtimg.cn`，实测批量请求返回 501 / 空数组（`_minute_first` 早就注释过这一点并改了 host，日K 这条没改）。
+- 改为 `ifzq.gtimg.cn` 优先、`web.ifzq` 兜底。修完实测 300308 能取到 241 根，最后一根 2026-12-01。
+
+### 2. 快照日更（`server/tdx_bridge.py`）
+
+- 新增 `build_snapshot()`：按快照里现有 21 只重拉行情（`fetch_quotes`）+ 240 根前复权日K（6 线程并发），原子写回 `data/market-snapshot.json`，`tradeDate` 取最新一根K的日期；只动行情与K线，`sector / fundFlow / pb / roe` 等人工字段保持不动。
+- 新增 `_snapshot_daily_loop()` 后台线程：工作日 9:10–9:40 盘前检查一次（补昨天没跑成的）、15:32–17:00 收盘后写当日。
+- 新增 `GET /api/snapshot/refresh?reason=`，同一天内重复调用直接返回「今日已更新」（`reason=force` 可强制）。
+- 本次实跑：快照 `tradeDate` 从 **2026-11-23 变成 2026-12-01**，21 只全部换成当日价，K 线 240 根。
+
+### 3. 前端（`js/app.js`）
+
+- 新增 `reloadSnapshot()`：调刷新接口 → 重读快照 → `rebuild()` → `render()`，仪表盘/市场风格/选股评分一起换到当天。
+- `marketTick` 里两处触发：跨日时调一次；页面开着但快照还停在旧交易日时，每天兜底调一次（用 `state.snapTried` 防重）。
+- 至此 9:15 打开的界面：竞价（10 秒）、周期（90 秒）、短线池（3 分钟）、快照/选股（跨日与盘前）全部是当天数据。
+
+### 4. 测试
+
+`test_cycle / test_kb_rules(28) / test_lesson(20) / test_auction_render / test_dragon_render / test_watchfill / test_portfolio` 全绿。
+
 ## v1.14.19 · 2026-12-01
 
 **主题：修掉 9:25 用当日快照判周期的 bug（线上一直判冰点），界面 9:15 起全量接当天实时，执行卡闸门条款按昨日口径重写**

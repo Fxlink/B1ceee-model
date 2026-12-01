@@ -1313,6 +1313,40 @@ function startMarketLoop() {
   marketTick();
 }
 
+/**
+ * 重拉行情快照（仪表盘 / 市场风格 / 选股评分都建立在它上面）。
+ * 快照原本是静态文件，长期停在 11-23，整个界面等于在看六天前的行情。
+ * 服务端 /api/snapshot/refresh 用现有清单重拉 20 只的行情与日K，这里再重新读文件。
+ */
+async function reloadSnapshot(reason) {
+  if (state.snapLoading) return;
+  state.snapLoading = true;
+  try {
+    const r = await fetch('api/snapshot/refresh?reason=' + encodeURIComponent(reason || 'day') + '&t=' + Date.now());
+    const j = await r.json();
+    if (!j.ok) console.warn('快照刷新失败：', j.msg || '');
+  } catch (e) {
+    console.warn('快照刷新请求失败', e);
+  }
+  try {
+    const resp = await fetch('data/market-snapshot.json?t=' + Date.now());
+    if (resp.ok) {
+      state.snapshot = await resp.json();
+      rebuild();
+      render();
+    }
+  } catch (e) {
+    console.warn('快照重新读取失败', e);
+  } finally {
+    state.snapLoading = false;
+  }
+}
+
+function todayIso() {
+  const d = new Date();
+  return '' + d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+}
+
 function marketTick() {
   const now = new Date();
   const dayKey = '' + now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate());
@@ -1324,13 +1358,24 @@ function marketTick() {
   if (state.dayKey !== dayKey) {
     const hadDay = !!state.dayKey;
     state.dayKey = dayKey;
-    if (hadDay && weekday && hm >= 900) {
-      loadDragonPool();
-      loadCycle();
-      if (state.activeView === 'today' || state.activeView === 'dashboard') loadToday();
-      if (state.activeView === 'tailboard') loadTailboard();
+    if (weekday && hm >= 900) {
+      if (hadDay) {
+        loadDragonPool();
+        loadCycle();
+        if (state.activeView === 'today' || state.activeView === 'dashboard') loadToday();
+        if (state.activeView === 'tailboard') loadTailboard();
+      }
+      reloadSnapshot(hadDay ? 'day' : 'stale');
+      state.snapTried = dayKey;
     }
     return;
+  }
+
+  // 兜底：页面开着但快照还停在旧交易日（服务刚重启/昨天没收盘）→ 每天只拉一次
+  const td = state.snapshot && state.snapshot.meta && state.snapshot.meta.tradeDate;
+  if (weekday && hm >= 910 && td && td !== todayIso() && state.snapTried !== dayKey) {
+    state.snapTried = dayKey;
+    reloadSnapshot('stale');
   }
 
   if (!inWindow || document.hidden) return;
