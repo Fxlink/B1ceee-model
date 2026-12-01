@@ -127,10 +127,14 @@ try {
   const appCode = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
   vm.runInContext(appCode, sandbox, { filename: 'js/app.js' });
   const html = sandbox.renderExecutionPlan(result.rows[0].executionPlan, '601188');
+  // 涨停价不要写死数字：它随快照的 preClose 变化（曾写死 5.07，快照一刷新就假崩）。
+  // 改成从执行单自己的「涨停价」卡里取期望值，只校验渲染有没有把它印出来。
+  const luCard = (result.rows[0].executionPlan.prices || []).find(p => /涨停/.test(p.label));
+  const luVal = luCard ? String(luCard.value).replace(/\s*元\s*$/, '').trim() : '';
   const checks = [
     ['标题', html.includes('次日(T+1)操作执行单')],
     ['成本3位', html.includes('4.615')],
-    ['涨停价', html.includes('5.07')],
+    ['涨停价', luVal !== '' && html.includes(luVal)],
     ['10:30硬阈值', html.includes('10:30')],
     ['具体股数', html.includes('19,500')],
     ['时间轴条目', (html.match(/ep-tl level-/g) || []).length === 8],
