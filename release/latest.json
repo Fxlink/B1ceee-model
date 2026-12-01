@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "1.14.19",
-  "package": "xiaobing-v1.14.19.zip",
-  "package_sha256": "9f306bd0da1252461a6ea424381f52e88eb95f28101e1805af22f939eff2e2c7",
-  "published_at": "2026-12-01T14:34:04",
-  "note": "9:25 取数时点修正（判定改用上一交易日收盘）+ 界面 9:15 起接当天实时 + 执行卡闸门按昨日口径重写"
+  "version": "1.14.20",
+  "package": "xiaobing-v1.14.20.zip",
+  "package_sha256": "b31e7f744573a830f37cce868724960fb8dbb4f1a4d0258f9dd0d66a44a4006e",
+  "published_at": "2026-12-01T14:43:51",
+  "note": "快照日更 + fetch_kline 域名修复，整页接当天数据"
 }

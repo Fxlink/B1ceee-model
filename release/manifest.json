@@ -1,18 +1,18 @@
 {
   "product": "小冰模型",
-  "version": "1.14.19",
-  "package": "xiaobing-v1.14.19.zip",
-  "package_sha256": "9f306bd0da1252461a6ea424381f52e88eb95f28101e1805af22f939eff2e2c7",
-  "built_at": "2026-12-01T14:34:04",
-  "file_count": 484,
+  "version": "1.14.20",
+  "package": "xiaobing-v1.14.20.zip",
+  "package_sha256": "b31e7f744573a830f37cce868724960fb8dbb4f1a4d0258f9dd0d66a44a4006e",
+  "built_at": "2026-12-01T14:43:51",
+  "file_count": 485,
   "files": {
     ".github/workflows/release.yml": {
       "size": 1814,
       "sha256": "571284dcc6a5bb8444eb5a423877aab4af25d862c75b871e9689db749601f19e"
     },
     ".gitignore": {
-      "size": 1011,
-      "sha256": "8b5379adaff3e6fe9775e4258ac1fb9504b2e5e685e138c30f447512baa4db6b"
+      "size": 1225,
+      "sha256": "02483e32c61efcf1150a9064d829aa3381002da42e8ed72e309dde4df87adb04"
     },
     "README-部署.md": {
       "size": 7234,
@@ -20,15 +20,15 @@
     },
     "VERSION": {
       "size": 7,
-      "sha256": "f40f4340ce669f97648678989046a85087ce6d2203480cd5f66762e038087bd0"
+      "sha256": "4cc923dde10d2bf3a7fa01e03fee8cea6e07d4fc26dde6a49f2542e564228092"
     },
     "_fix_env_bat.py": {
       "size": 3360,
       "sha256": "0dd6bba377310f164e2e1217a14e1b4e2ddff0bd4af0f92f8651ef1c231d0b5d"
     },
     "_tmp_cyc.json": {
-      "size": 13533,
-      "sha256": "e432a05c5a0e170efe832f39ad8f4f91d299bfaaf2f3cf85eb181f870e39f005"
+      "size": 12825,
+      "sha256": "5099495f8cd9a1e45a0ed8b734db384bb3f2a03e58c0a3e75e5e6ba9b6b5bb8d"
     },
     "_tmp_k.json": {
       "size": 6419,
@@ -183,8 +183,8 @@
       "sha256": "4a1f5818789741b8dcd10f8e5bbb75e84dc73f11da43f0412978944ce88aa1c9"
     },
     "data/live/morning.jsonl": {
-      "size": 2109,
-      "sha256": "200a9ac22d449838c10643f37c8b77af56e907f597f1a5b45b5468403254be23"
+      "size": 2216,
+      "sha256": "47355cae9f46813c440a3938f2e53920d3453570533c2548592a891b1af7cef0"
     },
     "data/live/morning/2026-11-30.json": {
       "size": 6391,
@@ -192,7 +192,7 @@
     },
     "data/live/morning/2026-12-01.json": {
       "size": 9765,
-      "sha256": "fe4164ee8294653e390e6397a4e5f9e3491ecc4f3ac5956f5a1ae24c14ee297b"
+      "sha256": "4cbc912d109809b8806634935c366c9528af1b3142db369f75711d8f68dd6386"
     },
     "data/live/papersim.jsonl": {
       "size": 335475,
@@ -211,12 +211,12 @@
       "sha256": "a1fe814b65284237e7f5a3c572b3d76c8cbd91dcb00e265fcff8efe6acc0e68d"
     },
     "data/market-snapshot.json": {
-      "size": 608807,
-      "sha256": "23ddf572d22b84a272e308143cfba4089bb1b6bcaccdec5829a4e5fe1311f082"
+      "size": 678185,
+      "sha256": "d26e8395231bd7d9aea1381c56d34f555b52ddf4909deefb8315f4e34682e2c7"
     },
     "data/pool-cache.json": {
-      "size": 133374,
-      "sha256": "b852ad932fdd4c5fc99567115c868b8829a45295cdc9af7dade13992e972e61d"
+      "size": 342281,
+      "sha256": "dd9d55d809bb0cde76112aa7bbc889fae2903e73f630f83d3ee74822e0faddab"
     },
     "data/sentiment-history.json": {
       "size": 11097,
@@ -1223,8 +1223,8 @@
       "sha256": "69e609b8784fda71c2d52eec417fe310597c74cfc35dcb4271fa79e8c6c4d386"
     },
     "js/app.js": {
-      "size": 229830,
-      "sha256": "9db31c72c0a24b6bd03d0adb8009d9b52b84f5962b7d282daf99c0690170add8"
+      "size": 231472,
+      "sha256": "52511681c2a5e619729ddcb0aa849b726bc5e7438f28a862c3bc6e35b7aa5318"
     },
     "js/auction.js": {
       "size": 54077,
@@ -1251,8 +1251,8 @@
       "sha256": "d03479b38d4a1c38e8b56db4ffd9704f5b0db59e61cbe1eb9c010230d791fb65"
     },
     "js/cycle.js": {
-      "size": 21013,
-      "sha256": "3ff020c99e6653cba07b795e1626d1182ff9e6807a6509754c30a06a7c051f37"
+      "size": 21468,
+      "sha256": "815c936347755df7c9868653acaee0ffd40165f8b2bbb945412139796e500c89"
     },
     "js/dragonxuan.js": {
       "size": 26312,
@@ -1287,8 +1287,8 @@
       "sha256": "0eddb404f49c47a4ab9dddff6bb292a32adc1398d82cb7710e3c21d488d3aba0"
     },
     "js/portfolio.js": {
-      "size": 41973,
-      "sha256": "b24d9d13a605578ee69955ac2745c387717e0ec69ea769241387c5c7d6f99401"
+      "size": 43743,
+      "sha256": "d315cd9574641a1f3ed5412523fa39456d929a25bb2116b920c13e967a50c72c"
     },
     "js/realtime.js": {
       "size": 7002,
@@ -1451,8 +1451,8 @@
       "sha256": "8399a64dac5e023a61f54789c11623f523aa91e80739bf88780d1c51b263fd88"
     },
     "server/tdx_bridge.py": {
-      "size": 94889,
-      "sha256": "4a76e5f2806c0400e2ab122b2d121019135852aec15798301a5fe8e5c47ba991"
+      "size": 100610,
+      "sha256": "ec06828e20f2c7f740d17732a16b5dea8ff6f3703b68836761b8d5b0c8f16288"
     },
     "server/test_auction.js": {
       "size": 7513,
@@ -1485,6 +1485,10 @@
     "server/test_dragon_render.js": {
       "size": 3889,
       "sha256": "388e020413edb0bf78a7fce456e39c86d986d1393c5486ec4c0757c1cde980cc"
+    },
+    "server/test_holding_break.js": {
+      "size": 5306,
+      "sha256": "7c16d662c8298b98148392980dfca92fa8291d3e24673e300f6d861c1a9a959c"
     },
     "server/test_holding_quote.js": {
       "size": 6795,
@@ -1539,8 +1543,8 @@
       "sha256": "dcb075c32845322d24f278d1790bb1a68a1b73b5650c8b52cc044fadc00e5174"
     },
     "server/test_portfolio.js": {
-      "size": 7442,
-      "sha256": "266d9c84477ae7498dd6fc75c91447c7ca6800f8626077c1efc786f2aa2801e5"
+      "size": 7870,
+      "sha256": "750e552f7054a130bfab4cd8ff2e9c7a10b0686977db13ad17a805f3f174d362"
     },
     "server/test_prereq.js": {
       "size": 3955,
@@ -1691,8 +1695,8 @@
       "sha256": "aa169c5c969a97d810f37ff0bc8f19168996e32acb19c16ee0bb55ce11373193"
     },
     "文档/CHANGELOG.md": {
-      "size": 63793,
-      "sha256": "9a92b05af38dcbf5200d26fb09bfeb5fd9e57bc8617e913ce92eb6e5325addb5"
+      "size": 65743,
+      "sha256": "4dd2dff2d679e2b1d6bd762157ea4cd8b71451f007ffd8f6741bee8f9d83d514"
     },
     "文档/R35卖点体系本机验证.md": {
       "size": 5538,

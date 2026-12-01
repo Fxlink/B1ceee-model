@@ -116,24 +116,30 @@ def fetch_quotes(codes):
 
 
 def fetch_kline(code, setcode=None, n=120):
+    """前复权日K。主域名 web.ifzq 在批量请求下会 501/断连，优先 ifzq.gtimg.cn
+    （2026-12-01 实测：web.ifzq 全空，ifzq 正常 —— 快照日更因此一直没生效）。"""
     sym = tencent_symbol(code, setcode)
-    url = f'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={sym},day,,,{n},qfq'
-    try:
-        req = Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-        data = json.loads(urlopen(req, timeout=10).read().decode('utf-8'))
-        node = data['data'][sym]
-        rows = node.get('qfqday') or node.get('day') or []
-        out = []
-        for r in rows:
-            if len(r) < 6: continue
-            out.append({
-                'date': r[0], 'open': float(r[1]), 'close': float(r[2]),
-                'high': float(r[3]), 'low': float(r[4]), 'volume': float(r[5]),
-                'amount': float(r[5]) * float(r[2]) * 100  # 估算成交额
-            })
-        return out
-    except Exception:
-        return []
+    for host in ('ifzq.gtimg.cn', 'web.ifzq.gtimg.cn'):
+        url = f'https://{host}/appstock/app/fqkline/get?param={sym},day,,,{n},qfq'
+        try:
+            req = Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+            data = json.loads(urlopen(req, timeout=10).read().decode('utf-8'))
+            node = (data.get('data') or {}).get(sym) or {}
+            rows = node.get('qfqday') or node.get('day') or []
+            if not rows:
+                continue
+            out = []
+            for r in rows:
+                if len(r) < 6: continue
+                out.append({
+                    'date': r[0], 'open': float(r[1]), 'close': float(r[2]),
+                    'high': float(r[3]), 'low': float(r[4]), 'volume': float(r[5]),
+                    'amount': float(r[5]) * float(r[2]) * 100  # 估算成交额
+                })
+            return out
+        except Exception:
+            continue
+    return []
 
 
 # ---------- 通达信自选股联动 ----------
@@ -257,6 +263,101 @@ def get_snapshot():
         _snapshot_cache = json.load(open(CACHE_FILE, encoding='utf-8'))
         _snapshot_mtime = mtime
     return _snapshot_cache
+
+
+# ---------- 快照日更（2026-12-01：整个界面都要是当天数据） ----------
+# 背景：data/market-snapshot.json 是静态文件，长期停在 11-23，
+# 仪表盘/市场风格/选股评分全部建立在它上面 —— 9:15 打开看到的是六天前的行情。
+_SNAP_LOCK = threading.Lock()
+QUOTE_KEEP = ('price', 'preClose', 'open', 'high', 'low', 'volume', 'change', 'changePct',
+              'amount', 'turnoverRate', 'floatMv', 'totalMv', 'amplitude', 'pe', 'volumeRatio',
+              'limitUp', 'limitDown', 'time')
+
+
+def build_snapshot(reason='manual'):
+    """按现有股票清单重拉行情与日K，写回 market-snapshot.json。返回 (ok, 信息)。
+
+    只更新行情与K线，不动 sector/fundFlow/pb/roe 这些人工维护字段；
+    tradeDate 取所有K线里最新的那一根日期（盘前＝昨日收盘，盘后＝当日）。
+    """
+    global _snapshot_cache
+    if not _SNAP_LOCK.acquire(blocking=False):
+        return False, '正在刷新中'
+    try:
+        if not os.path.exists(CACHE_FILE):
+            return False, '快照文件不存在'
+        doc = json.load(open(CACHE_FILE, encoding='utf-8'))
+        stocks = doc.get('stocks') or []
+        if not stocks:
+            return False, '快照里没有股票'
+        pairs = [(s['code'], s.get('setcode') or ('1' if str(s['code'])[0] in '69' else '0'))
+                 for s in stocks]
+        q = fetch_quotes(pairs)
+        if isinstance(q, dict) and q.get('error'):
+            return False, '行情获取失败：%s' % q['error']
+
+        from concurrent.futures import ThreadPoolExecutor
+        def _kline(s):
+            try:
+                return s['code'], fetch_kline(s['code'], s.get('setcode'), 240)
+            except Exception:
+                return s['code'], []
+
+        with ThreadPoolExecutor(max_workers=6) as ex:
+            kls = dict(ex.map(_kline, stocks))
+
+        updated = 0
+        for s in stocks:
+            qq = q.get(str(s['code']))
+            if qq:
+                s.setdefault('quote', {})
+                for k in QUOTE_KEEP:
+                    if k in qq:
+                        s['quote'][k] = qq[k]
+                updated += 1
+            kk = kls.get(s['code']) or []
+            if len(kk) >= 60:
+                s['kline'] = kk[-240:]
+
+        dates = [s['kline'][-1]['date'] for s in stocks if s.get('kline')]
+        trade_date = max(dates) if dates else (doc.get('meta') or {}).get('tradeDate')
+        doc.setdefault('meta', {})
+        doc['meta']['generatedAt'] = time.strftime('%Y-%m-%dT%H:%M:%S+08:00')
+        doc['meta']['tradeDate'] = trade_date
+        doc['meta']['refreshReason'] = reason
+
+        tmp = CACHE_FILE + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(doc, f, ensure_ascii=False)
+        os.replace(tmp, CACHE_FILE)
+        _snapshot_cache = None
+        return True, '%s 更新 %d 只，tradeDate=%s' % (reason, updated, trade_date)
+    except Exception as e:
+        return False, '刷新失败：%s' % e
+    finally:
+        _SNAP_LOCK.release()
+
+
+def _snapshot_daily_loop():
+    """每天自动日更一次快照：盘前 9:10 检查（补上次没跑成的），收盘后 15:35 写当日。"""
+    last_run = ''
+    while True:
+        try:
+            now = time.localtime()
+            hm = now.tm_hour * 100 + now.tm_min
+            today = time.strftime('%Y%m%d', now)
+            weekday = now.tm_wday < 5
+            if weekday and (910 <= hm < 940 or 1532 <= hm < 1700):
+                snap = get_snapshot() or {}
+                td = ((snap.get('meta') or {}).get('tradeDate') or '').replace('-', '')
+                if td < today and last_run != today:
+                    ok, msg = build_snapshot('盘前自动' if hm < 1200 else '收盘后自动')
+                    print('[快照日更] %s %s' % ('成功' if ok else '失败', msg))
+                    if ok:
+                        last_run = today
+        except Exception as e:
+            print('[快照日更] 异常：%s' % e)
+        time.sleep(120)
 
 
 # ---------- HTTP 服务 ----------
@@ -2028,6 +2129,18 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 self._send({'ok': False, 'error': str(e)})
 
+        elif path == '/api/snapshot/refresh':
+            # 手动/定时重拉快照行情与日K（前端日切时也会调一次）
+            reason = q.get('reason', ['manual'])[0]
+            snap = get_snapshot() or {}
+            gen = (snap.get('meta') or {}).get('generatedAt') or ''
+            if reason != 'force' and gen[:10] == time.strftime('%Y-%m-%d'):
+                # 今天已经重拉过，别再重复打 20 只的行情+日K（盘前 tradeDate 本来就是昨日）
+                self._send({'ok': True, 'msg': '今日已更新，跳过', 'meta': snap.get('meta') or {}})
+            else:
+                ok, msg = build_snapshot(reason)
+                self._send({'ok': ok, 'msg': msg, 'meta': (get_snapshot() or {}).get('meta') or {}})
+
         elif path == '/api/live':
             # 实盘日志：后台采集器（server/live_record.js）写，这里只读
             # 只做转发，统计口径统一由 js/live.js 计算（页面与命令行同一份代码）
@@ -2158,6 +2271,12 @@ if __name__ == '__main__':
             print('采集器看门狗已启动（每 60 秒检查一次，缺了自动拉起）')
         except Exception as e:
             print('采集器看门狗启动失败：%s' % e)
+    # 快照日更：盘前 9:10 / 收盘后 15:35 各检查一次，保证页面看到的永远是最近交易日
+    try:
+        threading.Thread(target=_snapshot_daily_loop, daemon=True).start()
+        print('快照日更已启动（盘前 9:10 / 收盘后 15:35 自动重拉行情与日K）')
+    except Exception as e:
+        print('快照日更启动失败：%s' % e)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
