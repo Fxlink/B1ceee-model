@@ -248,8 +248,29 @@ function buildRealtimeAction(h, ctx) {
   }
 
   // ---- 实时行情判断（开盘后）----
+  // 0) 开盘即涨停 → 盘中炸板：本机硬证据，当天了结，不留隔夜（优先级最高）
+  //    回测（全市场 2509 只主板 × 240 日 K 线，2026-12-01）：
+  //      开盘顶一字但**收盘没封住** 469 笔 → 从当日收盘拿到次日开盘 −3.11%、胜率 17.1%、t=−17.61
+  //      同样顶一字但**收盘封住**  1628 笔 → +4.78%、胜率 75.2%、t=35.62
+  //    → 当日收盘卖比拖到次日开盘平均多拿 3.22 个点。「开盘强」本身没有预测力，封没封住才有。
+  //    ⚠️ 只用于「已持仓怎么处理」：开盘价=涨停价的票按开盘价根本买不到，
+  //       所以它不是买入信号（与 server/kb_validate_rules.js 第 18 条 open-limit-break 同源）。
+  const openPx = num(q.open, null);
+  const openAtLimit = openPx != null && up != null && openPx >= up - 0.011;
+  const brokenToday = openAtLimit && !isLimitUp && price != null && price < up - 0.011;
+  if (brokenToday) {
+    lines.push(`今天开盘就顶在涨停价 ${up} 元，现在 ${price} 元已经砸开——这是「强转弱」。`);
+    if (isTodayT1) {
+      action = '开盘炸板（今日不可卖，明日果断处理）'; level = 'danger';
+      lines.push('今日买入受 T+1 约束不可卖，明日开盘不留恋，按纪律直接离场。');
+    } else {
+      action = '炸板了结（不留隔夜）'; level = 'danger';
+      lines.push('本机 469 笔同类样本：炸板后拿到次日开盘平均 −3.11%，只有 17.1% 能高开；同样顶一字但收盘封住的 1628 笔是 +4.78%。');
+      lines.push('不要等 14:50 尾盘窗口——那条是给「开盘没顶一字」的票用的。现价直接了结，不留隔夜。');
+    }
+  }
   // 1) 封板：持有
-  if (isLimitUp) {
+  else if (isLimitUp) {
     if (isTodayT1) { action = '封板持有（今日不可卖）'; level = 'good'; }
     else { action = '封板持有'; level = 'good'; }
     lines.push(`现价 ${price != null ? price + ' 元' : ''} +${round(chg, 2)}% 封死涨停，资金认可，继续持有。`);
