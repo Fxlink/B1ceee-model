@@ -1,0 +1,1 @@
+检查发布流水线：push VERSION 触发 Actions 自动打包 + 回写 release/（开发机无 git 时的正道）
