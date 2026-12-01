@@ -39,3 +39,13 @@ server/server.conf
 
 # 知识库验证的中间产物（6.8MB 逐笔明细，可由 kb_build_samples.js 重建；结论文件 kb-rule-validation.json 才是入库的）
 data/kb-samples.json
+
+# 回测中间缓存目录（逐日行情缓存，可重建，体积大）
+data/_bt_cache/
+
+# 情绪历史备份（_save_senti_history 每次补写前留的副本）
+data/sentiment-history.json.bak
+
+# 根目录临时调试输出
+_tmp_*.json
+_tmp_*.js
