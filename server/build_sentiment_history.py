@@ -61,9 +61,17 @@ def build():
             hist.append(row)
 
     # 当日（东财）覆盖/追加
+    # 2026-12-01 口径修正：未收盘（15:05 前）不写当日 —— 盘中跑一次会把半天数据固化，
+    # 之后所有「昨日家数」都错。收盘后再跑，或用 tdx_bridge 的 15:30 自动补录。
+    if time.strftime('%H%M') < '1505':
+        print('未收盘（%s），本次只写历史池，不写入当日实时数据' % time.strftime('%H:%M'))
+        s = None
+    else:
+        s = None
     try:
-        import tdx_bridge as T
-        s = T.fetch_sentiment()
+        if s is None and time.strftime('%H%M') >= '1505':
+            import tdx_bridge as T
+            s = T.fetch_sentiment()
         today = {
             'date': s['date'],
             'limitUp': s['limitUp'],

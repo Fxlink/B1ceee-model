@@ -1,85 +1,7 @@
 {
- "generatedAt": "2026-11-23 19:40:03",
+ "generatedAt": "2026-12-01 14:32:21",
  "source": "ths+em",
  "history": [
-  {
-   "date": "20260918",
-   "limitUp": 77,
-   "maxBoards": 4,
-   "multiBoards": 11,
-   "brokenInPool": 37,
-   "avgSealYi": 0.69,
-   "sealRatio": 0.187,
-   "firstBoard": 66,
-   "highBoard": 4,
-   "source": "ths",
-   "iceStreak": 0
-  },
-  {
-   "date": "20260921",
-   "limitUp": 101,
-   "maxBoards": 5,
-   "multiBoards": 19,
-   "brokenInPool": 54,
-   "avgSealYi": 0.81,
-   "sealRatio": 1.966,
-   "firstBoard": 82,
-   "highBoard": 8,
-   "source": "ths",
-   "iceStreak": 0
-  },
-  {
-   "date": "20260922",
-   "limitUp": 62,
-   "maxBoards": 6,
-   "multiBoards": 22,
-   "brokenInPool": 33,
-   "avgSealYi": 1.08,
-   "sealRatio": 2.019,
-   "firstBoard": 40,
-   "highBoard": 7,
-   "source": "ths",
-   "iceStreak": 0
-  },
-  {
-   "date": "20260923",
-   "limitUp": 51,
-   "maxBoards": 4,
-   "multiBoards": 11,
-   "brokenInPool": 20,
-   "avgSealYi": 1.09,
-   "sealRatio": 1.417,
-   "firstBoard": 40,
-   "highBoard": 9,
-   "source": "ths",
-   "iceStreak": 0
-  },
-  {
-   "date": "20260924",
-   "limitUp": 51,
-   "maxBoards": 5,
-   "multiBoards": 13,
-   "brokenInPool": 27,
-   "avgSealYi": 1.08,
-   "sealRatio": 1.066,
-   "firstBoard": 38,
-   "highBoard": 5,
-   "source": "ths",
-   "iceStreak": 0
-  },
-  {
-   "date": "20260928",
-   "limitUp": 33,
-   "maxBoards": 5,
-   "multiBoards": 6,
-   "brokenInPool": 21,
-   "avgSealYi": 1.28,
-   "sealRatio": 1.827,
-   "firstBoard": 27,
-   "highBoard": 3,
-   "source": "ths",
-   "iceStreak": 1
-  },
   {
    "date": "20260929",
    "limitUp": 56,
@@ -584,6 +506,71 @@
      "firstTime": "09:30:00"
     }
    ],
+   "iceStreak": 0
+  },
+  {
+   "date": "20261124",
+   "limitUp": 55,
+   "maxBoards": 4,
+   "multiBoards": 28,
+   "brokenInPool": 26,
+   "avgSealYi": 0.76,
+   "sealRatio": 0,
+   "firstBoard": 27,
+   "highBoard": 5,
+   "source": "ths-gapfill",
+   "iceStreak": 0
+  },
+  {
+   "date": "20261125",
+   "limitUp": 51,
+   "maxBoards": 5,
+   "multiBoards": 12,
+   "brokenInPool": 23,
+   "avgSealYi": 0.57,
+   "sealRatio": 0,
+   "firstBoard": 39,
+   "highBoard": 8,
+   "source": "ths-gapfill",
+   "iceStreak": 0
+  },
+  {
+   "date": "20261126",
+   "limitUp": 65,
+   "maxBoards": 5,
+   "multiBoards": 10,
+   "brokenInPool": 38,
+   "avgSealYi": 0.69,
+   "sealRatio": 0,
+   "firstBoard": 55,
+   "highBoard": 5,
+   "source": "ths-gapfill",
+   "iceStreak": 0
+  },
+  {
+   "date": "20261127",
+   "limitUp": 413,
+   "maxBoards": 6,
+   "multiBoards": 24,
+   "brokenInPool": 230,
+   "avgSealYi": 0.4,
+   "sealRatio": 0,
+   "firstBoard": 389,
+   "highBoard": 6,
+   "source": "ths-gapfill",
+   "iceStreak": 0
+  },
+  {
+   "date": "20261130",
+   "limitUp": 221,
+   "maxBoards": 5,
+   "multiBoards": 135,
+   "brokenInPool": 138,
+   "avgSealYi": 0.78,
+   "sealRatio": 0,
+   "firstBoard": 86,
+   "highBoard": 10,
+   "source": "ths-gapfill",
    "iceStreak": 0
   }
  ],

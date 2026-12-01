@@ -33,6 +33,9 @@
 
   const CYCLE_VERSION = '1.1.1';
 
+  /* judgeCycle 计算出的缺口信息，交给 pack 带进结果（pack 在闭包外层，读不到局部变量） */
+  let lastGap = null;
+
   const n = (v, d) => {
     const x = typeof v === 'number' ? v : parseFloat(v);
     return isFinite(x) ? x : (d === undefined ? 0 : d);
@@ -127,6 +130,18 @@
     const reasons = [];
     const warnings = [];
     const checklist = [];
+
+    /* 情绪序列缺口：history 里「上一条」不一定是真正的上一个交易日。
+     * 2026-12-01 踩过：缺 11-24~11-30，引擎拿 11-23 的 146 家当"昨"，
+     * 判出「涨停 -55%」，而真实上一天是另外一个量级 —— 方向对、数字全错。
+     * 缺口存在时不断言环比，只按绝对水平和炸板率读，并显式告诉用户。 */
+    const gap = opt.dataGap || null;
+    lastGap = gap;
+    if (gap && gap.days > 0) {
+      warnings.push(`情绪序列缺 ${gap.days} 个交易日（${gap.from}~${gap.to}），`
+        + `「昨日」实际取的是 ${gap.prevDate || gap.baseDate || '更早的一天'}，所有环比数字跨了缺口，不可当真实环比读。`
+        + '本阶段结论以绝对水平（涨停家数/最高板/炸板率）为主。');
+    }
 
     const dZt = P ? T.limitUp - P.limitUp : 0;
     const dZtPct = P && P.limitUp ? dZt / P.limitUp * 100 : null;
@@ -284,6 +299,7 @@
       }),
       iceStreak: T.iceStreak || 0,
       history: hist.slice(-12),
+      dataGap: lastGap,
       nextUpgrade: NEXT[code], nextDowngrade: BACK[code],
       citation: '《周期女王（完）》万法归一 · 余温与孕化 / 用势交易 / 用状态交易 / 翻倍个股表现形式 / 应对思维 / 完结篇 / 道法术器 / 缘起心法 / 女王复盘日常；周期自然之力 · 仓随势动 / 实战应对 / 九死一生 / 以一多元（转写稿见 data/教材提取/视频转写/）'
     };

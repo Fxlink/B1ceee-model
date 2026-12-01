@@ -829,6 +829,23 @@ body.float-mode{font-size:12px;min-width:520px;min-height:420px}
 .cyc-card.cyc-ice{border-left-color:#8e99a8;background:linear-gradient(90deg,#f7f8fa 0,#fff 26%)}
 .cyc-loading{color:var(--muted);font-size:12px;padding:14px 18px}
 
+/* 市场风格页：周期定位 + 四档风格的段落头，让两层意思分开不打架 */
+.mk-sec-head{margin:2px 0 10px}
+.mk-sec-head h3{font-size:15px;font-weight:600;color:#22304a;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mk-sec-head p{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.7}
+.mk-sec-tag{font-size:11.5px;font-weight:500;padding:2px 9px;border-radius:20px;background:#eef3fa;color:#3b6fa8;border:1px solid #d8e4f3}
+.mk-sec-head + .cyc-card{margin-bottom:22px}
+.mk-sec-head + .market-hero{margin-bottom:16px}
+
+/* 情绪序列缺口提示：宁可写"这段数据缺了"，也不能拿跨天的环比当结论 */
+.cyc-gap{margin-top:11px;padding:10px 12px;border-radius:8px;background:#fff8e8;border:1px solid #f0dcae;font-size:12px;color:#7a5a12;line-height:1.75}
+.cyc-asof{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;padding:7px 11px;border-radius:8px;background:#f4f6fa;border:1px solid #e2e7f0;font-size:12px;color:#4a5568}
+.cyc-asof b{color:#1f2937}
+.cyc-asof .cyc-live{color:#b1601a;border-left:1px solid #dde3ec;padding-left:10px}
+.cyc-gap b{display:block;margin-bottom:3px;color:#8a5a00}
+.cyc-gap em{display:block;margin-top:5px;font-style:normal;font-size:11px;color:#94764a}
+.cyc-gap code{background:#fff;border:1px solid #e8d9b4;border-radius:4px;padding:0 4px;font-size:10.5px}
+
 .cyc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px}
 .cyc-title{display:flex;gap:12px;align-items:flex-start}
 .cyc-emoji{font-size:26px;line-height:1.1}

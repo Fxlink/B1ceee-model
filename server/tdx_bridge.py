@@ -608,6 +608,47 @@ def fetch_sentiment(date=None):
 #   余温（领涨示弱未切割）与运化初期是短线最容易亏钱的两段。
 SENTI_HIST = os.path.join(ROOT, 'data', 'sentiment-history.json')
 
+# 情绪历史此前没有任何定时任务在写：脚本没人跑就缺一天，缺一天就会让
+# judgeCycle 的「昨日环比」跨过缺口去比更早的日子（2026-12-01 实测：
+# 缺 11-24~11-30，引擎拿 11-23 的 146 家当"昨"，得出涨停 -55%）。
+# 这里在收盘后由接口侧做一次幂等补齐，既不依赖人记得跑脚本，也不改历史已有记录。
+SENTI_FIELDS = ('date', 'limitUp', 'broken', 'limitDown', 'brokenRate',
+                'maxBoards', 'multiBoards', 'highBoard', 'firstBoard',
+                'leader', 'leaders', 'source')
+
+
+def _save_senti_history(history):
+    """把当日记录幂等合并进 sentiment-history.json（只增不改，按日期排序）。"""
+    try:
+        data = {}
+        if os.path.exists(SENTI_HIST):
+            data = json.load(open(SENTI_HIST, encoding='utf-8')) or {}
+        hist = data.get('history') or []
+        have = set(h.get('date') for h in hist)
+        added = 0
+        for h in history or []:
+            d = h.get('date')
+            if not d or d in have:
+                continue
+            rec = {k: h.get(k) for k in SENTI_FIELDS if h.get(k) is not None}
+            # 历史文件里 today 是接口现算的，补写时保留当日快照即可
+            hist.append(rec)
+            have.add(d)
+            added += 1
+        if not added:
+            return 0
+        hist.sort(key=lambda x: x.get('date') or '')
+        data['history'] = hist
+        data['generatedAt'] = time.strftime('%Y-%m-%d %H:%M:%S')
+        tmp = SENTI_HIST + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, SENTI_HIST)
+        return added
+    except Exception:
+        return 0
+
+
 
 def _day_stat(rows, date, src='ths'):
     """涨停池列表 → 单日情绪指标。"""
@@ -629,7 +670,16 @@ def _day_stat(rows, date, src='ths'):
 
 
 def build_cycle():
-    """返回周期阶段机所需的全部数据：今日、昨日、近 40 日序列、领涨候选。"""
+    """返回周期阶段机所需的全部数据：今日、昨日、近 40 日序列、领涨候选。
+
+    ⚠️ 2026-12-01 修正（闸门前视偏差的代码侧根因）：
+    9:25 做决策时，当日涨停家数/最高板根本还没收出来（当日池几乎是空的），
+    拿它判周期会永远判成冰点、永远不给仓位。所以：
+      · today / live＝当日实时（9:15 起就有竞价与涨停池，未收盘时是残缺的），给界面展示；
+      · base＝判定基准，取**最后一根完整交易日**（未收盘时＝昨日收盘，收盘后＝今日）；
+        9:25 的仓位判定、周期阶段一律用 base，不用 today。
+    判定依据的日期放在 asOf（=base.date）。
+    """
     history = []
     if os.path.exists(SENTI_HIST):
         try:
@@ -644,29 +694,44 @@ def build_cycle():
     except Exception as e:
         warnings.append('当日情绪获取失败：%s' % e)
 
+    now = time.localtime()
+    intraday = (now.tm_hour * 60 + now.tm_min) < (15 * 60 + 5)   # 未收盘：当日统计不完整
+
     today = None
+    live = None
+    base = None
     if s:
         zt = s.get('zt') or []
-        today = _day_stat(zt, s['date'], 'em')
-        today.update({'broken': s['broken'], 'limitDown': s['limitDown'],
-                      'brokenRate': s['brokenRate']})
+        live = _day_stat(zt, s['date'], 'em')
+        live.update({'broken': s['broken'], 'limitDown': s['limitDown'],
+                     'brokenRate': s['brokenRate']})
         # 领涨候选（教材抓手）：最高板里首封时间最早的那只
         if zt:
             top = max((x.get('lbc') or 0) for x in zt)
             cands = [x for x in zt if (x.get('lbc') or 0) == top]
             cands.sort(key=lambda x: str(x.get('firstTime') or '99:99:99'))
             c = cands[0]
-            today['leader'] = {
+            live['leader'] = {
                 'code': c.get('code'), 'name': c.get('name'), 'lbc': top,
                 'firstTime': c.get('firstTime'), 'sector': c.get('sector'),
                 'sealFund': c.get('sealFund'), 'amount': c.get('amount'),
                 'breakCount': c.get('breakCount') or 0,
             }
-            today['leaders'] = [{'code': x.get('code'), 'name': x.get('name'),
-                                 'lbc': x.get('lbc'), 'firstTime': x.get('firstTime'),
-                                 'sector': x.get('sector')}
-                                for x in sorted(zt, key=lambda x: -(x.get('lbc') or 0))[:8]]
-        history = [h for h in history if h['date'] != today['date']] + [today]
+            live['leaders'] = [{'code': x.get('code'), 'name': x.get('name'),
+                                'lbc': x.get('lbc'), 'firstTime': x.get('firstTime'),
+                                'sector': x.get('sector')}
+                               for x in sorted(zt, key=lambda x: -(x.get('lbc') or 0))[:8]]
+
+        # today = 当日实时（9:15 起就有竞价/涨停池，未收盘时是不完整的）
+        today = live
+        hist = [h for h in history if h['date'] != today['date']]
+        if intraday:
+            # 未收盘：当日数据给界面实时展示，判定基准取最后一根完整交易日
+            base = hist[-1] if hist else None
+            history = hist
+        else:
+            base = today
+            history = hist + [today]
 
     history.sort(key=lambda x: x['date'])
     history = history[-40:]
@@ -678,11 +743,89 @@ def build_cycle():
         h['iceStreak'] = ice
 
     prev = history[-2] if len(history) >= 2 else None
+
+    # 情绪序列缺口检测：history 的「上一条」不一定是真正的上一个交易日。
+    # 2026-12-01 踩过：11-24~11-30 五天没写进文件，judgeCycle 拿 11-23 的 146 家
+    # 当"昨"，算出「涨停 -55%」，而真实上一天是完全不同的量级。
+    # 这里只负责如实报告缺口，判定侧的降级由 js/cycle.js 处理。
+    # 日历优先用指数日K，取不到就退化为「算工作日」——宁可粗一点，也不能假装没缺。
+    history_gap = None
+    bdate = (base or {}).get('date') or ''
+    if bdate and len(history) >= 2:
+        prev_d = history[-2].get('date') or ''
+        inside = []
+        try:
+            ds = _index_dates(40) or []
+            inside = sorted([d for d in ds if prev_d < d < bdate])
+        except Exception:
+            inside = []
+        if not inside and prev_d and bdate:
+            try:
+                from datetime import datetime, timedelta
+                da = datetime.strptime(prev_d, '%Y%m%d')
+                db = datetime.strptime(bdate, '%Y%m%d')
+                d = da
+                while True:
+                    d += timedelta(days=1)
+                    if d >= db:
+                        break
+                    if d.weekday() < 5:
+                        inside.append(d.strftime('%Y%m%d'))
+            except Exception:
+                inside = []
+        if inside:
+            history_gap = {
+                'days': len(inside), 'from': inside[0], 'to': inside[-1],
+                'prevDate': prev_d, 'prevLimitUp': history[-2].get('limitUp'),
+                'approx': True,
+            }
+
+    # 基准落后检测：判定基准是 base（最后一根完整交易日），若当日已开盘而 base 还很旧，
+    # 说明情绪序列没在收盘后写入 —— 判定用的是几天前的市场，必须显式告诉用户。
+    stale_gap = None
+    tdate = (today or {}).get('date') or ''
+    if bdate and tdate and bdate < tdate:
+        between = []
+        try:
+            ds = _index_dates(40) or []
+            between = sorted([d for d in ds if bdate < d < tdate])
+        except Exception:
+            between = []
+        if not between:
+            try:
+                from datetime import datetime, timedelta
+                da = datetime.strptime(bdate, '%Y%m%d')
+                db = datetime.strptime(tdate, '%Y%m%d')
+                d = da
+                while True:
+                    d += timedelta(days=1)
+                    if d >= db:
+                        break
+                    if d.weekday() < 5:
+                        between.append(d.strftime('%Y%m%d'))
+            except Exception:
+                between = []
+        if between:
+            stale_gap = {'days': len(between), 'from': between[0], 'to': between[-1],
+                         'baseDate': bdate}
+
+    # 收盘后自动补一条当日记录（幂等，只增不改）。盘中不写，避免把半天数据固化。
+    if today and time.strftime('%H%M') >= '1530' and today.get('date') == time.strftime('%Y%m%d'):
+        n_added = _save_senti_history(history)
+        if n_added and history_gap:
+            warnings.append('今日情绪已自动补入历史文件（%d 条）' % n_added)
+
     return {
         'date': today['date'] if today else (prev['date'] if prev else ''),
+        'asOf': (base or {}).get('date'),
+        'intraday': intraday,
+        'live': live,
         'today': today,
+        'base': base,
         'prev': prev,
         'history': history,
+        'historyGap': history_gap,
+        'staleGap': stale_gap,
         'iceStreak': ice,
         'leaders': (today or {}).get('leaders') or [],
         'leader': (today or {}).get('leader'),
