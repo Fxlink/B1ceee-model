@@ -97,14 +97,21 @@
   function normDay(d) {
     if (!d) return null;
     const zt = n(d.limitUp);
-    const zb = n(d.broken);
+    // 炸板家数缺失时必须留空，不能默认成 0：n(undefined) 会返回 0，
+    // 于是炸板率算出 0%，「强硬度」假性通过，直接把退潮判成能上仓位的阶段。
+    // 2026-11-30 那条补齐记录只有 brokenInPool、没有 broken，就是这么踩的。
+    const zbRaw = d.broken != null ? d.broken : d.brokenInPool;
+    const zb = zbRaw != null ? n(zbRaw) : null;
     const dt = n(d.limitDown);
+    const brokenRate = d.brokenRate != null
+      ? n(d.brokenRate)
+      : (zb != null && (zt + zb) > 0 ? zb / (zt + zb) * 100 : null);
     return {
       date: d.date || '',
       limitUp: zt,
       broken: zb,
       limitDown: dt,
-      brokenRate: d.brokenRate != null ? n(d.brokenRate) : (zt + zb ? zb / (zt + zb) * 100 : null),
+      brokenRate: brokenRate,
       maxBoards: n(d.maxBoards),
       multiBoards: n(d.multiBoards),
       firstBoard: n(d.firstBoard),
