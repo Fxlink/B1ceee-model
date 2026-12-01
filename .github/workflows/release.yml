@@ -1,10 +1,9 @@
 name: 小冰模型 · 发布
 
-# 默认只手动触发（GitHub 页面点 Run workflow）。
-# 因为本项目采用「开发机手工打包推送」方式，push 时不自动构建，
-# 避免与手工发布冲突。如需恢复 push 自动构建，取消下面两行注释：
-#   push:
-#     branches: [main]
+# 触发：
+#  1) 手动 Run workflow（可填版本/说明）
+#  2) push 到 main 且改动 VERSION 或本文件 —— 开发机没有 git 时，改 VERSION 即自动打包
+# 注意：workflow 用 GITHUB_TOKEN 回写 release/，该推送不会再触发本 workflow（不会死循环）。
 on:
   workflow_dispatch:
     inputs:
@@ -14,15 +13,26 @@ on:
       note:
         description: '发布说明'
         required: false
+  push:
+    branches: [main]
+    paths:
+      - VERSION
+      - '.github/workflows/release.yml'
 
 permissions:
   contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
@@ -41,6 +51,20 @@ jobs:
       - name: 读取版本号
         id: ver
         run: echo "version=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+
+      - name: 回写 release/（服务器一键更新读的就是这条路径）
+        run: |
+          V="${{ steps.ver.outputs.version }}"
+          git config user.name "小冰"
+          git config user.email "xiaobing@local"
+          git add release/xiaobing-v${V}.zip release/xiaobing-v${V}.zip.sha256 release/manifest.json release/latest.json
+          if git diff --cached --quiet; then
+            echo "release/ 无变化，跳过提交"
+          else
+            git commit -m "release: v${V} 发布包与清单（Actions 自动构建）"
+            git pull --rebase origin main || true
+            git push origin HEAD:main
+          fi
 
       - name: 发布到 GitHub Releases
         uses: softprops/action-gh-release@v2
