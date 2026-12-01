@@ -1,0 +1,262 @@
+{
+ "generatedAt": "2026-12-01 06:08:02",
+ "source": "data/kb-gate-daily.json（225 个交易日，2025-11-26 ~ 2026-11-19）",
+ "note": "「做/不做」只由闸门决定，与个股评分无关；trades 是当日 1进2 合格票数之和，代表「按闸门出手时会看多少只」，不等于实际成交笔数（实盘还受资金与单人盯盘上限约束）。",
+ "bands": [
+  {
+   "threshold": 70,
+   "days": 225,
+   "greenDays": 41,
+   "greenRate": 18.2,
+   "tradeDays": 41,
+   "trades": 258,
+   "tradesPerTradeDay": 6.3,
+   "maxNoTradeStreak": 24,
+   "maxNoTradeFrom": "20260922",
+   "maxNoTradeTo": "20261106",
+   "streakDist": [
+    {
+     "band": "1-5 天",
+     "streakCount": 21,
+     "days": 53
+    },
+    {
+     "band": "6-10 天",
+     "streakCount": 8,
+     "days": 60
+    },
+    {
+     "band": "11-20 天",
+     "streakCount": 3,
+     "days": 47
+    },
+    {
+     "band": "21-40 天",
+     "streakCount": 1,
+     "days": 24
+    },
+    {
+     "band": "40 天以上",
+     "streakCount": 0,
+     "days": 0
+    }
+   ],
+   "monthWithTrades": 11,
+   "monthTotal": 13,
+   "monthly": {
+    "202512": 6,
+    "202601": 8,
+    "202602": 3,
+    "202603": 1,
+    "202604": 2,
+    "202605": 6,
+    "202606": 6,
+    "202607": 2,
+    "202608": 4,
+    "202609": 2,
+    "202611": 1
+   },
+   "yearly": {
+    "2025": 6,
+    "2026": 35
+   },
+   "avgGapBetweenTrades": 5.3,
+   "avgTradeDayRet": 2.15,
+   "worstStreaks": [
+    {
+     "from": "20260922",
+     "days": 24,
+     "to": "20261106"
+    },
+    {
+     "from": "20260408",
+     "days": 16,
+     "to": "20260429"
+    },
+    {
+     "from": "20260702",
+     "days": 16,
+     "to": "20260728"
+    },
+    {
+     "from": "20260302",
+     "days": 15,
+     "to": "20260323"
+    },
+    {
+     "from": "20260813",
+     "days": 9,
+     "to": "20260826"
+    }
+   ]
+  },
+  {
+   "threshold": 80,
+   "days": 225,
+   "greenDays": 28,
+   "greenRate": 12.4,
+   "tradeDays": 28,
+   "trades": 200,
+   "tradesPerTradeDay": 7.1,
+   "maxNoTradeStreak": 24,
+   "maxNoTradeFrom": "20260922",
+   "maxNoTradeTo": "20261106",
+   "streakDist": [
+    {
+     "band": "1-5 天",
+     "streakCount": 13,
+     "days": 38
+    },
+    {
+     "band": "6-10 天",
+     "streakCount": 4,
+     "days": 30
+    },
+    {
+     "band": "11-20 天",
+     "streakCount": 4,
+     "days": 61
+    },
+    {
+     "band": "21-40 天",
+     "streakCount": 3,
+     "days": 68
+    },
+    {
+     "band": "40 天以上",
+     "streakCount": 0,
+     "days": 0
+    }
+   ],
+   "monthWithTrades": 11,
+   "monthTotal": 13,
+   "monthly": {
+    "202512": 1,
+    "202601": 7,
+    "202602": 1,
+    "202603": 1,
+    "202604": 1,
+    "202605": 6,
+    "202606": 4,
+    "202607": 2,
+    "202608": 2,
+    "202609": 2,
+    "202611": 1
+   },
+   "yearly": {
+    "2025": 1,
+    "2026": 27
+   },
+   "avgGapBetweenTrades": 7.3,
+   "avgTradeDayRet": 2.137,
+   "worstStreaks": [
+    {
+     "from": "20260922",
+     "days": 24,
+     "to": "20261106"
+    },
+    {
+     "from": "20260210",
+     "days": 23,
+     "to": "20260323"
+    },
+    {
+     "from": "20251126",
+     "days": 21,
+     "to": "20251225"
+    },
+    {
+     "from": "20260408",
+     "days": 17,
+     "to": "20260430"
+    },
+    {
+     "from": "20260702",
+     "days": 16,
+     "to": "20260728"
+    }
+   ]
+  },
+  {
+   "threshold": 100,
+   "days": 225,
+   "greenDays": 12,
+   "greenRate": 5.3,
+   "tradeDays": 12,
+   "trades": 118,
+   "tradesPerTradeDay": 9.8,
+   "maxNoTradeStreak": 60,
+   "maxNoTradeFrom": "20260126",
+   "maxNoTradeTo": "20260430",
+   "streakDist": [
+    {
+     "band": "1-5 天",
+     "streakCount": 4,
+     "days": 12
+    },
+    {
+     "band": "6-10 天",
+     "streakCount": 1,
+     "days": 8
+    },
+    {
+     "band": "11-20 天",
+     "streakCount": 3,
+     "days": 43
+    },
+    {
+     "band": "21-40 天",
+     "streakCount": 3,
+     "days": 90
+    },
+    {
+     "band": "40 天以上",
+     "streakCount": 1,
+     "days": 60
+    }
+   ],
+   "monthWithTrades": 6,
+   "monthTotal": 13,
+   "monthly": {
+    "202601": 3,
+    "202605": 3,
+    "202606": 3,
+    "202607": 1,
+    "202608": 1,
+    "202609": 1
+   },
+   "yearly": {
+    "2026": 12
+   },
+   "avgGapBetweenTrades": 15.1,
+   "avgTradeDayRet": 1.522,
+   "worstStreaks": [
+    {
+     "from": "20260126",
+     "days": 60,
+     "to": "20260430"
+    },
+    {
+     "from": "20260805",
+     "days": 32,
+     "to": "20260918"
+    },
+    {
+     "from": "20260922",
+     "days": 32,
+     "to": "20261119"
+    },
+    {
+     "from": "20251126",
+     "days": 26,
+     "to": "20260105"
+    },
+    {
+     "from": "20260702",
+     "days": 19,
+     "to": "20260803"
+    }
+   ]
+  }
+ ]
+}
