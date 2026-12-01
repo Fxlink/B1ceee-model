@@ -429,6 +429,60 @@ add({
     + '这与「尾盘卖 vs 开盘卖」不是一回事：尾盘卖的结论只用了日 K 的开盘价和收盘价，是能算的。',
 });
 
+/* 18. 开盘即涨停 → 被砸开（当日了结，不留隔夜） ---------------------------- */
+/* 2026-12-01 新增。这条不是选股规则，是**持仓管理**：
+ * 买入日开盘价就是涨停价（账户按开盘价根本买不到，属清洗样本），
+ * 但它回答了「手里有票、今天开盘顶一字、盘中开板了，该不该当天走」。
+ * 数据源与其它规则不同：这里扫的是全市场 K 线（2509 只主板 × 240 日），
+ * 不是 1239 笔可买样本 —— 因为「开盘顶一字」的票本来就不会进可买池。 */
+{
+  const raw3 = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'dragon-backtest-input.json'), 'utf8'));
+  const KK = raw3.klines;
+  const brk = [];   // 开盘即涨停、收盘未封（被砸开）
+  const seal = [];  // 开盘即涨停、收盘仍封
+  const brkExitGain = []; // 炸板当日「收盘卖」相对「次日开盘卖」的增益
+  Object.keys(KK).forEach(code => {
+    const p2 = String(code).slice(0, 2);
+    if (p2 !== '60' && p2 !== '00') return;         // 只做主板（与账户口径一致）
+    const bars = KK[code];
+    for (let i = 1; i < bars.length - 1; i++) {
+      const preClose = bars[i - 1][2];
+      if (!(preClose > 0)) continue;
+      const lu = Math.round(preClose * 1.1 * 100) / 100;
+      const o = bars[i][1], c = bars[i][2], nextOpen = bars[i + 1][1];
+      if (!(o > 0) || !(c > 0) || !(nextOpen > 0)) continue;
+      if (o < lu - 0.011) continue;                 // 开盘价必须≈涨停价（容忍 1 分钱误差）
+      const r = (nextOpen / c - 1) * 100 - 0.15;    // 隔夜收益：当日收盘持有到次日开盘
+      if (c >= lu - 1e-6) seal.push({ ret: r });
+      else {
+        brk.push({ ret: r });
+        brkExitGain.push((c / nextOpen - 1) * 100); // 当日收盘卖比次日开盘卖多拿多少
+      }
+    }
+  });
+  const sB = stat(brk), sS = stat(seal);
+  const gain = brkExitGain.length
+    ? +(brkExitGain.reduce((a, b) => a + b, 0) / brkExitGain.length).toFixed(2) : null;
+  add({
+    id: 'open-limit-break',
+    title: '开盘即涨停被砸开 → 当日了结，不留隔夜',
+    src: '本机回测（2026-12-01，全市场 2509 只主板 × 240 日 K 线）',
+    claim: '手里有票、今天开盘直接顶涨停，但盘中开板、收盘没封住 —— 这种「强转弱」不留隔夜，当天了结。',
+    result: { break: sB, seal: sS, exitGain: gain },
+    detail: [
+      Object.assign({ band: '炸板（收盘未封）' }, sB),
+      Object.assign({ band: '封住（收盘仍涨停）' }, sS),
+    ],
+    verdict: 'verified',
+    note: '炸板 ' + sB.n + ' 笔：从当日收盘拿到次日开盘，平均 ' + sB.mean + '%（胜率仅 ' + sB.winRate + '%，t=' + sB.t + '）；'
+      + '同样顶一字但收盘封住的 ' + sS.n + ' 笔却是 +' + sS.mean + '%（' + sS.winRate + '%，t=' + sS.t + '）。'
+      + '两头差了 ' + (sS.mean - sB.mean).toFixed(2) + ' 个点——「开盘强」这件事本身没有预测力，'
+      + '有没有封住才有。对持仓：炸板当天收盘走，比拖到次日开盘平均多拿 ' + gain + ' 个点。'
+      + '⚠️ 口径：这些票开盘价=涨停价，账户按开盘价根本买不到，所以它不是买入信号，'
+      + '只用于「已持仓该怎么处理」；统计值衡量的是「同一笔持仓，当日了结 vs 拖过夜」的差别。',
+  });
+}
+
 /* ---------------- 汇总输出 ---------------- */
 const byVerdict = { verified: [], refuted: [], partial: [], noData: [] };
 rules.forEach(r => { (byVerdict[r.verdict] || byVerdict.partial).push(r.id); });

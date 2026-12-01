@@ -1,10 +1,10 @@
 {
   "product": "小冰模型",
-  "version": "1.14.17",
-  "package": "xiaobing-v1.14.17.zip",
-  "package_sha256": "be67369a520cafd5e3cb0b0d2678fab14a600164dfd599deabc306cf36cfce0b",
-  "built_at": "2026-12-01T13:59:32",
-  "file_count": 474,
+  "version": "1.14.18",
+  "package": "xiaobing-v1.14.18.zip",
+  "package_sha256": "d9dd9b51fb0a41f8d46bc5b53f801f056200d2dfee27c882b26525f26a4783ae",
+  "built_at": "2026-12-01T14:11:54",
+  "file_count": 480,
   "files": {
     ".github/workflows/release.yml": {
       "size": 1814,
@@ -20,7 +20,7 @@
     },
     "VERSION": {
       "size": 7,
-      "sha256": "e22fec09dc4fe48018341462d8e8f9cb7acadcad4be3c1024d869c17a02f5d6f"
+      "sha256": "c8ee7f9dcf9b6b5298c8559d5dd7c4a27bb43080fa0057dabd55c5ececf53688"
     },
     "_fix_env_bat.py": {
       "size": 3360,
@@ -130,6 +130,14 @@
       "size": 84130,
       "sha256": "39cf2b42063dae5ad9d0cc00a406c2f07dbeb0f4f282f61a214612f1a0646980"
     },
+    "data/kb-gate-lag.json": {
+      "size": 1833,
+      "sha256": "a7727b41dfa125722770b8c73dd126c42d9c33042de95889d9baf0fb7753e896"
+    },
+    "data/kb-gate-stats.json": {
+      "size": 4588,
+      "sha256": "30d1957d9bdd9b5791a5cb8582b77f0f806a15099c441d02da089d54d6c2c46b"
+    },
     "data/kb-gate-validation.json": {
       "size": 1729,
       "sha256": "0d18154082f93e3577b9b21a0aaebff1645a006a0ec12114031db1f3c8d60898"
@@ -143,8 +151,8 @@
       "sha256": "51a628b029b633b3eccc0b29a9d61ad8a4c0bbdbfa57f8a03410449c32c44bc8"
     },
     "data/kb-rule-validation.json": {
-      "size": 21794,
-      "sha256": "114718febe89b453e373d3ecde6a4d48c741526fb82856701b63896ef700e614"
+      "size": 23325,
+      "sha256": "34f1c743471c98bdad0e442d004bd3d7f233c3a5b68eb1d01f97b800fa15da5a"
     },
     "data/kb-sell-validation.json": {
       "size": 5726,
@@ -163,8 +171,8 @@
       "sha256": "b62cc03869b9b36c8395926a2853f6bb530a72ad0e3809b1241041253535f70f"
     },
     "data/lesson-cases.json": {
-      "size": 45920,
-      "sha256": "ff717074b7505f7ff298abc28b7debedaadbc105660ca21dc76f8216792fd664"
+      "size": 50035,
+      "sha256": "169819ee3ec50de46b1ee27dae93a2c54b9075ddacb852d37cac3c250c9a9b20"
     },
     "data/live/holdings.json": {
       "size": 722,
@@ -1383,8 +1391,8 @@
       "sha256": "d38c97551524f7a08b452aaf526d5018fb219971a3d46bac3654b03a949e5dcc"
     },
     "server/gen_lesson_cases.js": {
-      "size": 26501,
-      "sha256": "309ceea4b7663582f29323e42cb95add88deff9b4078836ab34c883200680c34"
+      "size": 28106,
+      "sha256": "a9d3f0c36c06c3ccc41faf1c991e15c0bbc2b4542a02d4978bab3a2c983b44ee"
     },
     "server/install_autostart.py": {
       "size": 5110,
@@ -1395,8 +1403,8 @@
       "sha256": "6468d47e87c420e24c3315be4f09d7303a3ad504f9e9cd972f91b4269f1197e5"
     },
     "server/kb_validate_rules.js": {
-      "size": 23646,
-      "sha256": "e756b23a624468aa0ca1945da04db5817844c2a27a8179f3f5c38142cd9a574a"
+      "size": 27054,
+      "sha256": "2f489dd5cd3bc29a2eea2805e99fd068313fea73269bd3bf39b081ba6ecd4d81"
     },
     "server/live_record.js": {
       "size": 37756,
@@ -1667,8 +1675,8 @@
       "sha256": "aa169c5c969a97d810f37ff0bc8f19168996e32acb19c16ee0bb55ce11373193"
     },
     "文档/CHANGELOG.md": {
-      "size": 58260,
-      "sha256": "6b51a59842cf8e92b8bc53a7be7a53d4b7698f79fa26cbf2e84395c4f6df2c3d"
+      "size": 60954,
+      "sha256": "6f93ccf121504348591a8f61440e330a6924c4257a723b5afad625b4d0fc57b6"
     },
     "文档/R35卖点体系本机验证.md": {
       "size": 5538,
@@ -1722,6 +1730,10 @@
       "size": 9833,
       "sha256": "d21374473a2deb1383ded8c466c4bc0ce95d09f4cfd22002f782424bf2fb25dd"
     },
+    "文档/工作记录.md": {
+      "size": 9578,
+      "sha256": "57342d0fbcb93678d6aa66f9f1b8e1540daa904de4d3e542dfe7231eb23d8d74"
+    },
     "文档/庄主战法提炼汇总.md": {
       "size": 40339,
       "sha256": "833f8b739693b9c2da4f7ad25fee2a8580604d52f6956804ed995bce75c6fa39"
@@ -1755,8 +1767,8 @@
       "sha256": "f949c4c6716739ae34954c7f31b675c8a6e3d95535a6cd6771854f8318a30a23"
     },
     "文档/每日执行卡_开盘前检查与纪律.md": {
-      "size": 7452,
-      "sha256": "22220e2e47890fa072520823dad47594a726b992faa33ab3761df125e4d86c0e"
+      "size": 8037,
+      "sha256": "567979cf6949d4c1e72fa1a6b31bb39ef2fd5f3b193cf3fc3c6d506139da5543"
     },
     "文档/竞价战法回测报告.md": {
       "size": 22919,
@@ -1789,6 +1801,10 @@
     "文档/通达信集成方案.md": {
       "size": 10816,
       "sha256": "b8d55a7333c93cedd8776c8fc104043d9be7ee177ef9c34eccedf680deb9967e"
+    },
+    "文档/闸门逐日信号与空仓分布.md": {
+      "size": 4894,
+      "sha256": "72fb9c291bc72cc3ab0012dabd54b7d8e0f5afc9ff39f6c32fcecbe03665f6a4"
     },
     "文档/闸门逐日信号表.csv": {
       "size": 36424,
@@ -1834,6 +1850,10 @@
       "size": 5944,
       "sha256": "4326d98cc761e397f3827bf39eb3f1ddab5627431d23d31ae7b88fd3162f6e63"
     },
+    "研究/kb_gate_stats.js": {
+      "size": 5320,
+      "sha256": "71f9eab080a2b64736b8380bded97fcb3ed25501918e27531e71463d6b7ac1a3"
+    },
     "研究/kb_validate_aesthetic.js": {
       "size": 9715,
       "sha256": "f2d486872c21ad13bb6c9b2593042668adcdc190bb345dbaf0ede4fb99a1e51e"
@@ -1853,6 +1873,10 @@
     "研究/kb_validate_gate.js": {
       "size": 6688,
       "sha256": "e0e75e45274be8ee5e5ea65757e3fc695762c55c6e7be22084e61d1c904ae561"
+    },
+    "研究/kb_validate_gate_lag.js": {
+      "size": 7014,
+      "sha256": "02a0af07927a7c28276aca3eebd00a16de0e1257ed8f0f346deeb08a449a4195"
     },
     "研究/kb_validate_leader_standard.js": {
       "size": 3002,
