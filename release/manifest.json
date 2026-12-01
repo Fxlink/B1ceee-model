@@ -1,10 +1,10 @@
 {
   "product": "小冰模型",
-  "version": "1.14.16",
-  "package": "xiaobing-v1.14.16.zip",
-  "package_sha256": "5e6f6256f6586846ab6455c1b11a7e79ffeec045326991c5d552dc3dbee96e4e",
-  "built_at": "2026-12-01T09:09:16",
-  "file_count": 442,
+  "version": "1.14.17",
+  "package": "xiaobing-v1.14.17.zip",
+  "package_sha256": "be67369a520cafd5e3cb0b0d2678fab14a600164dfd599deabc306cf36cfce0b",
+  "built_at": "2026-12-01T13:59:32",
+  "file_count": 474,
   "files": {
     ".github/workflows/release.yml": {
       "size": 1814,
@@ -19,12 +19,16 @@
       "sha256": "d3993ce724fc0c614d27b49ae68f03d22ad4c793abd83dd96d139da6dc75fbb2"
     },
     "VERSION": {
-      "size": 8,
-      "sha256": "5afbc0086bc2d45cd0647480748d1012c4b5d0af7b121c6000684777e55f232f"
+      "size": 7,
+      "sha256": "e22fec09dc4fe48018341462d8e8f9cb7acadcad4be3c1024d869c17a02f5d6f"
     },
     "_fix_env_bat.py": {
       "size": 3360,
       "sha256": "0dd6bba377310f164e2e1217a14e1b4e2ddff0bd4af0f92f8651ef1c231d0b5d"
+    },
+    "_tmp_k.json": {
+      "size": 6419,
+      "sha256": "9d0291623f5efeeea106268e084741cc3736ca77b8ec050b9ce2fc3b27adb818"
     },
     "check_access.py": {
       "size": 4269,
@@ -106,9 +110,57 @@
       "size": 555814,
       "sha256": "e3c9f5fc79248cdddd2cf5fb3d54d500b294ef0442ba8d5f1d2a25b4bafe6dec"
     },
+    "data/kb-aesthetic-validation.json": {
+      "size": 6755,
+      "sha256": "dfa58a5557355f9d2f483e415d653d90d9d3034ba98aabbc91758665f6bbf527"
+    },
+    "data/kb-board-validation.json": {
+      "size": 5417,
+      "sha256": "e773926bbf1fccdecdcef80c8829cb3919e30e1ed24b5c964aee21f7f3570fbb"
+    },
+    "data/kb-breadth-validation.json": {
+      "size": 1430,
+      "sha256": "6591c10e40c6342bf2d72103a37e290e0570788eec5d76bc6338fe08d44492bf"
+    },
+    "data/kb-final-net.json": {
+      "size": 2553,
+      "sha256": "c78e1d3cd92c8c6fa426759bf315337276047ba863d0b46a9d03946dd6e57b78"
+    },
+    "data/kb-gate-daily.json": {
+      "size": 84130,
+      "sha256": "39cf2b42063dae5ad9d0cc00a406c2f07dbeb0f4f282f61a214612f1a0646980"
+    },
+    "data/kb-gate-validation.json": {
+      "size": 1729,
+      "sha256": "0d18154082f93e3577b9b21a0aaebff1645a006a0ec12114031db1f3c8d60898"
+    },
+    "data/kb-leader-standard-validation.json": {
+      "size": 1166,
+      "sha256": "ab8cdcc3e566f468e7ff6ef5e9f27c15239b413db50117568aded0ea7fb88f45"
+    },
+    "data/kb-lowprice-validation.json": {
+      "size": 1145,
+      "sha256": "51a628b029b633b3eccc0b29a9d61ad8a4c0bbdbfa57f8a03410449c32c44bc8"
+    },
     "data/kb-rule-validation.json": {
       "size": 21794,
       "sha256": "114718febe89b453e373d3ecde6a4d48c741526fb82856701b63896ef700e614"
+    },
+    "data/kb-sell-validation.json": {
+      "size": 5726,
+      "sha256": "0360f560ad15e66cb8d29865e6e275e5c35e6bb544980ef3ef098f52f2672cb5"
+    },
+    "data/kb-tick-validation.json": {
+      "size": 1685,
+      "sha256": "ec1676bf247844c3f30366ecb4e020d07d65ce7f2d9cece5ea24f2014e5289cd"
+    },
+    "data/kb-turnover-mid-check.json": {
+      "size": 12934,
+      "sha256": "4f9db7b11518d924340c49a0421a217020ce212767ee80e48d57809727a649e0"
+    },
+    "data/kb-turnover-validation.json": {
+      "size": 1153,
+      "sha256": "b62cc03869b9b36c8395926a2853f6bb530a72ad0e3809b1241041253535f70f"
     },
     "data/lesson-cases.json": {
       "size": 45920,
@@ -119,12 +171,28 @@
       "sha256": "4a1f5818789741b8dcd10f8e5bbb75e84dc73f11da43f0412978944ce88aa1c9"
     },
     "data/live/morning.jsonl": {
-      "size": 614,
-      "sha256": "0664670f5907a1612fc5c6b23d605aaccbc49d370c0990a5a34368776d982908"
+      "size": 1788,
+      "sha256": "4fdaefc1ee611f98fc76727e3d09ec1b6ab2d77d27daad95ffdcd27fc415c084"
     },
     "data/live/morning/2026-11-30.json": {
       "size": 6391,
       "sha256": "c6a022fa8d902923cc7b9098324bd51c2dacc31d633c87079f5249b99385b56d"
+    },
+    "data/live/morning/2026-12-01.json": {
+      "size": 8898,
+      "sha256": "4cb270f31355cf8cef9e7945d168af1bf75b10b6b7fba3d2d8e2b996db7b79d7"
+    },
+    "data/live/papersim.jsonl": {
+      "size": 335475,
+      "sha256": "f1f9d5e7f2072cca65c15c954fea3c41f5da247e73fc00525ce694bc63c6ab1f"
+    },
+    "data/live/papersim/account.json": {
+      "size": 114,
+      "sha256": "1498803cbbcee32a7dc5bf00ddc3abf56cdb6c836aa95382a69ffc87f889ce68"
+    },
+    "data/live/signals.jsonl": {
+      "size": 16892,
+      "sha256": "007cff3086c194f7248ef89344c7a981efec8e57d6fdf1dffc153e60cb117ce5"
     },
     "data/live/ten_day_rank.json": {
       "size": 29217,
@@ -135,8 +203,8 @@
       "sha256": "23ddf572d22b84a272e308143cfba4089bb1b6bcaccdec5829a4e5fe1311f082"
     },
     "data/pool-cache.json": {
-      "size": 342281,
-      "sha256": "dd9d55d809bb0cde76112aa7bbc889fae2903e73f630f83d3ee74822e0faddab"
+      "size": 122063,
+      "sha256": "2387fc953438c0094974c46b02fe445ef42eaf66de7ab9357635dc0bc09b089c"
     },
     "data/sentiment-history.json": {
       "size": 11321,
@@ -1599,8 +1667,12 @@
       "sha256": "aa169c5c969a97d810f37ff0bc8f19168996e32acb19c16ee0bb55ce11373193"
     },
     "文档/CHANGELOG.md": {
-      "size": 53200,
-      "sha256": "5468dece43bcad624f9c4b043261235e29586ff18f8c0fcd3c4606da808a8af6"
+      "size": 58260,
+      "sha256": "6b51a59842cf8e92b8bc53a7be7a53d4b7698f79fa26cbf2e84395c4f6df2c3d"
+    },
+    "文档/R35卖点体系本机验证.md": {
+      "size": 5538,
+      "sha256": "9bc18a22eb3eee8dec99ae0854343eafafc3ff989fbf265a0319b85c40f87826"
     },
     "文档/README-部署.md": {
       "size": 7234,
@@ -1663,8 +1735,8 @@
       "sha256": "9229e54de3788ab75417bf264278dd92c49d6a1a5b2acf9477fb4ceb17f2a315"
     },
     "文档/教学知识库_跨师总表.md": {
-      "size": 51559,
-      "sha256": "258617b3af39c3462a9276ed841011c7a12551bca9ea03fc943f013915e1bf9f"
+      "size": 315676,
+      "sha256": "ee6a92e18deb861f737fb3516401ce95c32f835a23db43dc37518f3761ce96c3"
     },
     "文档/教材学习完成度检查报告.md": {
       "size": 8105,
@@ -1681,6 +1753,10 @@
     "文档/服务器部署改造方案.md": {
       "size": 10457,
       "sha256": "f949c4c6716739ae34954c7f31b675c8a6e3d95535a6cd6771854f8318a30a23"
+    },
+    "文档/每日执行卡_开盘前检查与纪律.md": {
+      "size": 7452,
+      "sha256": "22220e2e47890fa072520823dad47594a726b992faa33ab3761df125e4d86c0e"
     },
     "文档/竞价战法回测报告.md": {
       "size": 22919,
@@ -1714,13 +1790,17 @@
       "size": 10816,
       "sha256": "b8d55a7333c93cedd8776c8fc104043d9be7ee177ef9c34eccedf680deb9967e"
     },
+    "文档/闸门逐日信号表.csv": {
+      "size": 36424,
+      "sha256": "c4d543778fa6a874d8d91d7d8d5d88ff619d019cdc9401568b651cff2f7a1362"
+    },
     "文档/项目交接文档.md": {
-      "size": 32550,
-      "sha256": "b78f0ea1dfa83c6f0c9c439830e9b956d4a00ff6683089c9177b4fb548f5b1d4"
+      "size": 33738,
+      "sha256": "b60a25d50de1d66d5e27d2139c95fa4dde175aa432bedf1f7c752afe5209ab89"
     },
     "文档/龙行刺体系学习总纲.md": {
-      "size": 30367,
-      "sha256": "ad63cc7b1597c0d314078a9e5d1f5dfb82e73a73229064d67da90327658d68b6"
+      "size": 31443,
+      "sha256": "6c132137fe63c72c493cd78eec8e581b341a1adf70b31cde6b51e0707d5274b9"
     },
     "文档/龙行刺战法提炼汇总.md": {
       "size": 11052,
@@ -1749,6 +1829,54 @@
     "环境配置.bat": {
       "size": 5997,
       "sha256": "aa169c5c969a97d810f37ff0bc8f19168996e32acb19c16ee0bb55ce11373193"
+    },
+    "研究/kb_gate_daily.js": {
+      "size": 5944,
+      "sha256": "4326d98cc761e397f3827bf39eb3f1ddab5627431d23d31ae7b88fd3162f6e63"
+    },
+    "研究/kb_validate_aesthetic.js": {
+      "size": 9715,
+      "sha256": "f2d486872c21ad13bb6c9b2593042668adcdc190bb345dbaf0ede4fb99a1e51e"
+    },
+    "研究/kb_validate_boards.js": {
+      "size": 3464,
+      "sha256": "e8fe483a149d18d1c97e201994824aab0aaaa5347a699692d55293346b897814"
+    },
+    "研究/kb_validate_breadth.js": {
+      "size": 5500,
+      "sha256": "301c686f17991f7613ab77b658c0713178a30fcdd60c8bcb4f48dfb42c9d8de7"
+    },
+    "研究/kb_validate_finalnet.js": {
+      "size": 5636,
+      "sha256": "7dd04f382f812e59e21d80478d68873a135623b696053762e2e7b86250f080a3"
+    },
+    "研究/kb_validate_gate.js": {
+      "size": 6688,
+      "sha256": "e0e75e45274be8ee5e5ea65757e3fc695762c55c6e7be22084e61d1c904ae561"
+    },
+    "研究/kb_validate_leader_standard.js": {
+      "size": 3002,
+      "sha256": "511abcc460e3304820ad17f40d0169f0386c35c1318e7b26e2e4e5c48019580a"
+    },
+    "研究/kb_validate_lowprice.js": {
+      "size": 6825,
+      "sha256": "4ebea741ed88bad93efda808315ca4cc6947eb0d8440e249b63ffd0b7dfa4957"
+    },
+    "研究/kb_validate_sell.js": {
+      "size": 9692,
+      "sha256": "b4859dde5a065f834228a2dbe25c6d0f1cb61c509070115447ff9ebdccd29e38"
+    },
+    "研究/kb_validate_tick.js": {
+      "size": 4203,
+      "sha256": "c5d91af79e8120f2caa46870f46b829a989a27b40237ad3c0eefad907ce4cedf"
+    },
+    "研究/kb_validate_turnover.js": {
+      "size": 3353,
+      "sha256": "107bfc2eeff17111330324c68d27a2807109ea7270691e505dce22f07957d4ca"
+    },
+    "研究/kb_validate_turnover_mid.js": {
+      "size": 2637,
+      "sha256": "46b2e166271d90e244d317e7d3114e0a1d2788420bf7473694ea8792fe1fc798"
     },
     "网上部署.bat": {
       "size": 1711,

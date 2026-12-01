@@ -1,0 +1,63 @@
+{
+  "generatedAt": "2026-12-01 03:13:00",
+  "claim": "首板最低价必须高于前一交易日最低价（清北 2021 精选第02讲 模式体系）",
+  "universe": {
+    "baselineBuyable": 1239,
+    "annotated": 1239,
+    "miss": {
+      "noBar": 0,
+      "noPrev": 0
+    }
+  },
+  "firstBoard": {
+    "all": {
+      "n": 1049,
+      "mean": -0.533,
+      "winRate": 42.5,
+      "t": -2.59
+    },
+    "pass": {
+      "n": 835,
+      "mean": -0.572,
+      "winRate": 42.6,
+      "t": -2.47
+    },
+    "fail": {
+      "n": 214,
+      "mean": -0.383,
+      "winRate": 42.1,
+      "t": -0.86
+    },
+    "passShare": 79.6,
+    "compare": {
+      "diff": -0.189,
+      "tDiff": -6,
+      "verdict": "见下"
+    }
+  },
+  "secondBoard": {
+    "all": {
+      "n": 136,
+      "mean": -1.967,
+      "winRate": 35.3,
+      "t": -2.77
+    },
+    "pass": {
+      "n": 136,
+      "mean": -1.967,
+      "winRate": 35.3,
+      "t": -2.77
+    },
+    "fail": {
+      "n": 0,
+      "mean": null,
+      "winRate": null,
+      "t": null
+    },
+    "passShare": 100,
+    "compare": {
+      "verdict": "证据不足（某组 n<100）",
+      "diff": null
+    }
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "generatedAt": "2026-12-01 03:13:28",
+  "baseline": 1239,
+  "A_limitUpBands": [
+    {
+      "band": "<30",
+      "n": 8,
+      "mean": -2.311,
+      "winRate": 25,
+      "t": -0.73,
+      "verdict": "partial"
+    },
+    {
+      "band": "30–50",
+      "n": 131,
+      "mean": -0.343,
+      "winRate": 42,
+      "t": -0.49,
+      "verdict": "partial"
+    },
+    {
+      "band": "50–100",
+      "n": 834,
+      "mean": -0.826,
+      "winRate": 41.6,
+      "t": -3.48,
+      "verdict": "refuted"
+    },
+    {
+      "band": "≥100",
+      "n": 266,
+      "mean": -0.366,
+      "winRate": 44.7,
+      "t": -0.9,
+      "verdict": "partial"
+    }
+  ],
+  "B_gapLadder": [
+    {
+      "band": "无空档",
+      "n": 664,
+      "mean": -0.343,
+      "winRate": 44.9,
+      "t": -1.25,
+      "verdict": "partial"
+    },
+    {
+      "band": "空 1 档",
+      "n": 238,
+      "mean": -0.922,
+      "winRate": 44.1,
+      "t": -2.06,
+      "verdict": "refuted"
+    },
+    {
+      "band": "空 ≥2 档",
+      "n": 337,
+      "mean": -1.195,
+      "winRate": 35.6,
+      "t": -3.23,
+      "verdict": "refuted"
+    }
+  ],
+  "C_twoUpThreeDown": {
+    "sample": 32,
+    "ok": {
+      "share": 43.8,
+      "n": 14,
+      "mean": 1.316,
+      "winRate": 57.1,
+      "t": 0.61,
+      "verdict": "partial"
+    },
+    "no": {
+      "n": 18,
+      "mean": -4.434,
+      "winRate": 33.3,
+      "t": -1.93,
+      "verdict": "partial"
+    }
+  }
+}
