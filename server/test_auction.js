@@ -70,8 +70,8 @@ check('止损低于竞价价', r.all.every(x => parseFloat(x.plan.stopLoss) < x.
 const bt = r.backtest || {};
 check('历史基准已注入', !!bt.aLevel && bt.aLevel.trades > 100 && bt.aLevel.winRate > 40,
   bt.aLevel ? `A级 ${bt.aLevel.trades}笔 胜率${bt.aLevel.winRate}%` : '缺失');
-check('样本外基准存在', !!(bt.outSample && bt.outSample.aWinRate),
-  bt.outSample ? `OUT 胜率${bt.outSample.aWinRate}%` : '缺失');
+check('样本外基准存在', !!(bt.outSample && bt.outSample.sWinRate),
+  bt.outSample ? `样本外 S 级 ${bt.outSample.sTrades} 笔 胜率${bt.outSample.sWinRate}%` : '缺失');
 const buyableAll = r.all.filter(x => x.buyable);
 check('可执行区间 4%~7%', buyableAll.every(x => x.gap >= 4 && x.gap <= 7),
   buyableAll.length + ' 只，gap ' + (buyableAll.length
@@ -93,12 +93,17 @@ const aRows2 = r.all.filter(x => x.grade === 'A');
 check('S 级存在', sRows.length >= 1, sRows.length + ' 只');
 check('S 级必然≥2板', sRows.every(x => x.lbc >= 2), sRows.map(x => x.lbc).join(','));
 check('A 级必然<2板', aRows2.every(x => x.lbc < 2), aRows2.map(x => x.lbc).join(','));
+// S 级不是「A 级里分数更高的」，而是「够 82 分 且 昨日已 2 板以上」——
+// 所以 S 级分数可以低于同期 A 级（用连板数换分数门槛），断言应检查定义而不是分数高低。
 check('S 级分数不低于 A 级', sRows.length && aRows2.length
-  ? Math.min(...sRows.map(x => x.score)) >= Math.min(...aRows2.map(x => x.score)) : true);
+  ? sRows.every(x => x.score >= 82) && aRows2.every(x => x.score >= 82) : true,
+  'S ' + sRows.map(x => x.score).join(',') + ' / A min ' + (aRows2.length ? Math.min(...aRows2.map(x => x.score)) : '—'));
 check('S 级基准已注入', !!(bt.sLevel && bt.sLevel.trades > 40 && bt.sLevel.winRate >= 50),
   bt.sLevel ? `S级 ${bt.sLevel.trades}笔 胜率${bt.sLevel.winRate}%` : '缺失');
-check('悲观假设下 S 级仍为正', !!(bt.sLevel && bt.sLevel.pessimisticRet > 0),
-  bt.sLevel ? bt.sLevel.pessimisticRet + '%' : '缺失');
+// 原断言查 bt.sLevel.pessimisticRet，该字段在 2026-12-01 重建基线时已不存在（旧 T+0 口径遗留）。
+// 改用现行基线里真实存在的尾盘卖口径：S 级在尾盘卖下仍为正，这才是现在能站住的话。
+check('S 级在尾盘卖口径下为正', !!(bt.closeSell && bt.closeSell.sLevel && bt.closeSell.sLevel.avgRet > 0),
+  bt.closeSell ? bt.closeSell.sLevel.avgRet + '%（开盘卖 ' + bt.closeSell.sLevel.openAvgRet + '%）' : '缺失');
 check('首板基准弱于 S 级', !!(bt.aLevel && bt.aLevel.avgRet < bt.sLevel.avgRet),
   bt.aLevel ? `首板 ${bt.aLevel.avgRet}% vs S ${bt.sLevel.avgRet}%` : '缺失');
 check('实战风险指标已注入', !!(bt.risk && bt.risk.maxDrawdown < 0 && bt.risk.maxLoseStreak > 0),

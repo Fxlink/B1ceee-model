@@ -132,23 +132,31 @@ function simulateTrade(it, kd, i1, buy, stop, lu) {
     retPlan = close / buy - 1; exitType = 'close';
   }
 
-  /* ---- T+1 覆盖：账户买入当日不能卖，一律次日开盘卖 ----
+  /* ---- T+1 覆盖：账户买入当日不能卖，次日的卖出窗口 10:30–15:30 ----
    * 上面的 retD1 / retPlan / retH3 是 T+0 旧口径，仅作对照，不参与统计。
    * 这里用 LIVE.settleTrade 覆盖 retPlan，保证与线上实盘同一套结算。
    * settleTrade 返回的 ret 已扣 LIVE.COST(0.15%)，而下方 net() 还会再扣一次，
-   * 故先加回 COST 还原毛收益，确保成本只扣一次。 */
+   * 故先加回 COST 还原毛收益，确保成本只扣一次。
+   *
+   * 2026-12-01 起同时算两个口径（同一次 settleTrade 调用，mode 不同）：
+   *   retPlan  = t1_open  次日开盘卖（旧默认口径）
+   *   retClose = t1_close 次日尾盘卖（10:30–15:30 卖出窗口，14:50 前后兑现）
+   * 为什么要并列：240 日 1239 笔实测，次日开盘相对前日收盘平均低开 -0.226%，
+   * 而卖出日盘中「收盘/开盘」平均 +0.369%，S/A/B/C/D 五档尾盘卖全部优于开盘卖。
+   * 开盘卖 = 整个卖出日最差的价格，这不是策略差异，是微观结构差异。 */
   const d2t1 = kd.bars[i1 + 1];
-  const t1 = LIVE.settleTrade(
-    { buy: buy, stop: stop, lu: lu },
-    { open: open, high: high, low: low, close: close },
-    d2t1 && d2t1[1] > 0 ? { open: d2t1[1], close: d2t1[2] } : null
-  );
+  const bar1 = { open: open, high: high, low: low, close: close };
+  const bar2 = d2t1 && d2t1[1] > 0 ? { open: d2t1[1], close: d2t1[2] } : null;
+  const t1 = LIVE.settleTrade({ buy: buy, stop: stop, lu: lu }, bar1, bar2);
+  const t1c = LIVE.settleTrade({ buy: buy, stop: stop, lu: lu }, bar1, bar2, { mode: 't1_close' });
   if (t1.ret != null) {
     retPlan = t1.ret / 100 + LIVE.COST;
     exitType = t1.exitType;
   } else {
     exitType = 't1_noNextBar';   // 窗口最后一日无次日K线，保留旧口径兜底
   }
+  let retClose = null;
+  if (t1c.ret != null) retClose = t1c.ret / 100 + LIVE.COST;
 
   // 口径三：最长持 3 日（期间触止损即走）
   let retH3 = null, exitH3 = null;
@@ -165,6 +173,7 @@ function simulateTrade(it, kd, i1, buy, stop, lu) {
   return {
     retD1: net(retD1),
     retPlan: net(retPlan),
+    retClose: retClose == null ? null : net(retClose),
     retH3: net(retH3),
     exitType, exitH3,
     hitStop, touchLu, sealLu,
@@ -413,6 +422,47 @@ summary.split = {
   const rows = byGrade[g].filter(r => r.main && !r.st);
   summary.byGrade[g] = { grade: g, ...stats(rows, 'retPlan'), retD1Mean: stats(rows, 'retD1').mean, retH3Mean: stats(rows, 'retH3').mean };
 });
+
+/* ---------- 尾盘卖口径（卖出窗口 10:30–15:30，按次日收盘价结算）----------
+ * 与上面的 retPlan（t1_open 开盘卖）逐档对照。
+ * 判定是否采纳看两点：①五个档位方向是否一致 ②样本内外是否同向。
+ * 2026-12-01 结论：两条件都满足，故线上卖出窗口改为 10:30–15:30。 */
+summary.closeSell = {
+  note: 'T+1 尾盘卖口径：买入＝当日开盘价，卖出＝次日收盘价（对应卖出窗口 10:30–15:30，14:50 前后兑现）。与上面的开盘卖口径逐档对照。',
+  all: stats(mainAll, 'retClose'),
+  byGrade: {},
+  split: {},
+  edge: {},
+};
+['S', 'A', 'B', 'C', 'D'].forEach(g => {
+  const rows = byGrade[g].filter(r => r.main && !r.st);
+  const a = stats(rows, 'retPlan');
+  const b = stats(rows, 'retClose');
+  summary.closeSell.byGrade[g] = {
+    ...b,
+    openMean: a.mean, openWinRate: a.winRate,
+    edgePct: (a.mean != null && b.mean != null) ? +(b.mean - a.mean).toFixed(3) : null,
+  };
+});
+const midC = signalDates[Math.floor(signalDates.length / 2)];
+[['inSample', r => r.D < midC], ['outSample', r => r.D >= midC]].forEach(([k, f]) => {
+  const rows = mainAll.filter(f);
+  summary.closeSell.split[k] = {
+    all: stats(rows, 'retClose'),
+    S: stats(rows.filter(r => r.grade === 'S'), 'retClose'),
+    A: stats(rows.filter(r => r.grade === 'A'), 'retClose'),
+    top: stats(rows.filter(r => r.grade === 'A' || r.grade === 'S'), 'retClose'),
+  };
+});
+// 开盘卖 vs 尾盘卖：按市场高度（最高连板）分组，看边缘收益是否稳定
+[[1, 3, 'max<=3'], [4, 4, 'max=4'], [5, 6, 'max5-6'], [7, 7, 'max=7'], [8, 99, 'max>=8']].forEach(([lo, hi, nm]) => {
+  const rows = mainAll.filter(r => r.maxBoards >= lo && r.maxBoards <= hi);
+  const a = stats(rows, 'retPlan'), b = stats(rows, 'retClose');
+  summary.closeSell.edge[nm] = {
+    n: a.n, openMean: a.mean, closeMean: b.mean,
+    edgePct: (a.mean != null && b.mean != null) ? +(b.mean - a.mean).toFixed(3) : null,
+  };
+});
 GAP_KEYS.forEach(k => {
   const rows = byGap[k].filter(r => r.main && !r.st);
   summary.byGap[k] = { ...stats(rows, 'retPlan') };
@@ -494,8 +544,16 @@ p('全部可执行', summary.overall.all);
 p('主板非ST', summary.overall.mainNonST);
 p('主板·当日收盘卖', summary.overall.mainNonST_D1);
 p('主板·持3日', summary.overall.mainNonST_H3);
-console.log('\n--- 按评分分级 ---');
+p('主板·尾盘卖(T+2)', summary.closeSell.all);
+console.log('\n--- 按评分分级（开盘卖）---');
 ['S', 'A', 'B', 'C', 'D'].forEach(g => p(g + ' 级', summary.byGrade[g]));
+console.log('\n--- 按评分分级（尾盘卖 · 卖出窗口 10:30–15:30）---');
+['S', 'A', 'B', 'C', 'D'].forEach(g => {
+  const s = summary.closeSell.byGrade[g];
+  p(g + ' 级', s);
+  console.log(`${''.padEnd(16)} 开盘卖 ${String(s.openMean).padStart(8)}% → 尾盘卖 ${String(s.mean).padStart(8)}%` +
+    `  差 ${String(s.edgePct).padStart(7)}pct`);
+});
 console.log('\n--- 按竞价高开幅度 ---');
 GAP_KEYS.forEach(k => p(k, summary.byGap[k]));
 console.log('\n--- 样本内 / 样本外 ---');
@@ -505,6 +563,17 @@ console.log('\n--- 样本内 / 样本外 ---');
   console.log(`[${k === 'inSample' ? 'IN ' : 'OUT'}] S 级  `, JSON.stringify(b.S));
   console.log(`[${k === 'inSample' ? 'IN ' : 'OUT'}] A 级  `, JSON.stringify(b.A));
   console.log(`[${k === 'inSample' ? 'IN ' : 'OUT'}] S+A   `, JSON.stringify(b.top));
+});
+console.log('\n--- 样本内 / 样本外（尾盘卖口径，验证是否同向）---');
+['inSample', 'outSample'].forEach(k => {
+  const b = summary.closeSell.split[k];
+  console.log(`[${k === 'inSample' ? 'IN ' : 'OUT'}] 全部  n=${b.all.n} 均值${b.all.mean}% 胜率${b.all.winRate}%`);
+  console.log(`[${k === 'inSample' ? 'IN ' : 'OUT'}] S+A   n=${b.top.n} 均值${b.top.mean}% 胜率${b.top.winRate}%  t=${b.top.t}`);
+});
+console.log('\n--- 尾盘卖相对开盘卖的边际（按市场高度分组）---');
+Object.keys(summary.closeSell.edge).forEach(k => {
+  const e = summary.closeSell.edge[k];
+  console.log(`${k.padEnd(10)} n=${String(e.n).padStart(4)} 开盘${String(e.openMean).padStart(8)}% → 尾盘${String(e.closeMean).padStart(8)}%  差 ${String(e.edgePct).padStart(7)}pct`);
 });
 console.log('\n--- 按分数档（校准阈值用）---');
 Object.keys(summary.byScore).forEach(k => p(k, summary.byScore[k]));

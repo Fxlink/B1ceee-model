@@ -36,3 +36,6 @@ server/server.conf
 # IDE
 .idea/
 .vscode/
+
+# 知识库验证的中间产物（6.8MB 逐笔明细，可由 kb_build_samples.js 重建；结论文件 kb-rule-validation.json 才是入库的）
+data/kb-samples.json

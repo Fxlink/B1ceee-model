@@ -236,6 +236,7 @@ async function init() {
   // 今日买点：进页面就取一次（默认首页就是它），之后按交易时段节奏自动刷新。
   // 竞价窗口内 loadToday() 已经包含 /api/auction，不再单独预取，避免同一个接口取两次。
   startTodayLoop();
+  startStageLoop();
   startTailLoop();
   if (state.activeView === 'today' || state.activeView === 'dashboard') loadToday();
   if (state.activeView === 'tailboard') loadTailboard();
@@ -978,7 +979,7 @@ async function ensureLock(force) {
   if (state.morning.lock && state.morning.lock.date === date) return;   // 当天已锁
   if (state.morning.locking) return;
   const ph = BP.phase(new Date());
-  const lockable = ['auction_done', 'early', 'trade', 'noon', 'afternoon'];
+  const lockable = ['auction_done', 'early', 'trade', 'noon', 'afternoon', 'tail'];
   if (!force && lockable.indexOf(ph.key) === -1) return;   // 9:25 竞价出结果前不自动锁（竞价还在变）
   state.morning.locking = true;
   try {
@@ -1245,6 +1246,45 @@ function todayTick() {
 function startTodayLoop() {
   if (state.today.timer) clearInterval(state.today.timer);
   state.today.timer = setInterval(todayTick, 1000);
+}
+
+/* ============ 交易时段三段（全局顶栏） ============
+ * 2026-12-01 按用户实际作息切分：
+ *   9:15–10:30  早盘追龙（买入）——9:25 竞价定名单，9:30 开盘按开盘价买，10:30 后不开新仓
+ *   10:30–15:30 盘中观察（卖出）——只卖不买；回测证明尾盘卖优于开盘卖，14:50 前后兑现
+ *   15:30–次日9:15 盘后复盘——复盘 + 筛明日候选
+ * 只在阶段真正变化时重绘，避免每秒重排 DOM。 */
+const STAGE_ORDER = ['buy', 'sell', 'review'];
+
+function renderStageBar() {
+  const host = document.getElementById('stageBar');
+  if (!host || !window.BP || !BP.phase) return;
+  const ph = BP.phase(new Date());
+  const st = ph.stage || { key: 'review' };
+  const sig = st.key + '|' + ph.key + '|' + ph.label;
+  if (host.dataset.sig === sig) return;
+  host.dataset.sig = sig;
+
+  // 标签用 STAGE 里定义的三个大阶段；BP 没暴露时退化成静态文案
+  const meta = {
+    buy: { name: '早盘追龙', range: '9:15–10:30', act: '选股 → 买入' },
+    sell: { name: '盘中观察', range: '10:30–15:30', act: '只卖不买' },
+    review: { name: '盘后复盘', range: '15:30–次日 9:15', act: '复盘 → 备选' },
+  };
+  host.innerHTML = STAGE_ORDER.map(k => {
+    const m = meta[k];
+    const on = k === st.key;
+    return `<div class="sb-item${on ? ' on' : ''}">
+      <b>${m.name}</b><em>${m.range}</em>
+      <small>${on ? esc(ph.label) + ' · ' + m.act : m.act}</small>
+    </div>`;
+  }).join('');
+}
+
+function startStageLoop() {
+  if (state.stageTimer) clearInterval(state.stageTimer);
+  renderStageBar();
+  state.stageTimer = setInterval(renderStageBar, 1000);
 }
 
 /* ============ 视图1：仪表盘 ============ */
@@ -3137,6 +3177,7 @@ function renderBacktestFoot(r) {
   const A = b.aLevel || {};
   const T = b.topLevel || A;
   const O = b.outSample || {};
+  const C = b.closeSell || null;
   const K = b.risk || null;
   const sgn = v => (v > 0 ? '+' : '') + v + '%';
   // ret 已格式化好（单组或多个组用 " / " 分隔时不好统一加号）
@@ -3144,13 +3185,13 @@ function renderBacktestFoot(r) {
     <div class="bt-row ${cls}"><i>${name}</i><b>${n} 笔</b><em>胜率 ${win}%</em><em>每笔 ${ret}</em><em>${extra || ''}</em></div>`;
   return `
     <div class="bt-foot">
-      <div class="bt-head"><b>历史基准</b><span>${esc(b.window)} · ${b.days} 个交易日逐日回测 · 已扣双边 0.15% 成本</span></div>
+      <div class="bt-head"><b>历史基准</b><span>${esc(b.window)} · ${b.days} 个交易日逐日回测 · 已扣双边 0.15% 成本 · 卖出＝次日尾盘（10:30–15:30 窗口）</span></div>
       <div class="bt-rows">
-        ${S ? row('s', 'S 级（强中强·昨日≥2板）', S.trades, S.winRate, sgn(S.avgRet), '盈亏比 ' + S.plRatio) : ''}
-        ${row('', 'A 级（首板里的高分）', A.trades, A.winRate, sgn(A.avgRet), '盈亏比 ' + A.plRatio)}
-        ${row('', 'S+A 合计', T.trades, T.winRate, sgn(T.avgRet), '')}
-        ${row('sub', 'A+B（实际推给你的范围）', b.abLevel.trades, b.abLevel.winRate, sgn(b.abLevel.avgRet), '')}
-        ${row('sub', '其中样本外（后120天）', S ? 'S ' + S.outTrades + ' / A ' + A.outTrades : O.aTrades, S ? S.outWinRate + ' / ' + A.outWinRate : O.aWinRate, S ? sgn(S.outAvgRet) + ' / ' + sgn(A.outAvgRet) : sgn(O.aAvgRet), '两段几乎一致＝没过度拟合')}
+        ${S && C ? row('s', 'S 级（强中强·昨日≥2板）', C.sLevel.trades, C.sLevel.winRate, sgn(C.sLevel.avgRet), '开盘卖只有 ' + sgn(C.sLevel.openAvgRet)) : (S ? row('s', 'S 级（强中强·昨日≥2板）', S.trades, S.winRate, sgn(S.avgRet), '盈亏比 ' + S.plRatio) : '')}
+        ${C ? row('', 'A 级（首板里的高分）', C.aLevel.trades, C.aLevel.winRate, sgn(C.aLevel.avgRet), '开盘卖 ' + sgn(C.aLevel.openAvgRet)) : row('', 'A 级（首板里的高分）', A.trades, A.winRate, sgn(A.avgRet), '盈亏比 ' + A.plRatio)}
+        ${C ? row('', 'S+A 合计', C.topLevel.trades, C.topLevel.winRate, sgn(C.topLevel.avgRet), '开盘卖 ' + sgn(C.topLevel.openAvgRet)) : row('', 'S+A 合计', T.trades, T.winRate, sgn(T.avgRet), '')}
+        ${C ? row('sub', '全部可买（对照，别拿这个当战法）', C.allBuyable.trades, C.allBuyable.winRate, sgn(C.allBuyable.avgRet), '开盘卖 ' + sgn(C.allBuyable.openAvgRet)) : ''}
+        ${O.sTrades ? row('sub', 'S 级样本外（后 120 天没参与过调参）', O.sTrades, O.sWinRate, sgn(O.sAvgRet), '样本外仍为正＝没过度拟合') : ''}
       </div>
       ${K ? `
       <div class="bt-risk">
@@ -3160,14 +3201,15 @@ function renderBacktestFoot(r) {
         <div class="bt-rk"><i>随机抽同池票能追平吗</i><b>${K.randomP <= 0.05 ? '不能' : '能'}</b><small>概率 ${(K.randomP * 100).toFixed(0)}%，说明评分有用</small></div>
       </div>` : ''}
       <p class="bt-note">
-        <b>先看这条：利润很薄，滑点吃掉一半就归零。</b>
-        S+A 合计理想卖在涨停价是 ${sgn(T.avgRet || A.avgRet)}，
-        卖出价打 0.5% 折只剩 ${sgn(T.realisticRet != null ? T.realisticRet : A.realisticRet)}，
-        最悲观（买入追高 0.8%、止损滑 1%、触板少卖 1.5%）变成 ${sgn(T.pessimisticRet != null ? T.pessimisticRet : A.pessimisticRet)}。
-        ${S ? `但 S 级（2 板以上）在最悲观假设下仍是 ${sgn(S.pessimisticRet)}，而 A 级首板是 ${sgn(A.pessimisticRet)}——<b>这就是为什么 2 板以上更值得下手，首板要减半仓。</b>` : ''}
+        <b>先看这条：利润很薄，卖点差一点就归零。</b>
+        同一批 ${C ? C.allBuyable.trades : 1239} 笔样本，只是把卖出从「次日开盘」换成「次日尾盘」，
+        全池就从 ${C ? sgn(C.allBuyable.openAvgRet) : '—'} 变成 ${C ? sgn(C.allBuyable.avgRet) : '—'}，
+        S 级从 ${C ? sgn(C.sLevel.openAvgRet) : '—'} 变成 ${C ? sgn(C.sLevel.avgRet) : '—'}。
+        原因是次日开盘相对前日收盘平均还低开 0.23%，而卖出日盘中「收盘/开盘」平均 +0.37%——
+        <b>开盘是当天最差的价格</b>。所以卖出窗口定在 10:30–15:30，14:50 前后兑现。
       </p>
       <p class="bt-note">
-        胜率不到五成是正常的——它靠"赚的时候赚 7%、亏的时候亏 3.5%"赚钱，不是靠买得多准。
+        胜率不到五成是正常的——它靠"赚的时候赚得多、亏的时候亏得少"赚钱，不是靠买得多准。
         每天平均 ${b.perDay} 只 S+A${b.sPerDay ? '（其中 S 级只有 ' + b.sPerDay + ' 只，约 4 个交易日 1 只）' : ''}，没有就是没有，空仓不丢人。
         滚动 60 日胜率在 ${K ? K.rollingMin + '% ~ ' + K.rollingMax + '%' : '36%~57%'} 之间波动属正常；连续两个月明显低于 36%，就该停下来重新验证。
         以上是历史统计，不构成投资建议。
