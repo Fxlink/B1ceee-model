@@ -112,9 +112,10 @@ ok(sum.total === 5, '汇总总数 5', sum);
 ok(sum.bought === 1 && sum.buy >= 1, '统计已买与可买', sum);
 let html = '';
 const host = { set innerHTML(v) { html = v; }, get innerHTML() { return html; } };
-MR.render(host, { recs: merged2, quotes: { [recs[0].code]: q(10.0) }, now: at(9, 35, 0) });
+MR.renderTable(host, { recs: merged2, quotes: { [recs[0].code]: q(10.0) }, now: at(9, 35, 0), toggled: { [recs[2].code]: true } });
+ok(/今日推荐/.test(html), '页面标题为「今日推荐」');
 ok(/9:30–14:57/.test(html), '页面写明全天买点窗口 9:30–14:57');
-ok(/data-mr-action="bought"/.test(html) && /data-mr-action="skip"/.test(html), '提供已买/放弃按钮');
+ok(/data-mr-action="bought"/.test(html) && /data-mr-action="skip"/.test(html), '展开行提供已买/放弃按钮');
 ok(/已买入/.test(html), '已买状态显示在页面上');
 
 console.log('\n[6] 触发式观察票：不占推荐名额、给触发条件、非主板剔除');
@@ -142,8 +143,8 @@ ok(MR.watchStatus(watches[0], null, at(9, 26, 0)).key === 'pending', '9:26 等�
 ok(MR.watchStatus(watches[0], q2(9.0), at(9, 35, 0)).key === 'broken', '观察票破位 → 失效');
 let html2 = '';
 const host2 = { set innerHTML(v) { html2 = v; }, get innerHTML() { return html2; } };
-MR.render(host2, { recs: merged2, watches, quotes: {}, now: at(9, 35, 0) });
-ok(/触发式观察票/.test(html2), '页面出现观察票分区');
+MR.renderTable(host2, { recs: merged2, watches, quotes: {}, now: at(9, 35, 0), toggled: {} });
+ok(/仅观察/.test(html2), '页面出现仅观察分区（v1.14.23）');
 ok(/开盘怎样走可以买/.test(html2), '页面出现触发条件标题');
 
 console.log('\n[8] 置顶「今日建议买入」表格：S 级优先且默认展开、A 级折叠可点开、操作按钮');
@@ -152,7 +153,7 @@ const host3 = { set innerHTML(v) { tbl = v; }, get innerHTML() { return tbl; } }
 // merged2: recs[0] 已买(bought, tradePrice 10.02)，recs[1] 已放弃，其余未标记
 // 现价 10.0 在买点内 → recs[2..] 可买应排在已买之前？口径：可买最前
 MR.renderTable(host3, { recs: merged2, quotes: {}, now: at(9, 35, 0), toggled: {} });
-ok(/今日建议买入/.test(tbl), '表格标题出现');
+ok(/今日推荐/.test(tbl), '表格标题出现');
 ok(/data-bt-toggle/.test(tbl), '行可点击展开');
 ok(/主板首板高分票/.test(tbl), '口径写明');
 ok(/T\+1/.test(tbl), 'T+1 提示在表格内');
@@ -180,6 +181,63 @@ MR.renderTable(host3, { recs: [], quotes: {}, now: at(9, 20, 0), toggled: {} });
 ok(/9:25 竞价出结果后/.test(tbl), '9:20 空态提示等竞价');
 MR.renderTable(host3, { recs: [], quotes: {}, now: at(10, 40, 0), toggled: {} });
 ok(/空仓/.test(tbl), '10:40 空态提示空仓也是仓位');
+
+console.log('\n[9] 教材门槛集成（v1.14.23）：推荐区只出全过的票，未过的进仅观察并写明原因');
+const TG = require(path.join(__dirname, '..', 'js', 'teachgate.js'));
+const CYC_OK = { phase: 'confirm', name: '确认攻击（主升期）' };
+// 三只候选：成交额过小 / 成交额过大 / 昨日炸板 → 门槛全不过
+const resultG = { picks: [
+  pick({ code: '000010', name: '额小', amountYi: 2 }),
+  pick({ code: '000011', name: '额大', amountYi: 30 }),
+  pick({ code: '000012', name: '炸板', ystatus: 'broken', amountYi: 9 })
+] };
+const recsG = MR.fromAuction(resultG, { capital: 100000, now: at(9, 26, 0) });
+const watchesG = MR.watchFromAuction(resultG, recsG, { now: at(9, 26, 0) });
+ok(watchesG.some(x => x.code === '000012'), '炸板票经观察票路径进入清单');
+const pickOfG = {};
+resultG.picks.forEach(p => { pickOfG[p.code] = p; });
+MR.renderTable(host3, { recs: recsG, watches: watchesG, quotes: {}, now: at(9, 35, 0), toggled: {}, pickOf: pickOfG, cycle: CYC_OK });
+ok(/今天没有教材门槛全过的票 → 空仓|今日无推荐/.test(tbl), '全不过 → 推荐区空仓提示', tbl.slice(0, 400));
+ok(/仅观察 · 未过教材门槛/.test(tbl), '仅观察分区出现');
+ok((tbl.match(/未过门槛/g) || []).length >= 3, '三只都标「未过门槛」');
+ok(/成交额 2\.0 亿 < 5 亿/.test(tbl), '额小写明不满足成交额门槛');
+ok(/昨日炸板/.test(tbl), '炸板写明不满足板阶门槛');
+// 退潮期：整区空仓并引用教材
+MR.renderTable(host3, { recs: recsG, quotes: {}, now: at(9, 35, 0), toggled: {}, pickOf: pickOfG, cycle: { phase: 'retreat', name: '退潮期' } });
+ok(/退潮期/.test(tbl) && /空仓/.test(tbl), '退潮期 → 推荐区空仓 + 教材原因');
+// 全过的票：徽章 + 展开的教材解释块
+const resultP = { picks: [pick({ code: '000020', name: '全过', score: 95 })] };
+const recsP = MR.fromAuction(resultP, { capital: 100000, now: at(9, 26, 0) });
+const pickOfP = { '000020': resultP.picks[0] };
+MR.renderTable(host3, { recs: recsP, quotes: {}, now: at(9, 35, 0), toggled: {}, pickOf: pickOfP, cycle: CYC_OK });
+ok(/tg-badge tg-ok/.test(tbl), '全过票行内出现「教材✓」徽章');
+MR.renderTable(host3, { recs: recsP, quotes: {}, now: at(9, 35, 0), toggled: { '000020': true }, pickOf: pickOfP, cycle: CYC_OK });
+ok(/教材解释 · 为什么可以买/.test(tbl), '展开块标题为教材解释');
+ok(/集合竞价/.test(tbl) && /强者恒强|短线市场三大定律/.test(tbl), '教材解释含庄主出处原文');
+ok(/周期女王/.test(tbl), '教材解释含周期女王出处');
+ok(/审美三滤/.test(tbl), 'R34 审美三滤作为提示项出现');
+ok(!/仅观察/.test(tbl), '全过时无仅观察分区');
+// 观察票盘中达标 → 升级为「盘中新增」推荐
+const bigResult = { picks: [
+  pick({ code: '000030', name: '一', score: 96 }),
+  pick({ code: '000031', name: '二', score: 95 }),
+  pick({ code: '000032', name: '三', score: 94 }),
+  pick({ code: '000033', name: '四', score: 93 }),
+  pick({ code: '000034', name: '五', score: 92 }),
+  pick({ code: '000035', name: '六', score: 91 })
+] };
+const recsB = MR.fromAuction(bigResult, { capital: 100000, now: at(9, 26, 0) });
+const watchesB = MR.watchFromAuction(bigResult, recsB, { now: at(9, 26, 0) });
+const pickOfB = {};
+bigResult.picks.forEach(p => { pickOfB[p.code] = p; });
+ok(watchesB.length === 1 && watchesB[0].code === '000035', '第 6 只落选进观察票');
+MR.renderTable(host3, { recs: recsB, watches: watchesB, quotes: {}, now: at(10, 5, 0), toggled: {}, pickOf: pickOfB, cycle: CYC_OK });
+ok(/盘中新增/.test(tbl), '10:05 达标观察票升级为「盘中新增」', tbl.match(/000035/) && 'present');
+ok(/000035/.test(tbl), '升级票出现在推荐区');
+// 9:25 前：实时候选进仅观察，不做推荐
+MR.renderTable(host3, { recs: [], watches: [], quotes: {}, now: at(9, 20, 0), toggled: {}, resultPicks: bigResult.picks, pickOf: pickOfB, cycle: CYC_OK });
+ok(/仅观察/.test(tbl) && /未过门槛/.test(tbl), '9:20 实时候选进仅观察区');
+ok(!/data-bt-toggle/.test(tbl), '9:20 无推荐行');
 
 console.log('\n===== ' + pass + ' 通过 / ' + fail + ' 失败 =====');
 if (fail) process.exitCode = 1;

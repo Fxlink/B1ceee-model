@@ -82,15 +82,10 @@
       <div class="disclaimer-full">⚠ 模拟交易仅用规则化计算推演战法有效性，不构成投资建议、不承诺收益，也不代表真实资金可取得同样结果。买卖判定与实际盘口存在差异。</div>
     </section>
 
-    <!-- 今日买点（交易时只看这一页） -->
+    <!-- 今日买点（交易时只看这一页）：v1.14.23 去重后只剩「今日推荐（含仅观察）」一个主卡 -->
     <section id="view-today" class="view visible">
-      <!-- 竞价挂单置顶：9:25 一出来，先看今天开盘该挂单买什么（唯一能执行的窗口） -->
-      <div id="todayOrder"></div>
       <div id="todayBuyTable"></div>
-      <div id="watchPanel"></div>
-      <div id="morningRecs"></div>
       <div id="todayTop"></div>
-      <div id="todayBody"></div>
       <details class="stage-fold">
         <summary>今天的选股复盘（9:25 选的票走到哪一步了）</summary>
         <div id="todayReview"></div>
@@ -434,6 +429,7 @@
 <script src="js/auction.js"></script>
 <script src="js/auction_order.js"></script>
 <script src="js/watchline.js"></script>
+<script src="js/teachgate.js"></script>
 <script src="js/morning.js"></script>
 <script src="js/papersim.js"></script>
 <script src="js/buypoint.js"></script>

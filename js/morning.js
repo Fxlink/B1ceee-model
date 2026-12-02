@@ -28,12 +28,19 @@
  *
  * 落盘：服务端 data/live/morning/YYYY-MM-DD.json（记录 + 9:24 选股锁单快照 lock，9:30 才买入）
  *       + data/live/morning.jsonl（事件日志）。
+ *
+ * v1.14.23 页面重构（早盘追龙去重）：
+ *   - 页面只保留一个「今日推荐」区（renderTable）：推荐行 = 教材三系硬门槛（teachgate.js）
+ *     全过的票，逐票附「教材解释 · 为什么可以买」（出处原文）；
+ *   - 未过门槛的推荐/观察/放弃票统一进「仅观察」区（同一卡片内渲染），写明不满足哪条教材条件；
+ *   - 观察票盘中若门槛全过（且已开盘）自动升级为「盘中新增」推荐；
+ *   - 原独立的 mr-card 渲染（render）已删除——触发式清单不再单独成卡。
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(
-    require('./auction_order.js'));
-  else root.MR = factory(root.AO);
-})(typeof self !== 'undefined' ? self : this, function (AO) {
+    require('./auction_order.js'), require('./teachgate.js'));
+  else root.MR = factory(root.AO, root.TG);
+})(typeof self !== 'undefined' ? self : this, function (AO, TG) {
   'use strict';
 
   var END = 145700;           // 14:57:00 买入截止（收盘集合竞价前停止开新仓，v1.14.22 起全天可条件触发买入）
@@ -340,110 +347,27 @@
     return st;
   }
 
-  /** 页面渲染（纯字符串，事件在 app.js 里用 data 属性委托） */
-  function render(host, ctx) {
-    if (!host) return;
-    ctx = ctx || {};
-    var recs = ctx.recs || [];
-    var watches = ctx.watches || [];
-    var quotes = ctx.quotes || {};
-    var now = ctx.now || new Date();
-    var ph = phase(now);
-    var esc = function (s) {
-      return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
-        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
-      });
-    };
-    var money = function (v) { return v == null ? '—' : '¥' + Number(v).toLocaleString('zh-CN'); };
-    var st = summary(recs, quotes, now);
-
-    if (!recs.length && !watches.length) {
-      host.innerHTML = '<div class="mr-card mr-empty"><div class="mr-h">9:25 后的触发式观察清单</div>' +
-        '<div class="mr-none">今天没有符合条件的主板首板高分票 → 空仓。<p>不降标准；9:25 结果出来后自动更新。</p></div></div>';
-      return;
-    }
-
-    var walkHtml = function (w) {
-      if (!w || !w.open) return '';
-      var f = function (v, p) { return v == null ? '' : (p == null ? '' : (p > 0 ? '（+' + p + '%）' : '（' + p + '%）')); };
-      return '<div class="mr-walk">开盘 <b>' + esc(w.open) + f(w.open, w.openPct) + '</b>' +
-        (w.high != null ? ' → 最高 ' + esc(w.high) + f(w.high, w.highPct) : '') +
-        (w.low != null ? ' → 最低 ' + esc(w.low) + f(w.low, w.lowPct) : '') + '</div>';
-    };
-
-    var triggerHtml = function (rec) {
-      var list = triggers(rec);
-      if (!list.length) return '';
-      return '<details class="mr-trig"><summary>开盘怎样走可以买（触发条件）</summary><ul>' +
-        list.map(function (x) {
-          return '<li class="mr-t-' + esc(x.tone) + '"><span class="mr-t-cond">' + esc(x.cond) + '</span>' +
-            '<span class="mr-t-act">' + esc(x.act) + '</span></li>';
-        }).join('') + '</ul></details>';
-    };
-
-    var rows = recs.map(function (r) {
-      var s = status(r, quotes[r.code], now);
-      var reasons = (r.reasons || []).slice(0, 4).map(function (x) {
-        return '<li>' + esc(x) + '</li>';
-      }).join('');
-      var buttons = r.mark
-        ? '<span class="mr-mark">' + (r.mark === 'bought' ? '已记买入' : '已记放弃') +
-          ' <button class="mr-undo" data-mr-action="undo" data-code="' + esc(r.code) + '">撤销标记</button></span>'
-        : '<button class="mr-btn mr-buy" data-mr-action="bought" data-code="' + esc(r.code) + '">已买</button>' +
-          '<button class="mr-btn mr-skip" data-mr-action="skip" data-code="' + esc(r.code) + '">放弃</button>';
-      return '<div class="mr-row mr-t-' + esc(s.tone) + '">' +
-        '<div class="mr-row-h"><span class="mr-rank">' + (r.rank || '—') + '</span>' +
-          '<b>' + esc(r.name) + '</b><span class="mr-code">' + esc(r.code) + '</span>' +
-          '<span class="mr-grade">' + esc(r.grade) + '</span><span class="mr-score">' + esc(r.score) + ' 分</span>' +
-          '<span class="mr-slot">' + esc(r.slot) + '</span>' +
-          '<span class="mr-status mr-s-' + esc(s.key) + '">' + esc(s.label) + '</span></div>' +
-        '<div class="mr-line"><span>买点 <b>' + esc(r.buyLow) + '~' + esc(r.buyHigh) + '</b></span>' +
-          '<span>现价 <b>' + (s.price == null ? '—' : esc(s.price)) + '</b></span>' +
-          '<span>高开 <b>' + (r.gap == null ? '—' : Number(r.gap).toFixed(1) + '%') + '</b></span>' +
-          '<span>' + esc(r.shares) + ' 股 ≈ ' + money(r.amount) + '</span>' +
-          '<span>次日止损 ' + esc(r.stop) + '</span></div>' +
-        walkHtml(s.walk) +
-        '<div class="mr-detail">' + esc(s.detail) + '</div>' +
-        '<ul class="mr-reasons">' + reasons + '</ul>' +
-        triggerHtml(r) +
-        '<div class="mr-ops">' + buttons + '</div>' +
-        '</div>';
-    }).join('');
-
-    var watchRows = watches.map(function (w) {
-      var s = watchStatus(w, quotes[w.code], now);
-      return '<div class="mr-row mr-watch mr-t-' + esc(s.tone) + '">' +
-        '<div class="mr-row-h"><span class="mr-wtag">观察</span>' +
-          '<b>' + esc(w.name) + '</b><span class="mr-code">' + esc(w.code) + '</span>' +
-          '<span class="mr-grade">' + esc(w.grade) + '</span><span class="mr-score">' + esc(w.score) + ' 分</span>' +
-          '<span class="mr-status mr-s-' + esc(s.key) + '">' + esc(s.label) + '</span></div>' +
-        '<div class="mr-line"><span>触发区 <b>' + esc(w.buyLow == null ? '—' : w.buyLow) + '~' + esc(w.buyHigh == null ? '—' : w.buyHigh) + '</b></span>' +
-          '<span>现价 <b>' + (s.price == null ? '—' : esc(s.price)) + '</b></span>' +
-          '<span>竞价高开 <b>' + (w.gap == null ? '—' : Number(w.gap).toFixed(1) + '%') + '</b></span></div>' +
-        walkHtml(s.walk) +
-        '<div class="mr-detail">' + esc(s.detail) + ' ' + esc(w.reason || '') + '</div>' +
-        triggerHtml(w) +
-        '</div>';
-    }).join('');
-
-    var watchSec = watches.length
-      ? '<div class="mr-wsec"><div class="mr-wsec-h">触发式观察票（不是买入建议——开盘走势对了才升级，全程不违反挂单口径）</div>' + watchRows + '</div>'
-      : '';
-
-    host.innerHTML = '<div class="mr-card">' +
-      '<div class="mr-head"><div class="mr-kicker">9:25 后 · 触发式观察清单（记录已落盘）</div>' +
-        '<div class="mr-phase">' + esc(ph.label) + ' · ' + esc(ph.hint) + '</div>' +
-        '<div class="mr-count">推荐 ' + st.total + ' 只｜可买 <b>' + st.buy + '</b>｜封板买不进 ' + st.sealed +
-          '｜已记买入 ' + st.bought + (st.observe ? '｜仅观察 ' + st.observe : '') +
-          '｜' + esc(hhmm(now)) + '</div></div>' +
-      '<div class="mr-note">记录 9:25 就落盘，盘中只更新状态、不临时加票；全天（至 14:57）符合条件即买，14:57 后停止开新仓，状态更新到收盘复盘用。T+1：今天买的明天才能卖。</div>' +
-      rows + watchSec + '</div>';
-  }
-
   /**
-   * 今日建议买入 · 置顶总表（第一眼看到买什么）。
-   * 可买的排最前，点击行展开"为什么是它 + 触发条件 + 实际成交"。
-   * ctx: {recs, quotes, now, expand}；返回 HTML 写入 host，展开状态由调用方保存。
+   * 「今日推荐」总表（v1.14.23：早盘追龙页唯一推荐卡，取代原「建议买入表 + 竞价挂单执行卡 +
+   * 触发式观察清单」三张重复卡片；9:15 观察盘亦并入本卡「仅观察」区）。
+   *
+   * 结构：
+   *   推荐区 = 教材三系硬门槛（teachgate.js）全过的票；每行带「教材✓n/4」徽章，
+   *            点开展开「教材解释 · 为什么可以买」（逐条门槛解释 + 教材原文出处）。
+   *   仅观察区 = 未过门槛的推荐 / 观察 / 放弃票 + 竞价中的实时候选，
+   *              逐条写明不满足哪条教材条件（不是买入建议）。
+   *   观察票盘中门槛全过（且已开盘）自动升级为「盘中新增」推荐。
+   *
+   * ctx: {
+   *   recs,                 // 9:25 竞价推荐记录
+   *   watches,              // 触发式观察票（MR.watchFromAuction）
+   *   drops,                // AO.build 的放弃列表（元素含 why）
+   *   resultPicks,          // 竞价原始候选（9:25 前实时进仅观察区）
+   *   pickOf: {code: pick}, // 教材门槛判定输入；缺省时跳过门槛显示（行为同旧版）
+   *   cycle,                // cycleResult；缺省同上
+   *   lock,                 // 9:25 锁单快照 {lockedAt,...} 或 null
+   *   quotes, now, toggled
+   * }
    */
   function renderTable(host, ctx) {
     ctx = ctx || {};
@@ -452,6 +376,7 @@
     var now = ctx.now || new Date();
     var toggled = ctx.toggled || {};   // 手动切换过的展开状态：{code: 是否展开}，优先于评级默认
     var ph = phase(now);
+    var sNow = hms(now);
     var esc = function (s) {
       return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
         return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
@@ -459,19 +384,47 @@
     };
     var st = summary(recs, quotes, now);
 
-    if (!recs.length) {
-      host.innerHTML = '<div class="bt-card bt-empty">' +
-        '<div class="bt-title">今日建议买入</div>' +
-        '<div class="bt-none">' + (ph.key === 'pending'
-          ? '9:25 竞价出结果后，这里第一时间列出今天买什么。现在先看下方 9:15 观察盘。'
-          : '今天没有符合「主板首板高分票 + 高开 4%~7%」的票 → 空仓。不降标准，空仓也是仓位。') +
-        '</div></div>';
-      return;
+    // ---- 教材门槛：推荐区只出硬门槛全过的票（pickOf/cycle 缺省时跳过门槛显示） ----
+    var pickOf = ctx.pickOf || null;
+    var cycle = ctx.cycle || null;
+    function gateOf(code) {
+      if (!pickOf || !TG) return null;                 // 未提供门槛输入：跳过判定（行为同旧版）
+      var p = pickOf[String(code)];
+      return TG.evaluate(p || {}, { cycle: cycle });   // 缺 pick 数据从严：判不过并写明缺数据
     }
 
-    // 现价与涨跌：优先用报价自带涨跌幅，否则按昨收算
-    function pxOf(r) {
-      var q = quotes[r.code];
+    // ---- 分类：推荐区 recRows / 仅观察区 obs ----
+    var recRows = [], obs = [];
+    recs.forEach(function (r) {
+      var g = gateOf(r.code);
+      if (g && !g.pass) { obs.push({ kind: 'rec', r: r, g: g }); return; }
+      recRows.push({ r: r, g: g });
+    });
+    (ctx.watches || []).forEach(function (w) {
+      var g = gateOf(w.code);
+      if (g && g.pass && sNow >= 93000 && ph.key !== 'holiday') {
+        recRows.push({ r: w, g: g, added: true });          // 盘中新增：观察票升级为推荐
+      } else if (g && g.pass) {
+        obs.push({ kind: 'watch-ready', w: w, g: g });      // 已达标，等开盘执行
+      } else {
+        obs.push({ kind: 'watch', w: w, g: g });
+      }
+    });
+    (ctx.drops || []).forEach(function (d) { obs.push({ kind: 'drop', d: d, g: gateOf(d.code) }); });
+    // 9:25 前：竞价实时候选全部进仅观察区（竞价未定价，不做推荐）
+    if (ph.key === 'pending' && ctx.resultPicks && ctx.resultPicks.length) {
+      var inRec = {};
+      recRows.forEach(function (x) { inRec[String(x.r.code)] = 1; });
+      obs = obs.concat(ctx.resultPicks.filter(function (p) {
+        return p && p.code && !inRec[String(p.code)];
+      }).map(function (p) {
+        return { kind: 'live', p: p, g: gateOf(p.code) };
+      }));
+    }
+
+    // ---- 现价与涨跌：优先用报价自带涨跌幅，否则按昨收算 ----
+    function pxOf(code) {
+      var q = quotes[code];
       if (!q) return null;
       var p = num(q.price, 0);
       if (!p) return null;
@@ -501,7 +454,7 @@
       var k = String(r.code);
       return Object.prototype.hasOwnProperty.call(toggled, k) ? !!toggled[k] : defaultOpen(r);
     }
-    var rows = recs.map(function (r) { return { r: r, s: status(r, quotes[r.code], now) }; });
+    var rows = recRows.map(function (it) { it.s = status(it.r, quotes[it.r.code], now); return it; });
     rows.sort(function (a, b) {
       var g = gradeRank(a.r.grade) - gradeRank(b.r.grade);
       if (g !== 0) return g;
@@ -509,42 +462,132 @@
       return d !== 0 ? d : num(a.r.rank, 99) - num(b.r.rank, 99);
     });
 
-    var head = '<tr><th>#</th><th>股票</th><th>评级</th><th>买点区间</th><th>现价</th><th>状态</th><th class="bt-th-act">明细 ▾ 点击行展开</th></tr>';
+    // ---- 锁单行（原竞价挂单执行卡的锁定能力并入推荐区头部） ----
+    var lockHtml = '';
+    if (ctx.lock && ctx.lock.lockedAt) {
+      lockHtml = '<div class="ao-lock ao-locked">🔒 已于 ' + esc(ctx.lock.lockedAt) + ' 锁定买入清单——9:25 竞价定好的版本，之后不再随行情变动。</div>';
+    } else if (recRows.length && (ph.key === 'auction' || ph.key === 'early')) {
+      lockHtml = '<div class="ao-lock">⏳ 清单按 9:25 竞价结果生成，9:30 开盘后全天（至 14:57）符合条件即买' +
+        ' <button class="ao-lockbtn" data-ao-action="lock">🔒 现在锁定</button></div>';
+    }
 
-    var body = rows.map(function (it) {
-      var r = it.r, s = it.s;
-      var px = pxOf(r);
-      var pctTxt = px && px.pct != null
-        ? '<span class="' + (px.pct > 0 ? 'bt-up' : px.pct < 0 ? 'bt-down' : '') + '">' +
-          (px.pct > 0 ? '+' : '') + px.pct + '%</span>' : '';
-      var detail = isOpen(r);
-      var isS = gradeRank(r.grade) === 0;
-      return '<tr class="bt-trow bt-tier' + tierOf(s) + ' bt-g-' + esc(String(r.grade || '').toUpperCase().charAt(0)) + (detail ? ' bt-open' : '') +
-          '" data-bt-toggle="1" data-code="' + esc(r.code) + '">' +
-        '<td class="bt-rank">' + esc(r.rank || '—') + '</td>' +
-        '<td class="bt-name"><b>' + esc(r.name) + '</b><span class="bt-code">' + esc(r.code) + '</span></td>' +
-        '<td><span class="bt-grade">' + esc(r.grade) + '</span><span class="bt-score">' + esc(r.score) + '分</span></td>' +
-        '<td class="bt-px">' + esc(r.buyLow) + '~' + esc(r.buyHigh) + '</td>' +
-        '<td class="bt-cur">' + (px ? esc(px.price) : '—') + ' ' + pctTxt + '</td>' +
-        '<td><span class="mr-status mr-s-' + esc(s.key) + '">' + esc(s.label) + '</span></td>' +
-        '<td class="bt-act-hint">' + (detail ? '▲ 收起' : (isS ? '▼ 看依据' : '▼ 点开参考')) + '</td>' +
-        '</tr>' +
-        (detail
-          ? '<tr class="bt-detail-row"><td colspan="7">' + tableDetailHtml(r, s, esc) + '</td></tr>'
-          : '');
+    // ---- 仅观察区（未过教材门槛，逐条写明原因；不是买入建议） ----
+    var obsRows = obs.map(function (o) {
+      if (o.kind === 'drop') {
+        var d = o.d;
+        return '<div class="ob-row"><div class="ob-row-h"><b>' + esc(d.name) + '</b><span class="ob-code">' + esc(d.code) + '</span>' +
+          (d.grade ? '<span class="ob-grade">' + esc(d.grade) + '</span>' : '') +
+          '<span class="ob-tag ob-tag-no">不买</span></div>' +
+          '<div class="ob-why">' + esc(d.why || '') + '</div></div>';
+      }
+      var p = o.r || o.w || o.p, g = o.g;
+      var badge = p.grade ? '<span class="ob-grade">' + esc(p.grade) + '</span>' : '';
+      var score = p.score != null ? '<span class="ob-score">' + esc(p.score) + '分</span>' : '';
+      var gateTxt;
+      if (o.kind === 'watch-ready') {
+        gateTxt = '教材门槛已全过，等 9:30 开盘后按触发条件执行：触发区 ' + esc(p.buyLow) + '~' + esc(p.buyHigh) + '。';
+      } else if (g && g.failed.length) {
+        gateTxt = '不满足教材条件：' + g.failed.map(function (x) { return '「' + x + '」'; }).join('；');
+      } else {
+        gateTxt = esc(p.reason || (o.w && o.w.reason) || '未达教材口径');
+      }
+      return '<div class="ob-row"><div class="ob-row-h"><b>' + esc(p.name) + '</b><span class="ob-code">' + esc(p.code) + '</span>' +
+        badge + score + '<span class="ob-tag">未过门槛</span></div>' +
+        '<div class="ob-why">' + gateTxt + '</div></div>';
     }).join('');
+    var obsHtml = obs.length
+      ? '<div class="ob-card"><div class="ob-head"><span class="ob-kicker">仅观察 · 未过教材门槛</span>' +
+        '<span class="ob-count">' + obs.length + ' 只（不是买入建议）</span></div>' +
+        '<div class="ob-note">每只票写明不满足哪条教材条件；条件补齐（周期转攻击 / 回踩企稳进触发区）后按触发条件再看，9:25 竞价定价前不推荐。</div>' +
+        obsRows + '</div>'
+      : '';
 
-    host.innerHTML = '<div class="bt-card">' +
-      '<div class="bt-head"><div class="bt-title">★ 今日建议买入（先看这里）</div>' +
-        '<div class="bt-sub">' + esc(ph.label) + ' · 主板首板高分票（≥82 分 + 高开 4%~7%）· <b>S 级排最前且默认展开（优先买）</b> · A 级折叠，点开参考</div>' +
-        '<div class="bt-count">可买 <b>' + st.buy + '</b>｜已买 ' + st.bought + '｜共 ' + st.total + ' 只｜' + esc(hhmm(now)) + '</div></div>' +
-      '<div class="bt-scroll"><table class="bt-table"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
-      '<div class="bt-note">T+1：今天买的明天才能卖；止损价是次日开盘执行线。全天（至 14:57）符合条件即买，14:57 后停止开新仓，状态更新到收盘。</div>' +
-      '</div>';
+    // ---- 推荐区主卡 ----
+    var head = '<tr><th>#</th><th>股票</th><th>评级·教材</th><th>买点区间</th><th>现价</th><th>状态</th><th class="bt-th-act">明细 ▾ 点击行展开</th></tr>';
+    var addedN = rows.filter(function (it) { return it.added; }).length;
+    var mainCard;
+    if (!rows.length) {
+      mainCard = '<div class="bt-card bt-empty">' +
+        '<div class="bt-head"><div class="bt-title">★ 今日推荐 · 教材门槛</div>' +
+        '<div class="bt-count">' + esc(hhmm(now)) + '</div></div>' +
+        '<div class="bt-none">' + (cycle && cycle.phase && TG && TG.CYCLE_NO[String(cycle.phase)]
+          ? '今日无推荐：' + esc(TG.CYCLE_NO[String(cycle.phase)])
+          : '今天没有教材门槛全过的票 → 空仓。不降标准，空仓也是仓位。') + '</div></div>';
+    } else {
+      var body = rows.map(function (it) {
+        var r = it.r, s = it.s, g = it.g;
+        var px = pxOf(r.code);
+        var pctTxt = px && px.pct != null
+          ? '<span class="' + (px.pct > 0 ? 'bt-up' : px.pct < 0 ? 'bt-down' : '') + '">' +
+            (px.pct > 0 ? '+' : '') + px.pct + '%</span>' : '';
+        var detail = isOpen(r);
+        var isS = gradeRank(r.grade) === 0;
+        var tgBadge = '';
+        if (g && TG) {
+          var b = TG.badge(g);
+          tgBadge = ' <span class="tg-badge ' + b.cls + '" title="教材三系硬门槛全过，点开看逐条解释与原文出处">' + b.text + '</span>';
+        }
+        var addedTag = it.added ? '<span class="bt-added">盘中新增</span>' : '';
+        return '<tr class="bt-trow bt-tier' + tierOf(s) + ' bt-g-' + esc(String(r.grade || '').toUpperCase().charAt(0)) + (detail ? ' bt-open' : '') +
+            '" data-bt-toggle="1" data-code="' + esc(r.code) + '">' +
+          '<td class="bt-rank">' + esc(r.rank || '—') + '</td>' +
+          '<td class="bt-name"><b>' + esc(r.name) + '</b><span class="bt-code">' + esc(r.code) + '</span></td>' +
+          '<td><span class="bt-grade">' + esc(r.grade) + '</span><span class="bt-score">' + esc(r.score) + '分</span>' + tgBadge + addedTag + '</td>' +
+          '<td class="bt-px">' + esc(r.buyLow) + '~' + esc(r.buyHigh) + '</td>' +
+          '<td class="bt-cur">' + (px ? esc(px.price) : '—') + ' ' + pctTxt + '</td>' +
+          '<td><span class="mr-status mr-s-' + esc(s.key) + '">' + esc(s.label) + '</span></td>' +
+          '<td class="bt-act-hint">' + (detail ? '▲ 收起' : (isS ? '▼ 看教材依据' : '▼ 点开参考')) + '</td>' +
+          '</tr>' +
+          (detail
+            ? '<tr class="bt-detail-row"><td colspan="7">' + tableDetailHtml(r, s, esc, g) + '</td></tr>'
+            : '');
+      }).join('');
+      mainCard = '<div class="bt-card">' +
+        '<div class="bt-head"><div class="bt-title">★ 今日推荐 · 教材门槛（先看这里）</div>' +
+          '<div class="bt-sub">' + esc(ph.label) + ' · 主板首板高分票（≥82 分 + 高开 4%~7%）' +
+          ' · 教材三系硬门槛（周期女王·庄主·龙行刺）全过才进推荐区，<b>点开行看「教材解释 · 为什么可以买」</b></div>' +
+          '<div class="bt-count">可买 <b>' + st.buy + '</b>｜已买 ' + st.bought + '｜推荐 ' + rows.length + ' 只' +
+          (addedN ? '（含盘中新增 ' + addedN + '）' : '') + '｜' + esc(hhmm(now)) + '</div></div>' +
+        lockHtml +
+        '<div class="bt-scroll"><table class="bt-table"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
+        '<div class="bt-note">T+1：今天买的明天才能卖；止损价是次日开盘执行线。全天（至 14:57）符合条件即买，14:57 后停止开新仓，状态更新到收盘。</div>' +
+        '</div>';
+    }
+
+    // 全空（连观察票都没有）
+    if (!rows.length && !obs.length) {
+      host.innerHTML = '<div class="bt-card bt-empty">' +
+        '<div class="bt-title">★ 今日推荐 · 教材门槛</div>' +
+        '<div class="bt-none">' + (ph.key === 'pending'
+          ? '9:25 竞价出结果后，这里第一时间列出今天买什么。竞价中（9:15-9:25）的实时候选在下方「仅观察」区实时更新。'
+          : '今天没有符合「主板首板高分票 + 高开 4%~7%」的票 → 空仓。不降标准，空仓也是仓位。') +
+        '</div></div>';
+      return;
+    }
+
+    host.innerHTML = mainCard + obsHtml;
   }
 
-  /** 置顶表格展开行：为什么是它 + 触发条件 + 实际成交记录 + 操作按钮 */
-  function tableDetailHtml(r, s, esc) {
+  /** 推荐行展开：教材解释（为什么可以买）+ 为什么是它 + 触发条件 + 实际成交 + 操作 */
+  function tableDetailHtml(r, s, esc, g) {
+    // 教材解释（v1.14.23）：逐条通过门槛的解释 + 教材原文出处；挂不上教材的票进不了推荐区
+    var teachHtml = '';
+    if (g && TG && g.pass) {
+      var lis = g.explain.map(function (x) {
+        return '<li><b>' + esc(x.name) + '</b>（' + esc(x.sys) + '）：' + esc(x.text) + '</li>';
+      }).join('');
+      var qs = g.quotes.map(function (k) {
+        var q = TG.QUOTES[k];
+        return q ? '<div class="tg-quote">「' + esc(q.quote) + '」<span class="tg-src">—— ' + esc(q.source) + '（' + esc(q.file) + '）</span></div>' : '';
+      }).join('');
+      var soft = g.soft.map(function (x) {
+        return '<li>' + esc(x.name) + '（' + esc(x.sys) + '）：' + esc(x.note) + '</li>';
+      }).join('');
+      teachHtml = '<div class="bt-dsec bt-dteach"><div class="bt-dh">教材解释 · 为什么可以买（逐条门槛 + 原文出处）</div>' +
+        '<ul class="tg-pass">' + lis + '</ul>' +
+        '<div class="tg-quotes">' + qs + '</div>' +
+        (soft ? '<ul class="tg-soft">' + soft + '</ul>' : '') + '</div>';
+    }
     var reasons = (r.reasons || []).map(function (x) {
       return '<li>' + esc(x) + '</li>';
     }).join('');
@@ -569,7 +612,8 @@
         '<button class="mr-btn mr-skip" data-mr-action="skip" data-code="' + esc(r.code) + '">放弃</button>';
     var amountTxt = r.amount != null ? ' ≈ ¥' + Number(r.amount).toLocaleString('zh-CN') : '';
 
-    return '<div class="bt-dsec bt-dwhy"><div class="bt-dh">为什么是它（依据）</div><ul class="mr-reasons">' + reasons + '</ul>' +
+    return teachHtml +
+      '<div class="bt-dsec bt-dwhy"><div class="bt-dh">为什么是它（依据）</div><ul class="mr-reasons">' + reasons + '</ul>' +
         '<p class="bt-dwhy-line">' + esc(r.reason || '') + '</p></div>' +
       '<div class="bt-dsec"><div class="bt-dh">开盘怎样走可以买（触发条件）</div><ul class="mr-trig-list">' + trig + '</ul></div>' +
       (walkTxt ? '<div class="bt-dsec"><div class="bt-dh">实际走势</div><div class="mr-walk">' + walkTxt + '</div>' +
@@ -578,6 +622,7 @@
       '<div class="bt-dsec bt-dops"><span>仓位 ' + esc(r.slot || '—') + ' · ' + esc(r.shares) + ' 股' + amountTxt +
         ' · 次日止损 <b>' + esc(r.stop) + '</b></span><span class="bt-dbtns">' + buttons + '</span></div>';
   }
+
 
   return {
     END: END,
@@ -591,7 +636,6 @@
     merge: merge,
     status: status,
     summary: summary,
-    render: render,
     renderTable: renderTable,
     ymd: ymd
   };

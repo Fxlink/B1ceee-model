@@ -1,10 +1,10 @@
 {
   "product": "小冰模型",
-  "version": "1.14.22",
-  "package": "xiaobing-v1.14.22.zip",
-  "package_sha256": "c6bb4b1b40fb2a76ac44eeb9876a0fbdfbc788378da16b31e8e84e94231506e2",
-  "built_at": "2026-12-02T13:49:35",
-  "file_count": 497,
+  "version": "1.14.23",
+  "package": "xiaobing-v1.14.23.zip",
+  "package_sha256": "222105cd0d27f49c13ee148d4b8f743ce50ced38de6bce6427afc1072c017652",
+  "built_at": "2026-12-02T15:51:18",
+  "file_count": 499,
   "files": {
     ".github/workflows/release.yml": {
       "size": 2505,
@@ -20,7 +20,7 @@
     },
     "VERSION": {
       "size": 7,
-      "sha256": "f725ec4b8c1515c720cb157ef2e5372b60d27a1890bf893963c921577dd35876"
+      "sha256": "cb85f37d169dca13a9fc0e8fe66c911d292e140cca2b4ad343e903a821587a73"
     },
     "_fix_env_bat.py": {
       "size": 3360,
@@ -39,8 +39,8 @@
       "sha256": "f4e4f356eee5481ff3eb8c62665548d3975afa42c973051c26bfcb122ff0a250"
     },
     "css/style.css": {
-      "size": 142410,
-      "sha256": "0a299ccbfb5a9007ada1b2da902654cbb1dfee4285dbe4ac50a2fe4218a1f2b0"
+      "size": 145196,
+      "sha256": "705a33e9dbd68c059a41203060b65ada9b31da952659276a523920d7a265ead7"
     },
     "data/_601188_kline.json": {
       "size": 12208,
@@ -1235,12 +1235,12 @@
       "sha256": "0c1f1a1636e7617c92c06d72c3cb5333e7c07af3fa21308de16f22b73a9cc7f7"
     },
     "index.html": {
-      "size": 24025,
-      "sha256": "69e609b8784fda71c2d52eec417fe310597c74cfc35dcb4271fa79e8c6c4d386"
+      "size": 23880,
+      "sha256": "4c63c05b13b426898a77f732f5262c9f110621cfad1283edbd32097e0f8f5c9b"
     },
     "js/app.js": {
-      "size": 231638,
-      "sha256": "fe552ed763eaca4dc837b0900137dcd9fc7e4bbf0f1e5bed4929fe70a302ceaa"
+      "size": 227583,
+      "sha256": "65702de6816c6d5852317d93247da66aa0c69b7ba65f8514a05a9ea38dbf5917"
     },
     "js/auction.js": {
       "size": 54077,
@@ -1291,8 +1291,8 @@
       "sha256": "441a5939a2ea59557d6c709fa0e86636b4e9f42b0a92e314983bd028e00488de"
     },
     "js/morning.js": {
-      "size": 32767,
-      "sha256": "47efcd91e516f8b9604ea855c79fccd4226859cc763c0c70640b41a4317a2851"
+      "size": 36188,
+      "sha256": "32f57bf04522238cd0de496ed4d34649dce21adee5fce10fe728f6f9bfd67552"
     },
     "js/papersim.js": {
       "size": 28176,
@@ -1325,6 +1325,10 @@
     "js/tailboard.js": {
       "size": 21752,
       "sha256": "091dd663a1956e3b828101651a618557a8bb99e69cefdd5bbef7289048434fb0"
+    },
+    "js/teachgate.js": {
+      "size": 10174,
+      "sha256": "f41a447a29bf2e33de37383adb37acf455ad155ed9b3462ae9cb8535e65f5a2d"
     },
     "js/textbook.js": {
       "size": 23332,
@@ -1535,8 +1539,8 @@
       "sha256": "f9d860b69cbe8cb99b5b3b7d4ff67f459a19951cfb965702a9588cf715578468"
     },
     "server/test_morning.js": {
-      "size": 12535,
-      "sha256": "5b9a960c3e639a2152c38fc9f9318d433b824481fcb915755e2e37ca738a8484"
+      "size": 16825,
+      "sha256": "2ae65421e85528900878aec5394feb1ccddc3107f99d35b28945584c03b9b942"
     },
     "server/test_morning_api.py": {
       "size": 3672,
@@ -1581,6 +1585,10 @@
     "server/test_tailboard.js": {
       "size": 16701,
       "sha256": "89bdf8ad04484fa175b9d99ace21afb5cda0d8c41d0e6744448ea89babc444ef"
+    },
+    "server/test_teachgate.js": {
+      "size": 5121,
+      "sha256": "507ae3d4c0b74cbc6604e69202bca20e370df04e3dff78f2c30965e801cf06b5"
     },
     "server/test_textbook.js": {
       "size": 13089,
@@ -1715,8 +1723,8 @@
       "sha256": "aa169c5c969a97d810f37ff0bc8f19168996e32acb19c16ee0bb55ce11373193"
     },
     "文档/CHANGELOG.md": {
-      "size": 73772,
-      "sha256": "d595672316cc146e9622046bdd13291a84b0e244c1cac57b443d5d256f235b8b"
+      "size": 76286,
+      "sha256": "05dfa178c7befc25e9a10b959918cc808822bebd20187a19a8db4f83f860020e"
     },
     "文档/R35卖点体系本机验证.md": {
       "size": 5538,
@@ -1868,7 +1876,7 @@
     },
     "文档/项目交接文档.md": {
       "size": 35052,
-      "sha256": "232276824cb962ba6bfc8fe201cef1e3e39b462cfea58105f2ac16d1e0e2c79c"
+      "sha256": "ae85ed5c9bd3bda878671be50702d71d77c15d255b1dc41dab273edf19d01f79"
     },
     "文档/龙行刺体系学习总纲.md": {
       "size": 31443,
