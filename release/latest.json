@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "1.14.23",
-  "package": "xiaobing-v1.14.23.zip",
-  "package_sha256": "222105cd0d27f49c13ee148d4b8f743ce50ced38de6bce6427afc1072c017652",
-  "published_at": "2026-12-02T15:51:18",
-  "note": "早盘追龙页去重：教材三系硬门槛推荐，每只推荐票挂教材解释"
+  "version": "1.14.24",
+  "package": "xiaobing-v1.14.24.zip",
+  "package_sha256": "449ea271abdcacbb720fdadb6e75e7d3253e4e0a2661b3a196d77ec23f492492",
+  "published_at": "2026-12-02T16:24:36",
+  "note": "三套单战法模块 + 四页签（v1.14.24）"
 }

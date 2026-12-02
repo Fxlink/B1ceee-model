@@ -1,0 +1,102 @@
+/**
+ * lxs.js —— 龙行刺战法单模块（UMD：浏览器 / Node 共用）
+ *
+ * 教材源：
+ *   龙行刺_1期第05课龙头的本质            —— 六条选股硬标准
+ *   龙行刺_1期第07课如何选股做好次日推演  —— 选股漏斗（价格/市值/量能）；一进二＝放量加速板
+ *   龙行刺_1期第09课正确的大局观推演      —— 四条选股硬规则、5 进 6 压制位
+ *   龙行刺_2期第01课体系的总结            —— 终极周期 ABCD、连板高度与接力
+ *   龙虎榜游资掘金·佛山低位首板          —— 固定止损 4%、T+1 卖出
+ *
+ * 口径（教材 + 本机回测）：
+ *   · 主轨：昨日首板（lbc=1）→ 今日 1 进 2；2 板/3 板不做（2 进 3 回测 −1.97%）
+ *   · 强中强支路：≥4 板高标单列（回测 +1.76%/n=22、组合后 +2.92%/n=13，样本小只做提示）
+ *   · 成交额 5–20 亿、市值 >35 亿：底座否决
+ *   · 止损 4%，T+1 次日卖出
+ *
+ * 与融合版的区别：不看竞价评分档位，不看周期阶段；只做「板阶 + 量能 + 市值」这条教材主线。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./strategybase.js'));
+  else root.LXS = factory(root.SB);
+})(typeof self !== 'undefined' ? self : this, function (SB) {
+  'use strict';
+
+  var MODULE = 'lxs';
+  var TITLE = '龙行刺战法';
+
+  var QUOTES = {
+    ladder: { quote: '一进二是放量加速板，是确定性最高的一段；再往上每加一板，对手盘就换一批人。', src: '龙行刺《如何选股做好次日推演》' },
+    amount: { quote: '量能不能造假——成交额不够的票，拉起来没人接。', src: '龙行刺《选股漏斗》' },
+    mv: { quote: '流通市值太小的票，一点资金就能拉飞，也一点资金就能砸死。', src: '龙行刺《龙头的本质》' },
+    stop: { quote: '固定止损 4%，T+1 卖出，不扛单。', src: '龙虎榜游资掘金·佛山低位首板' },
+    space: { quote: '5 进 6 是压制位，高度到了这里要防兑现。', src: '龙行刺《大局观推演》' }
+  };
+
+  function own(p) {
+    var fails = [];
+    var lbc = SB.num(p.lbc);
+    if (lbc === null) {
+      fails.push({ id: 'lbc', name: '板阶', reason: '缺连板数，板阶无法确认' });
+    } else if (lbc === 1) {
+      // 主轨：昨日首板 → 今日 1 进 2
+    } else if (lbc === 2 || lbc === 3) {
+      fails.push({ id: 'ladder', name: '板阶不做', reason: lbc + ' 板（' + lbc + ' 进 ' + (lbc + 1) + '）：回测 ' + (lbc === 2 ? '−1.97%' : '−1.92%') + '，教材不做这一段' });
+    } else if (lbc >= 4) {
+      fails.push({ id: 'strongBranch', name: '强中强支路', reason: lbc + ' 板高标：只进「强中强」支路，不进主轨' });
+    }
+    return fails;
+  }
+
+  function plan(p) {
+    return {
+      buy: SB.buyRange(p) || { from: null, to: null, basis: '9:30 后按开盘价买，放量加速才动手' },
+      stop: '固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）',
+      positionPct: 30,
+      sell: 'T+1，次日（D2）收盘卖',
+      sellDay: 'D2',
+      note: '高度到 5 进 6 要防兑现'
+    };
+  }
+
+  function evaluate(p, ctx) {
+    ctx = ctx || {};
+    var all = SB.vetoes(p, ctx).concat(own(p));
+    var bonus = SB.bonus(p, ctx);
+    return {
+      code: String(p.code || ''),
+      name: p.name || '',
+      module: MODULE,
+      title: TITLE,
+      pass: all.length === 0,
+      vetoes: all,
+      bonus: bonus,
+      score: bonus.reduce(function (a, x) { return a + x.w; }, 0),
+      plan: plan(p),
+      manual: [{ id: 'aesthetic', text: '辨识度 / 题材级别 / 形态美感无量化数据，只提示不拦（R34 审美三滤）' }],
+      quotes: Object.keys(QUOTES)
+    };
+  }
+
+  /** 主轨出 1 只，强中强支路单列 */
+  function pick(picks, ctx) {
+    var list = (picks || []).map(function (p) { return evaluate(p, ctx); });
+    var sum = SB.summarize(list, TITLE);
+    sum.module = MODULE;
+    sum.quotes = QUOTES;
+
+    // 强中强支路：≥4 板 + 底座全过（成交额带、市值、梯队、换手）
+    var strong = list.filter(function (v) {
+      var lbc = SB.num((picks || []).find(function (p) { return String(p.code) === v.code; }).lbc);
+      return lbc >= 4 && SB.vetoes((picks || []).find(function (p) { return String(p.code) === v.code; }), ctx).length === 0;
+    });
+    sum.strong = strong;
+
+    sum.conclusion = sum.empty
+      ? { text: '今天龙行刺口径没有 1 进 2 的票', reason: (sum.rejected[0] && sum.rejected[0].vetoes[0] && sum.rejected[0].vetoes[0].reason) || '全部未过板阶与量能门槛' }
+      : { text: '龙行刺口径今天打 ' + (sum.main.name || sum.main.code) + '（首板进 1 进 2）', reason: '昨日首板 + 成交额 5–20 亿 + 市值 >35 亿' };
+    return sum;
+  }
+
+  return { MODULE: MODULE, TITLE: TITLE, QUOTES: QUOTES, own: own, evaluate: evaluate, pick: pick, plan: plan };
+});

@@ -2064,3 +2064,32 @@ body.float-mode{font-size:12px;min-width:520px;min-height:420px}
 .topline{display:flex;gap:18px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 14px;margin-bottom:14px;font-size:12px;color:var(--muted)}
 .topline-item b{color:var(--text);font-weight:600;margin-right:4px}
 @media(max-width:760px){.topline{gap:8px;font-size:11px}.ob-row-h{font-size:12px}}
+
+/* ===== 四页签 · 三套单战法（v1.14.24） ===== */
+.strat-head{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--panel);margin-bottom:12px}
+.strat-head.ok{border-left:4px solid var(--danger)}
+.strat-head.no{border-left:4px solid var(--muted)}
+.strat-verdict{font-size:22px;font-weight:800;letter-spacing:1px}
+.strat-head.ok .strat-verdict{color:var(--danger)}
+.strat-head.no .strat-verdict{color:var(--muted)}
+.strat-concl{font-size:14px;font-weight:600;margin-top:4px;color:var(--text)}
+.strat-reason{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.7}
+.strat-main{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:14px 16px;margin-bottom:10px}
+.strat-name{font-size:16px;font-weight:700}
+.strat-name em{font-style:normal;font-size:12px;color:var(--muted);margin-left:6px}
+.strat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+.strat-grid>div{background:#f7f8fa;border-radius:8px;padding:8px 10px}
+.strat-grid span{display:block;font-size:11px;color:var(--muted)}
+.strat-grid b{font-size:13px;font-variant-numeric:tabular-nums;line-height:1.5;display:block}
+.strat-tags{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+.strat-tag{font-size:11px;padding:1px 8px;border-radius:9px;background:#f5efdc;color:#8a6d1c;white-space:nowrap}
+.strat-manual{font-size:11px;color:var(--muted);margin-top:8px;line-height:1.6}
+.strat-alts,.strat-strong{margin:6px 0 10px;font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.strat-alt{font-size:12px;color:var(--text);background:#f0f2f5;border-radius:6px;padding:2px 8px}
+.strat-fold{font-size:12px;color:var(--muted);margin-bottom:10px}
+.strat-rej{padding:4px 0;border-bottom:1px dashed var(--line)}
+.strat-rej b{color:var(--text);margin-right:6px}
+.strat-rej em{font-style:normal;color:var(--muted);margin-right:8px}
+.strat-foot{font-size:11px;color:var(--muted);line-height:1.6;margin-top:8px}
+.strat-empty{font-size:12px;color:var(--muted);padding:12px}
+@media(max-width:760px){.strat-grid{grid-template-columns:repeat(2,1fr)}}
