@@ -158,20 +158,31 @@ console.log('\n=== 小冰实盘引擎单测 ===\n');
   eq(first.grade, 'S', 'S 级连板排最前优先买');
 }
 
-// 13) 买入窗口约束：10:30 后不开新仓
+// 13) 买入窗口约束：14:57（收盘集合竞价）后不开新仓；盘中/午后全天可条件触发（v1.14.22）
 {
   const r = PS.tick({ cash: 50000, positions: [], trades: [] },
-    makeSignal([pick()]), { '600467': q(3.78) }, { now: tradingTime(10, 35), date: '2026-11-26' });
-  eq(r.phase.key, 'trading', '10:35 阶段=trading（不开新仓）');
-  eq(r.actions.filter(a => a.type === 'buy').length, 0, '10:30 后不买入');
-  eq(r.positions.length, 0, '10:30 后保持空仓');
+    makeSignal([pick()]), { '600467': q(3.78) }, { now: tradingTime(14, 58), date: '2026-11-26' });
+  eq(r.phase.key, 'trading', '14:58 阶段=trading（收盘集合竞价，停止开新仓）');
+  eq(r.actions.filter(a => a.type === 'buy').length, 0, '14:57 后不买入');
+  eq(r.positions.length, 0, '14:57 后保持空仓');
 }
 
-// 14) 买入窗口：9:30–10:30 内可买
+// 13b) 全天条件触发：10:30 后、午后仍然可以买（取消早盘限制，v1.14.22）
+{
+  const late = PS.tick({ cash: 50000, positions: [], trades: [] },
+    makeSignal([pick()]), { '600467': q(3.78) }, { now: tradingTime(10, 35), date: '2026-11-26' });
+  eq(late.phase.key, 'buywin', '10:35 阶段=buywin（全天条件买入窗口）');
+  eq(late.actions.filter(a => a.type === 'buy').length, 1, '10:35 可买入（不再限早盘）');
+  const noon = PS.tick({ cash: 50000, positions: [], trades: [] },
+    makeSignal([pick()]), { '600467': q(3.78) }, { now: tradingTime(13, 50), date: '2026-11-26' });
+  eq(noon.actions.filter(a => a.type === 'buy').length, 1, '13:50 午后可买入（全天条件触发）');
+}
+
+// 14) 买入窗口：9:30–14:57 内可买
 {
   const r = PS.tick({ cash: 50000, positions: [], trades: [] },
     makeSignal([pick()]), { '600467': q(3.78) }, { now: tradingTime(10, 15), date: '2026-11-26' });
-  eq(r.phase.key, 'buywin', '10:15 阶段=buywin（早盘买入窗口）');
+  eq(r.phase.key, 'buywin', '10:15 阶段=buywin（条件买入窗口）');
   eq(r.actions.filter(a => a.type === 'buy').length, 1, '10:15 仍在窗口内可买');
 }
 

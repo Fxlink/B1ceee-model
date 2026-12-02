@@ -1,11 +1,12 @@
 /**
  * morning.js —— 9:25 竞价后的触发式观察清单 + 记录 + 实时状态（UMD，浏览器 / Node 共用）
  *
- * 用户 2026-11-26 早盘流程定稿（第三阶段）：
- *   9:25 竞价结束 → 基于竞价结果给出「9:30 开盘怎样走可以买」的触发条件；
- *   9:30–10:30 实时更新每只票的实际走势与状态，并记录开盘价/最高/最低；
- *   10:00 之后不再建议开仓（庄主《集合竞价》：10 点前的板才有溢价），
- *   但状态继续更新到 10:30，全部用作复盘。
+ * 用户 2026-11-26 早盘流程定稿（第三阶段），v1.14.22 调整：
+ *   9:25 竞价结束 → 基于竞价结果给出「开盘怎样走可以买」的触发条件；
+ *   9:30 起全天（至 14:57）实时更新每只票的实际走势与状态，并记录开盘价/最高/最低；
+ *   取消原「10:00 后不再建议开仓」限制——按教材（清北「七种买入」/庄主低吸为全天盘中动作），
+ *   全天任何时刻现价进入买点区间都允许买；14:57（收盘集合竞价前）停止开新仓，
+ *   状态继续更新到收盘，全部用作复盘。
  *
  * 候选来源只有一个：AO.build 的「主板 + 首板 + 高分（≥82）+ 高开 4%~7%」清单。
  *   - 主买（chosen，最多 2 只）+ 备选（standby，最多 3 只）→ 推荐记录（可买）
@@ -13,8 +14,8 @@
  *
  * 状态口径（每 10 秒随现价重算，不写死在记录里）：
  *   pending 等竞价 / wait 等触发 / buy 可买 / near 略高可小仓 / sealed 已封板买不进 /
- *   chase 追高放弃 / broken 破位放弃 / observe 仅观察(10:00-10:30) /
- *   expired 10:30 结束 / bought 已买（用户标记）/ skipped 已放弃 / noquote 无行情
+ *   chase 追高放弃 / broken 破位放弃 / observe 买入截止·仅观察(14:57-15:00) /
+ *   expired 收盘结束 / bought 已买（用户标记）/ skipped 已放弃 / noquote 无行情
  *
  * 触发条件（写清楚「开盘怎样走可以买」）——成交口径按用户实际（2026-11-26）：
  *   用户最快 9:30 开盘后成交（做不到 9:24 挂单/9:25 撮合），且可能比开盘价稍高一点。
@@ -35,8 +36,8 @@
 })(typeof self !== 'undefined' ? self : this, function (AO) {
   'use strict';
 
-  var END = 100000;           // 10:00:00 之后不再建议开仓（教材口径）
-  var OBS_END = 103000;       // 状态一直更新到 10:30，之后早盘观察结束
+  var END = 145700;           // 14:57:00 买入截止（收盘集合竞价前停止开新仓，v1.14.22 起全天可条件触发买入）
+  var OBS_END = 150000;       // 状态一直更新到收盘，之后当日观察结束
   var MAX_RECS = 5;
   var MAX_WATCH = 6;
 
@@ -62,10 +63,10 @@
     var s = hms(t);
     if (day === 0 || day === 6) return { key: 'holiday', label: '周末休市', open: false, hint: '下一个交易日 9:25 选股、9:30 开盘后买入' };
     if (s < 92500) return { key: 'pending', label: '等竞价', open: false, hint: '9:15 起先看上方观察盘；9:25 出结果后生成今日清单' };
-    if (s < 93000) return { key: 'auction', label: '竞价已定案', open: true, hint: '主买这一笔已锁定，9:30 开盘后按开盘价买；下面是触发条件' };
-    if (s < END) return { key: 'early', label: '9:30–10:00 观察买入窗口', open: true, hint: '教材：10 点前的板才有溢价；按触发条件执行' };
-    if (s < OBS_END) return { key: 'observe', label: '10:00–10:30 仅观察', open: false, hint: '10 点后不建议开仓（庄主《集合竞价》）；状态更新到 10:30 用作复盘' };
-    return { key: 'expired', label: '10:30 已过', open: false, hint: '早盘观察结束，记录保留用于复盘' };
+    if (s < 93000) return { key: 'auction', label: '竞价已定案', open: true, hint: '主买这一笔已锁定，9:30 开盘后按触发条件全天可买；下面是触发条件' };
+    if (s < END) return { key: 'early', label: '9:30–14:57 全天买点窗口', open: true, hint: '现价进入买点区间即买（教材：低吸/半路是全天盘中动作）；14:57 后停止开新仓' };
+    if (s < OBS_END) return { key: 'observe', label: '14:57–15:00 买入截止·仅观察', open: false, hint: '收盘集合竞价前停止开新仓；状态更新到收盘用作复盘' };
+    return { key: 'expired', label: '已收盘', open: false, hint: '当日观察结束，记录保留用于复盘' };
   }
 
   /**
@@ -254,7 +255,7 @@
     }
     if (ph.key === 'holiday') return out('holiday', 'gray', '休市', ph.hint, false);
     if (s < 92500) return out('pending', 'gray', '等竞价', '9:25 出结果后才生成今日清单。', false);
-    if (s >= OBS_END) return out('expired', 'gray', '观察结束', '10:30 后早盘观察结束；记录保留用于复盘。', false);
+    if (s >= OBS_END) return out('expired', 'gray', '观察结束', '已收盘，当日观察结束；记录保留用于复盘。', false);
     if (!cur) return out('noquote', 'gray', '没行情', '刷新后仍没有就看通达信，不靠猜。', false);
 
     var walkTxt = walk && walk.open
@@ -277,15 +278,15 @@
     var low = num(rec.buyLow, 0);
     if (high > 0 && cur > high) {
       if (s >= END) {
-        return out('observe', 'wait', '仅观察·不开仓', walkTxt + '已过 10:00（庄主《集合竞价》：10 点前的板才有溢价），状态继续记录到 10:30 复盘。', false);
+        return out('observe', 'wait', '买入截止·仅观察', walkTxt + '已过 14:57 停止开新仓线；记录继续到收盘复盘。', false);
       }
       return out('near', 'ok', '略高于买点·可小仓', walkTxt + '现价 ' + r2(cur) + '，买点上限 ' + high + '，只给小仓，别满仓。', true);
     }
     if (low > 0 && cur >= low) {
       if (s >= END) {
-        return out('observe', 'wait', '仅观察·不开仓', walkTxt + '已过 10:00，不再建议开仓；记录继续更新到 10:30 复盘。', false);
+        return out('observe', 'wait', '买入截止·仅观察', walkTxt + '已过 14:57 停止开新仓线；记录继续到收盘复盘。', false);
       }
-      return out('buy', 'buy', '可买', walkTxt + '现价 ' + r2(cur) + ' 在买点 ' + low + '~' + high + ' 内，点了「已买」就记下来。', true);
+      return out('buy', 'buy', '可买', walkTxt + '现价 ' + r2(cur) + ' 在买点 ' + low + '~' + high + ' 内（全天条件触发），点了「已买」就记下来。', true);
     }
     return out('wait', 'wait', '等触发买点', walkTxt + '现价 ' + r2(cur) + '，等回落到 ' + low + ' 附近企稳；不追。', false);
   }
@@ -306,7 +307,7 @@
     }
     if (ph.key === 'holiday') return out('holiday', 'gray', '休市', ph.hint, false);
     if (s < 93000) return out('pending', 'gray', '等开盘', '9:30 连续竞价开始后按触发条件盯走势。', false);
-    if (s >= OBS_END) return out('expired', 'gray', '观察结束', '10:30 后早盘观察结束。', false);
+    if (s >= OBS_END) return out('expired', 'gray', '观察结束', '已收盘，当日观察结束。', false);
     if (!cur) return out('noquote', 'gray', '没行情', '刷新后仍没有就看通达信，不靠猜。', false);
 
     var walkTxt = walk && walk.open
@@ -319,8 +320,8 @@
     var low = num(w.buyLow, 0);
     if (high > 0 && cur > high * 1.01) return out('chase', 'warn', '冲高了', walkTxt + '超过触发区上限，不追，看它能不能封板。', false);
     if (low != null && high != null && cur >= low && cur <= high) {
-      if (s >= END) return out('observe', 'wait', '触发·仅观察', walkTxt + '进入触发区但已过 10:00，不开仓，记录到 10:30。', false);
-      return out('armed', 'buy', '触发中', walkTxt + '现价进入触发区 ' + low + '~' + high + '；要不要买先对照推荐记录的口径。', true);
+      if (s >= END) return out('observe', 'wait', '触发·买入截止', walkTxt + '进入触发区但已过 14:57 停止开新仓线，只记录。', false);
+      return out('armed', 'buy', '触发中', walkTxt + '现价进入触发区 ' + low + '~' + high + '（全天条件触发）；要不要买先对照推荐记录的口径。', true);
     }
     return out('wait', 'wait', '等触发', walkTxt + '现价 ' + r2(cur) + '，等进入 ' + low + '~' + high + ' 或破位。', false);
   }
@@ -435,7 +436,7 @@
         '<div class="mr-count">推荐 ' + st.total + ' 只｜可买 <b>' + st.buy + '</b>｜封板买不进 ' + st.sealed +
           '｜已记买入 ' + st.bought + (st.observe ? '｜仅观察 ' + st.observe : '') +
           '｜' + esc(hhmm(now)) + '</div></div>' +
-      '<div class="mr-note">记录 9:25 就落盘，盘中只更新状态、不临时加票；10:00 后不再建议开仓，状态更新到 10:30 复盘用。T+1：今天买的明天才能卖。</div>' +
+      '<div class="mr-note">记录 9:25 就落盘，盘中只更新状态、不临时加票；全天（至 14:57）符合条件即买，14:57 后停止开新仓，状态更新到收盘复盘用。T+1：今天买的明天才能卖。</div>' +
       rows + watchSec + '</div>';
   }
 
@@ -538,7 +539,7 @@
         '<div class="bt-sub">' + esc(ph.label) + ' · 主板首板高分票（≥82 分 + 高开 4%~7%）· <b>S 级排最前且默认展开（优先买）</b> · A 级折叠，点开参考</div>' +
         '<div class="bt-count">可买 <b>' + st.buy + '</b>｜已买 ' + st.bought + '｜共 ' + st.total + ' 只｜' + esc(hhmm(now)) + '</div></div>' +
       '<div class="bt-scroll"><table class="bt-table"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
-      '<div class="bt-note">T+1：今天买的明天才能卖；止损价是次日开盘执行线。10:00 后不再开仓，状态更新到 10:30。</div>' +
+      '<div class="bt-note">T+1：今天买的明天才能卖；止损价是次日开盘执行线。全天（至 14:57）符合条件即买，14:57 后停止开新仓，状态更新到收盘。</div>' +
       '</div>';
   }
 

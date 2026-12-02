@@ -30,20 +30,22 @@ eq(BP.phase(at('09:22:00')).key, 'auction_locked', '09:22 竞价锁单中');
 eq(BP.phase(at('09:24:45')).key, 'auction_locked', '09:24:45 竞价锁单中（只选股，不是成交窗口）');
 eq(BP.phase(at('09:26:00')).key, 'auction_done', '09:26 竞价已定，等 9:30 开盘按开盘价买');
 eq(BP.phase(at('09:40:00')).key, 'early', '09:40 开盘买入窗口（9:30-10:30）');
-eq(BP.phase(at('10:30:00')).key, 'trade', '10:30 盘中（打板窗口已过）');
+eq(BP.phase(at('10:30:00')).key, 'trade', '10:30 盘中（v1.14.22 起仍属全天条件买入窗口）');
 eq(BP.phase(at('12:00:00')).key, 'noon', '12:00 午间休市');
-eq(BP.phase(at('13:20:00')).key, 'afternoon', '13:20 午后（只卖不买）');
-eq(BP.phase(at('14:50:00')).key, 'tail', '14:50 尾盘卖出窗口（14:30-15:00）');
+eq(BP.phase(at('13:20:00')).key, 'afternoon', '13:20 午后（条件买入，不再“只卖不买”）');
+eq(BP.phase(at('14:50:00')).key, 'afternoon', '14:50 仍属全天买点窗口（至 14:57）');
+eq(BP.phase(at('14:58:00')).key, 'tail', '14:58 尾盘收尾（收盘集合竞价，停止开新仓）');
 eq(BP.phase(at('15:10:00')).key, 'closed', '15:10 已收盘');
 eq(BP.phase(new Date('2026-11-28T10:00:00')).key, 'holiday', '周六休市');
 
-// 三个大阶段（2026-12-01 用户交易时段切分）
-eq(BP.phase(at('09:22:00')).stage.key, 'buy', '09:22 属早盘追龙（买入）');
-eq(BP.phase(at('10:00:00')).stage.key, 'buy', '10:00 仍属早盘追龙');
-eq(BP.phase(at('11:00:00')).stage.key, 'sell', '11:00 属盘中观察（卖出）');
-eq(BP.phase(at('14:50:00')).stage.key, 'sell', '14:50 仍属盘中观察');
+// 三个大阶段（v1.14.22 取消“仅早盘可下单”：买入阶段 9:15–14:57，尾盘收尾 14:57 起）
+eq(BP.phase(at('09:22:00')).stage.key, 'buy', '09:22 属竞价选股（买入阶段）');
+eq(BP.phase(at('10:00:00')).stage.key, 'buy', '10:00 仍属买入阶段');
+eq(BP.phase(at('11:00:00')).stage.key, 'buy', '11:00 全天条件买入窗口内（v1.14.22 起不再进入卖出阶段）');
+eq(BP.phase(at('14:50:00')).stage.key, 'buy', '14:50 仍属全天买点窗口');
+eq(BP.phase(at('14:58:00')).stage.key, 'sell', '14:58 进入尾盘收尾（停止开新仓）');
 eq(BP.phase(at('16:00:00')).stage.key, 'review', '16:00 属盘后复盘');
-ok(BP.phase(at('10:30:00')).stage.key === 'sell', '10:30 之后不再开新仓，进入卖出阶段');
+ok(BP.phase(at('10:30:00')).stage.key === 'buy', '10:30 之后仍可条件触发买入（取消早盘限制）');
 ok(BP.phase(at('09:40:00')).stage.key === 'buy' && BP.phase(at('09:40:00')).decisive, '只有 buy 阶段且竞价已定才给买点');
 
 ok(BP.phase(at('09:22:00')).decisive === false, '9:25 之前 decisive=false（不能当买点用）');
@@ -80,7 +82,7 @@ eq(BP.stopOf(p), 9.65, '无 plan 时止损 = 竞价价 × 0.965');
 console.log('\n[3] judge 现价 → 动作');
 
 // 竞价已成交这个时点：价格已定，judge 的九状态才有意义。
-// （盘中/午后一律判 offwindow，见下面 [3b]）
+// 用竞价已定、开盘后任意时点都可以判（v1.14.22 起全天 9:30–14:57 都可条件触发）
 const TRADE = { decisive: true, live: true, key: 'auction_done' };
 const base = {
   code: '002164', name: '宁波东力', grade: 'S', buyable: true,
@@ -133,11 +135,19 @@ eq(j(9.95).key, 'in', '正好等于买点下限算在买点内');
 eq(j(10.1).key, 'in', '正好等于买点上限算在买点内');
 eq(j(9.65).key, 'stop', '正好等于止损价算破位（含等于）');
 
+// v1.14.22：全天 9:30–14:57 条件触发，盘中/午后/午休不再 offwindow；14:57 收盘集合竞价起 offwindow
+['trade', 'noon', 'afternoon'].forEach((k) => {
+  const r2 = BP.judge(base, { price: 10.00 }, { decisive: true, live: true, key: k });
+  eq(r2.key, 'in', k + ' 时段现价在买点内 → 就在买点（不再 offwindow）');
+});
+const tailJ = BP.judge(base, { price: 10.00 }, { decisive: true, live: true, key: 'tail' });
+eq(tailJ.key, 'offwindow', 'tail（收盘集合竞价）→ 今日买入已截止');
+ok(/14:57/.test(tailJ.action), 'offwindow 文案写明 14:57 截止', tailJ.action);
+
 /* ---------- 4. 今日结论 ---------- */
 console.log('\n[4] verdict 今日结论');
 
-// 判定全部放在「竞价已成交」这个确认后的时点，judge 的九状态才有意义。
-// 盘中/午后会被判成 offwindow（教材买点窗口已过），那是另一组断言在测。
+// 判定放在「竞价已定、开盘后」的时点，全天条件触发；只有 14:57 收盘集合竞价及盘后才 offwindow。
 const NOW = at('09:26:00');
 const TODAY = '2026-11-24';
 const mkR = (picks, over) => Object.assign({

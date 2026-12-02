@@ -853,7 +853,7 @@ function renderAuctionOrder() {
     '<div class="ao-card">' +
       '<div class="ao-head">' +
         '<div class="ao-kicker">早盘 · 竞价挂单一笔（9:30 开盘后按开盘价买入）</div>' +
-        '<div class="ao-window">⏰ 9:25 竞价选股 → ' + esc(plan.orderWindow) + '按开盘价买入 → 10:30 后不开新仓</div>' +
+        '<div class="ao-window">⏰ 9:25 竞价选股 → ' + esc(plan.orderWindow) + '按开盘价买入 → 全天（至 14:57）符合条件即买 → 14:57 后停止开新仓</div>' +
         '<div class="ao-count">今天买 <b>' + canBuy + '</b> 只' + (canBuy ? '' : '（空仓）') + '</div>' +
         lockLine +
       '</div>' +
@@ -1263,8 +1263,8 @@ function startTodayLoop() {
 
 /* ============ 交易时段三段（全局顶栏） ============
  * 2026-12-01 按用户实际作息切分：
- *   9:15–10:30  早盘追龙（买入）——9:25 竞价定名单，9:30 开盘按开盘价买，10:30 后不开新仓
- *   10:30–15:30 盘中观察（卖出）——只卖不买；回测证明尾盘卖优于开盘卖，14:50 前后兑现
+ *   9:15–14:57  竞价选股 + 全天条件买入——9:25 竞价定名单，9:30 起现价进买点区间即买（v1.14.22 起取消早盘限制），14:57 后停止开新仓
+ *   14:57–15:30 尾盘收尾（卖出）——持仓兑现；回测证明尾盘卖优于开盘卖，14:50 前后兑现
  *   15:30–次日9:15 盘后复盘——复盘 + 筛明日候选
  * 只在阶段真正变化时重绘，避免每秒重排 DOM。 */
 const STAGE_ORDER = ['buy', 'sell', 'review'];
@@ -1280,8 +1280,8 @@ function renderStageBar() {
 
   // 标签用 STAGE 里定义的三个大阶段；BP 没暴露时退化成静态文案
   const meta = {
-    buy: { name: '早盘追龙', range: '9:15–10:30', act: '选股 → 买入' },
-    sell: { name: '盘中观察', range: '10:30–15:30', act: '只卖不买' },
+    buy: { name: '竞价选股 · 全天买', range: '9:15–14:57', act: '选股 → 条件触发买入' },
+    sell: { name: '尾盘收尾', range: '14:57–15:30', act: '停止开新仓 · 持仓兑现' },
     review: { name: '盘后复盘', range: '15:30–次日 9:15', act: '复盘 → 备选' },
   };
   host.innerHTML = STAGE_ORDER.map(k => {
@@ -1877,7 +1877,7 @@ function renderWatchPlain() {
         <span class="wp-n c-no">别碰 ${nNo} 只</span>
         ${buyNames.length ? `<div class="wp-names">四条前提全过的教材参考（盘中动作，非买入指令）：${buyNames.slice(0, 5).map(esc).join('、')}</div>` : '<div class="wp-names">没有一只四条前提全部通过 —— 空仓正常，不是错过。</div>'}
         ${blockedNames.length ? `<div class="wp-names">前提不满足已踢出低吸组：${blockedNames.slice(0, 6).map(esc).join('、')}</div>` : ''}
-        <div class="wp-basis-note">依据：${esc(((window.TEACH || {}).low || {}).quote || '')}（庄主《龙头低吸战法》）；周期女王《确认攻击的识别与把握》：试错3成、单只7成是极限。低吸是盘中动作，不进竞价主干；本账户只在 9:25 选股、9:30 开盘后按开盘价买入，10:30 后不开新仓。</div>
+        <div class="wp-basis-note">依据：${esc(((window.TEACH || {}).low || {}).quote || '')}（庄主《龙头低吸战法》）；周期女王《确认攻击的识别与把握》：试错3成、单只7成是极限。低吸是盘中动作，不进竞价主干；本账户 9:25 选股、9:30 开盘后全天（至 14:57）符合条件即买，14:57 后停止开新仓。</div>
       </div>
       <div class="pc-cap">
         <label>我的本金</label>
