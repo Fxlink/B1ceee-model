@@ -794,94 +794,6 @@ function renderTopStrategy(stage) {
   }, stage);
 }
 
-/** 开盘买入一笔执行卡：早盘页最顶部（模块沿用"竞价挂单"名），9:30 开盘后按开盘价买入 */
-function renderAuctionOrder() {
-  const host = document.getElementById('todayOrder');
-  if (!host || !window.AO) return;
-  const res = state.today.result;
-  if (!res || !res.picks) {
-    host.innerHTML = '<div class="ao-card ao-empty">竞价数据还没出来。9:15 起竞价只用来选股（看行情），9:25 出结果后这里会告诉你：9:30 开盘买不买、买哪只、买点区间。</div>';
-    return;
-  }
-  const plan = AO.build(res, { capital: todayCapital(), maxOrders: 2 });
-  // 9:25 竞价锁单：锁定后买入清单不再随行情重算，用户看到的就是最后版本
-  const locked = state.morning.lock && state.morning.lock.date === morningDate();
-  const chosen = locked ? (state.morning.lock.chosen || plan.chosen) : plan.chosen;
-  const canBuy = locked ? (state.morning.lock.canBuy != null ? state.morning.lock.canBuy : plan.canBuy) : plan.canBuy;
-  const money = v => v == null ? '—' : '¥' + Number(v).toLocaleString('zh-CN');
-  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-  let cardsHtml = '';
-  if (canBuy > 0) {
-    cardsHtml = chosen.map((o, i) => {
-      const reasons = (o.reasons || []).map(r => '<li>' + esc(r) + '</li>').join('');
-      return '<div class="ao-order">' +
-        '<div class="ao-order-h"><span class="ao-seq">' + (i + 1) + '</span>' +
-          '<b>' + esc(o.name) + '</b><span class="ao-code">' + esc(o.code) + '</span>' +
-          '<span class="ao-grade ao-g' + esc(o.grade) + '">' + esc(o.grade) + '</span>' +
-          '<span class="ao-pos">' + esc(o.positionPct || (o.grade === 'S' ? '20%' : '10%') + '仓') + '</span></div>' +
-        '<div class="ao-price-row">' +
-          '<span class="ao-label">买点区间</span><b class="ao-price">' + esc(o.orderPrice) + ' 元</b>' +
-          '<span class="ao-note">（开盘价 ' + esc(o.aucPrice) + '，高开 ' + (o.gap != null ? o.gap.toFixed(1) : '—') + '%；预计买价 ' + esc(o.buyMid || o.aucPrice) + '）</span></div>' +
-        '<div class="ao-price-row"><span class="ao-label">买多少</span><b>' + esc(o.shares) + ' 股</b>' +
-          '<span class="ao-note">≈ ' + money(o.amount) + '</span></div>' +
-        '<div class="ao-price-row"><span class="ao-label">次日止损</span><b class="ao-stop">' + esc(o.stop) + ' 元</b>' +
-          '<span class="ao-note">（-3.5%，明天开盘的执行线，不是今天卖）</span></div>' +
-        '<div class="ao-why"><div class="ao-why-h">为什么是它</div><ul>' + reasons + '</ul>' +
-          '<p>' + esc(o.why) + '</p></div>' +
-        '</div>';
-    }).join('');
-  } else {
-    cardsHtml = '<div class="ao-none"><b>今天竞价没有符合的票 → 空仓</b><p>不降标准、不追高、不排队等开板。空仓也是仓位。</p></div>';
-  }
-
-  const dropHtml = plan.drops.length
-    ? '<details class="ao-drops"><summary>另外 ' + plan.drops.length + ' 只为什么不买（点开看）</summary><div class="ao-drop-body">' +
-      plan.drops.map(d => '<div class="ao-drop-row"><b>' + esc(d.name) + '</b><span>' + esc(d.code) + '</span>' +
-        '<span class="ao-drop-why">' + esc(d.why) + '</span></div>').join('') + '</div></details>'
-    : '';
-
-  const boundaryHtml = plan.boundary.map(b => '<li>' + esc(b) + '</li>').join('');
-
-  const lockLine = locked
-    ? '<div class="ao-lock ao-locked">🔒 已于 ' + esc(state.morning.lock.lockedAt) + ' 锁定买入清单——之后不再随行情变动，这是 9:25 竞价定好的版本。</div>'
-    : '<div class="ao-lock">⏳ 买入清单按 9:25 竞价结果生成，<b>9:30 开盘后执行</b>' +
-      (canBuy > 0 ? '；想提前定死也可以 <button class="ao-lockbtn" data-ao-action="lock">🔒 现在锁定</button>' : '') +
-      '</div>';
-
-  host.innerHTML =
-    '<div class="ao-card">' +
-      '<div class="ao-head">' +
-        '<div class="ao-kicker">早盘 · 竞价挂单一笔（9:30 开盘后按开盘价买入）</div>' +
-        '<div class="ao-window">⏰ 9:25 竞价选股 → ' + esc(plan.orderWindow) + '按开盘价买入 → 全天（至 14:57）符合条件即买 → 14:57 后停止开新仓</div>' +
-        '<div class="ao-count">今天买 <b>' + canBuy + '</b> 只' + (canBuy ? '' : '（空仓）') + '</div>' +
-        lockLine +
-      '</div>' +
-      '<div class="ao-deal">买入价＝9:30 开盘价（9:25 竞价已确定）。买点区间 开盘价 -0.5%~+1%，容忍下单滑点——买得比开盘价稍高一点也正常；实际成交以行情软件为准。</div>' +
-      cardsHtml + dropHtml +
-      '<details class="ao-boundary"><summary>边界 & T+1 纪律（为什么只做这一笔）</summary><ul>' + boundaryHtml + '</ul>' +
-        '<p class="ao-disc">' + esc(plan.disclaimer) + '</p></details>' +
-    '</div>';
-
-  host.onclick = function (ev) {
-    const btn = ev.target && ev.target.closest ? ev.target.closest('[data-ao-action]') : null;
-    if (!btn) return;
-    ev.preventDefault();
-    if (btn.getAttribute('data-ao-action') === 'lock') lockNow();
-  };
-}
-
-/** 9:15–9:25 集合竞价观察盘：可买入票 / 观察票 两栏，实时竞价参考价 */
-function renderWatchline() {
-  const host = document.getElementById('watchPanel');
-  if (!host || !window.WL) return;
-  WL.render(host, {
-    result: state.today.result,
-    quotes: state.today.quotes,
-    now: new Date()
-  });
-}
-
 /* ============ 早盘触发式观察清单（记录 + 9:25 竞价锁单 + 实时状态） ============ */
 const MORNING_STORE = 'stock_workbench_morning_v1';
 const MORNING_LOCK_STORE = 'stock_workbench_morning_lock_v1';
@@ -984,7 +896,7 @@ async function loadMorning() {
 
 /**
  * 9:25 竞价锁单：竞价结果出来后，把当日买入清单快照定死（服务端 + 本机各存一份）。
- * 锁定后 renderAuctionOrder 不再随行情重算清单——用户在 9:25 竞价看到的就是最后版本。
+ * 锁定后推荐清单不再随行情重算——用户在 9:25 竞价看到的就是最后版本（锁定状态显示在「今日推荐」区头部）。
  */
 async function ensureLock(force) {
   if (!window.WL || !window.AO || !state.today.result || !state.today.result.picks) return;
@@ -1054,36 +966,45 @@ async function markMorning(code, action) {
   renderToday();
 }
 
-function renderMorning() {
-  const host = document.getElementById('morningRecs');
-  if (!host || !window.MR) return;
-  MR.render(host, {
-    recs: state.morning.recs,
-    watches: state.morning.watches || [],
-    quotes: state.today.quotes,
-    now: new Date()
-  });
-  host.onclick = function (ev) {
-    const btn = ev.target && ev.target.closest ? ev.target.closest('[data-mr-action]') : null;
-    if (!btn) return;
-    ev.preventDefault();
-    markMorning(btn.getAttribute('data-code'), btn.getAttribute('data-mr-action'));
-  };
-}
-
 function renderBuyTable() {
   const host = document.getElementById('todayBuyTable');
   if (!host || !window.MR) return;
   // 现价实时化：优先用全局实时行情（REALTIME 每次刷新都更新），
   // 叠在 buyTable 自带的 today.quotes 之上。哪个报价时间新用哪个，避免两套数据源不同步。
   const quotes = Object.assign({}, state.today.quotes || {}, state.realtimeQuotes || {});
+  // 教材门槛判定输入：pick 级字段（gap/lbc/ystatus/amountYi…）+ 周期状态
+  const res = state.today.result;
+  const pickOf = {};
+  if (res) {
+    (res.picks || []).concat(res.watch || [], res.drops || []).forEach(p => { if (p && p.code) pickOf[p.code] = p; });
+  }
+  // 放弃列表（AO 口径未过的票）→ 仅观察区，写明为什么不买
+  let drops = [];
+  if (res && res.picks && window.AO) {
+    try { drops = AO.build(res, { capital: todayCapital(), maxOrders: 2 }).drops || []; } catch (e) { drops = []; }
+  }
+  // 9:25 锁单快照（锁定后推荐清单不再随行情重算）
+  const lock = (state.morning.lock && state.morning.lock.date === morningDate()) ? state.morning.lock : null;
   MR.renderTable(host, {
     recs: state.morning.recs,
-    quotes: quotes,
+    watches: state.morning.watches || [],
+    drops,
+    resultPicks: res ? (res.picks || []).concat(res.watch || []) : [],
+    pickOf,
+    cycle: state.cycleResult || null,
+    lock,
+    quotes,
     now: new Date(),
     toggled: state.buyTable.toggled
   });
   host.onclick = function (ev) {
+    // 锁单按钮（原竞价挂单执行卡的能力并入推荐区头部）
+    const aoBtn = ev.target && ev.target.closest ? ev.target.closest('[data-ao-action]') : null;
+    if (aoBtn) {
+      ev.preventDefault();
+      if (aoBtn.getAttribute('data-ao-action') === 'lock') lockNow();
+      return;
+    }
     // 操作按钮沿用 markMorning（已买/放弃/撤销），不触发行展开
     const btn = ev.target && ev.target.closest ? ev.target.closest('[data-mr-action]') : null;
     if (btn) {
@@ -1092,7 +1013,7 @@ function renderBuyTable() {
       markMorning(btn.getAttribute('data-code'), btn.getAttribute('data-mr-action'));
       return;
     }
-    // 点击行 → 展开/收起"为什么是它"（S级默认展开、A级默认折叠，点击切换并记录）
+    // 点击行 → 展开/收起（S级默认展开看教材依据，点击切换并记录）
     const row = ev.target && ev.target.closest ? ev.target.closest('[data-bt-toggle]') : null;
     if (!row) return;
     const code = row.getAttribute('data-code');
@@ -1102,22 +1023,27 @@ function renderBuyTable() {
   };
 }
 
+/** 早盘页顶部一行统计（v1.14.23：原战法胜率大卡精简为一行；尾盘页仍用整卡 renderTopStrategy('pm')） */
+function renderTopLine() {
+  const host = document.getElementById('todayTop');
+  if (!host) return;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const base = t1Base() || {};
+  const top = base.topLevel || {};
+  const wr = top.winRate == null ? '—'
+    : (top.winRate <= 1 ? (top.winRate * 100).toFixed(1) + '%' : top.winRate + '%');
+  const avg = top.avgRet == null ? '—' : (top.avgRet > 0 ? '+' : '') + Number(top.avgRet).toFixed(2) + '%';
+  const cyc = state.cycleResult;
+  const cycTxt = cyc ? esc(cyc.name || cyc.phase) + '（仓位 ' + esc(cyc.position || '—') + '）' : '周期加载中…';
+  host.innerHTML = '<div class="topline">' +
+    '<span class="topline-item"><b>当前口径</b> 主板首板高分（≥82）+ 教材三系门槛</span>' +
+    '<span class="topline-item"><b>T+1 回测</b> ' + esc(top.trades || '—') + ' 笔 · 胜率 ' + wr + ' · 均值 ' + avg + '</span>' +
+    '<span class="topline-item"><b>周期</b> ' + cycTxt + '</span></div>';
+}
+
 function renderToday() {
-  const host = document.getElementById('todayBody');
-  if (!host || !window.BP) return;
-  BP.render(host, {
-    result: state.today.result,
-    quotes: state.today.quotes,
-    capital: todayCapital(),
-    updatedAt: state.today.updatedAt,
-    loading: state.today.loading,
-    error: state.today.error,
-  });
   renderBuyTable();
-  renderWatchline();
-  renderAuctionOrder();
-  renderMorning();
-  renderTopStrategy('am');
+  renderTopLine();
   renderTodayDot();
   renderTodayReview();
 }
