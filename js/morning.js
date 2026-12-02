@@ -537,7 +537,7 @@
       '<div class="bt-head"><div class="bt-title">★ 今日建议买入（先看这里）</div>' +
         '<div class="bt-sub">' + esc(ph.label) + ' · 主板首板高分票（≥82 分 + 高开 4%~7%）· <b>S 级排最前且默认展开（优先买）</b> · A 级折叠，点开参考</div>' +
         '<div class="bt-count">可买 <b>' + st.buy + '</b>｜已买 ' + st.bought + '｜共 ' + st.total + ' 只｜' + esc(hhmm(now)) + '</div></div>' +
-      '<table class="bt-table"><thead>' + head + '</thead><tbody>' + body + '</tbody></table>' +
+      '<div class="bt-scroll"><table class="bt-table"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
       '<div class="bt-note">T+1：今天买的明天才能卖；止损价是次日开盘执行线。10:00 后不再开仓，状态更新到 10:30。</div>' +
       '</div>';
   }
