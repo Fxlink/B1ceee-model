@@ -812,8 +812,48 @@ def _download_with_fallback(urls, timeout):
     raise RuntimeError(f'所有源均拉取失败（最后错误：{last_err}）')
 
 
+def _version_in_zip(pkg_path):
+    """不解压整包，直接从 zip 里读 VERSION 的版本号（兼容包内顶层 xiaobing/ 前缀）。
+
+    供 `update --from` 在覆盖安装前做版本比较，防止 v1.14.11 被 v1.14.10 反向覆盖。
+    """
+    import zipfile
+    try:
+        with zipfile.ZipFile(pkg_path) as z:
+            for name in z.namelist():
+                norm = name.replace('\\', '/')
+                if norm.endswith('/VERSION') or norm == 'VERSION':
+                    if norm.count('/') <= 1:
+                        return z.read(name).decode('utf-8', 'ignore').strip()
+    except Exception:
+        pass
+    return None
+
+
 def cmd_update(args):
     root = root_dir()
+
+    # v1.14.22：本地升级包直达——把 zip 上传到服务器后一条命令就地更新。
+    # 无需卸载旧程序：后续 cmd_deploy 是非破坏式覆盖安装（自动备份 + 保留 data/ 与
+    # server.conf + 健康检查失败自动回滚），与在线 update 完全同一条链路。
+    pkg = getattr(args, '_from', None)
+    if pkg:
+        pkg = os.path.abspath(pkg)
+        if not os.path.exists(pkg):
+            print('[!] 升级包不存在：' + pkg)
+            return 1
+        cur = read_version(root)
+        new_ver = _version_in_zip(pkg)
+        if new_ver and not getattr(args, 'force', False) and version_ge(cur, new_ver):
+            print(f'当前版本 v{cur} 已不低于升级包 v{new_ver}，无需更新（加 --force 可强制重装）')
+            return 0
+        print(f'[本地升级] {os.path.basename(pkg)}   当前 v{cur} → 升级包 v{new_ver or "未知"}')
+        ok, sha = verify_package(pkg, None)
+        if not ok:
+            print('[!] 升级包校验失败：' + sha)
+            return 1
+        return cmd_deploy(argparse.Namespace(_from=pkg))
+
     repo = args.repo or os.environ.get('XIAOBING_REPO') or DEFAULT_REPO
     if not repo:
         print('[!] 未指定 GitHub 仓库。用法：--repo <owner>/<name>，或设环境变量 XIAOBING_REPO')
@@ -929,10 +969,11 @@ def main():
     d = sub.add_parser('deploy', help='从 deploy_in/ 或 --from 一键部署')
     d.add_argument('--from', dest='_from', help='安装包路径')
 
-    u = sub.add_parser('update', help='从 GitHub 拉取最新并部署')
+    u = sub.add_parser('update', help='在线拉取最新并部署；--from 可指定本地升级包直接更新（无需卸载）')
     u.add_argument('--repo', help='GitHub 仓库 owner/name')
     u.add_argument('--version', help='指定版本')
     u.add_argument('--force', action='store_true', help='同版本也强制重装')
+    u.add_argument('--from', dest='_from', help='本地升级包路径（zip）。上传升级包后执行 update --from <zip> 即完成更新')
 
     sub.add_parser('rollback', help='回滚到最近一次备份')
     sub.add_parser('status', help='查看版本与健康状态')

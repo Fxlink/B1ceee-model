@@ -278,7 +278,7 @@ function relayPlan(x, state) {
     limitPrice,
     auctionRange: `${auctionLow} ~ ${auctionHigh}`,
     auctionPct: '+2% ~ +5%',
-    trigger: `9:25 竞价高开落在 ${auctionLow}~${auctionHigh}（+2%~+5%）且竞价量不萎缩 → 9:30 开盘后按开盘价买入（容忍小幅滑点）；10:30 后不再开新仓`,
+    trigger: `9:25 竞价高开落在 ${auctionLow}~${auctionHigh}（+2%~+5%）且竞价量不萎缩 → 9:30 开盘后按开盘价买入（容忍小幅滑点）；全天（至 14:57）符合条件即买，14:57 后停止开新仓`,
     entry: `${auctionLow} ~ ${limitPrice}`,
     target: `${limitPrice}（明日涨停）；封住则持有到后日冲高走`,
     stop: `${stopPct}（买入价 -4%，教材固定止损；T+1 次日开盘执行）`,
@@ -289,7 +289,7 @@ function relayPlan(x, state) {
       `竞价高开 > ${chaseCap}（+7%）→ 放弃，追高性价比差`,
       `竞价低开 < ${round2(p * 0.98)}（-2%）→ 放弃，说明昨日封板资金在跑`,
       '竞价量能明显萎缩（红柱越来越短）→ 放弃',
-      '开盘 10:00 前未能重新封板 → 不再补仓，次日开盘处理（账户 T+1 当天卖不了）'
+      '开盘 30 分钟内未能重新封板 → 放弃本次接力、不再补仓，次日开盘处理（账户 T+1 当天卖不了）'
     ],
     citation: [
       '《佛山低位首板》原理：前一天聚焦人气 → 次日大量资金追买 → 股价大概率高开',

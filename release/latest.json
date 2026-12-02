@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "1.14.20",
-  "package": "xiaobing-v1.14.20.zip",
-  "package_sha256": "b31e7f744573a830f37cce868724960fb8dbb4f1a4d0258f9dd0d66a44a4006e",
-  "published_at": "2026-12-01T14:43:51",
-  "note": "快照日更 + fetch_kline 域名修复，整页接当天数据"
+  "version": "1.14.22",
+  "package": "xiaobing-v1.14.22.zip",
+  "package_sha256": "c6bb4b1b40fb2a76ac44eeb9876a0fbdfbc788378da16b31e8e84e94231506e2",
+  "published_at": "2026-12-02T13:49:35",
+  "note": "取消仅早盘可下单：全天条件触发买入；update --from 本地包免卸载升级"
 }
