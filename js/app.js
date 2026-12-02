@@ -1046,6 +1046,81 @@ function renderToday() {
   renderTopLine();
   renderTodayDot();
   renderTodayReview();
+  renderStrategyTabs();
+}
+
+/**
+ * 四页签：融合版（早盘追龙）之外，三套单战法各自出一份名单。
+ * 数据同源（state.today.result 的 picks/watch），但判定规则各自独立：
+ *   庄主 = 竞价 3–5% + 强者恒强（不做 4 板以上）
+ *   周期女王 = 阶段闸 + 只打领涨
+ *   龙行刺 = 首板 1 进 2（2/3 板不做，≥4 板单列强中强）
+ * 三套共用底座否决（成交额出带、梯队空≥2、换手≥30%、市值≤35亿、一字买不到）。
+ */
+function renderStrategyTabs() {
+  const bar = document.getElementById('todayTabs');
+  if (!bar) return;
+  const key = state.todayTab || 'fusion';
+  bar.onclick = ev => {
+    const b = ev.target && ev.target.closest ? ev.target.closest('[data-ttab]') : null;
+    if (!b) return;
+    state.todayTab = b.getAttribute('data-ttab');
+    renderStrategyTabs();
+  };
+  bar.querySelectorAll('.tab-btn').forEach(x => x.classList.toggle('active', x.getAttribute('data-ttab') === key));
+  ['fusion', 'zhuangzhu', 'zqnvwang', 'lxs'].forEach(k => {
+    const el = document.getElementById('ttab-' + k);
+    if (el) el.classList.toggle('hidden', k !== key);
+  });
+
+  const res = state.today.result;
+  const picks = res ? (res.picks || []).concat(res.watch || []) : [];
+  const levels = new Set();
+  let maxB = 0;
+  picks.forEach(p => { const n = Number(p.lbc); if (isFinite(n) && n > 0) { levels.add(n); if (n > maxB) maxB = n; } });
+  let teamGap = null;
+  if (maxB) { let g = 0; for (let b = 2; b <= maxB; b++) if (!levels.has(b)) g++; teamGap = g; }
+  const ctx = { cycle: state.cycleResult || null, maxBoards: maxB || null, teamGap };
+
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const mods = [
+    { k: 'zhuangzhu', eng: window.ZHUANGZHU },
+    { k: 'zqnvwang', eng: window.ZQNVWANG },
+    { k: 'lxs', eng: window.LXS }
+  ];
+  mods.forEach(m => {
+    const host = document.getElementById('ttab-' + m.k);
+    if (!host) return;
+    if (!m.eng) { host.innerHTML = '<div class="strat-empty">模块未加载</div>'; return; }
+    const r = m.eng.pick(picks, ctx);
+    const main = r.main;
+    const okCard = main ? `
+      <div class="strat-main">
+        <div class="strat-name">${esc(main.name)} <em>${esc(main.code)}</em></div>
+        <div class="strat-grid">
+          <div><span>买点</span><b>${main.plan && main.plan.buy ? (main.plan.buy.from != null ? esc(main.plan.buy.from) + '–' + esc(main.plan.buy.to) + ' 元' : '9:30 开盘价') : '9:30 开盘价'}</b></div>
+          <div><span>仓位</span><b>${main.plan ? main.plan.positionPct : 0}%</b></div>
+          <div><span>止损</span><b>${esc((main.plan && main.plan.stop) || '')}</b></div>
+          <div><span>卖出</span><b>${esc((main.plan && main.plan.sellDay) || 'D2')} 收盘</b></div>
+        </div>
+        ${main.bonus && main.bonus.length ? `<div class="strat-tags">${main.bonus.map(x => `<span class="strat-tag">${esc(x.text)}</span>`).join('')}</div>` : ''}
+        ${main.manual && main.manual.length ? `<div class="strat-manual">需人工确认：${esc(main.manual[0].text)}</div>` : ''}
+      </div>` : '';
+    const alts = (r.alts && r.alts.length) ? `<div class="strat-alts"><b>备选</b>${r.alts.map(a => `<span class="strat-alt">${esc(a.name)}(${esc(a.code)})</span>`).join('')}</div>` : '';
+    const strong = (r.strong && r.strong.length) ? `<div class="strat-strong"><b>强中强（只提示）</b>${r.strong.map(a => `<span class="strat-alt">${esc(a.name)}(${esc(a.code)})</span>`).join('')}</div>` : '';
+    const rej = (r.rejected && r.rejected.length) ? `
+      <details class="strat-fold"><summary>未过门槛 ${r.rejected.length} 只（点开看原因）</summary>
+        ${r.rejected.slice(0, 12).map(x => `<div class="strat-rej"><b>${esc(x.name)}</b><em>${esc(x.code)}</em>${esc((x.vetoes[0] && x.vetoes[0].reason) || '')}</div>`).join('')}
+      </details>` : '';
+    host.innerHTML = `
+      <div class="strat-head ${r.empty ? 'no' : 'ok'}">
+        <div class="strat-verdict">${r.empty ? '今天不买' : '今天出 1 只'}</div>
+        <div class="strat-concl">${esc(r.conclusion.text)}</div>
+        <div class="strat-reason">${esc(r.conclusion.reason)}</div>
+      </div>
+      ${okCard}${strong}${alts}${rej}
+      <div class="strat-foot">口径：本模块教材原文 + 1239 笔回测验证过的硬否决；回测为正但不显著的条件只当提示，不当保证。</div>`;
+  });
 }
 
 /**
