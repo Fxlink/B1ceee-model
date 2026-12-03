@@ -1,10 +1,10 @@
 {
   "product": "小冰模型",
-  "version": "1.14.32",
-  "package": "xiaobing-v1.14.32.zip",
-  "package_sha256": "7d8ff11a72f0391f4ad37d0d5d56e5e1bb51e0847070e1e6dca403b8159c0126",
-  "built_at": "2026-12-03T18:19:42",
-  "file_count": 538,
+  "version": "1.14.33",
+  "package": "xiaobing-v1.14.33.zip",
+  "package_sha256": "55b66a7034452301b48b29558701077b4289b97193e8a89d2b63699eab9486f0",
+  "built_at": "2026-12-03T18:51:46",
+  "file_count": 542,
   "files": {
     ".github/workflows/release.yml": {
       "size": 2505,
@@ -20,7 +20,7 @@
     },
     "VERSION": {
       "size": 7,
-      "sha256": "2bae1f1b7620efa2186646f28574d08a0ea2f5eec8161a3d144f853ac26b09d1"
+      "sha256": "e2bf7832c86ef56e33945b551385a0ce023c4c633c7600d826b7ced2f7c62bd3"
     },
     "_fix_env_bat.py": {
       "size": 3360,
@@ -55,8 +55,8 @@
       "sha256": "f4e4f356eee5481ff3eb8c62665548d3975afa42c973051c26bfcb122ff0a250"
     },
     "css/style.css": {
-      "size": 159597,
-      "sha256": "b60d10188262ed4d62c1d255dc9fbcc4d55770ed30f9737a7fa9b08a1db74dd0"
+      "size": 160364,
+      "sha256": "cf05cf8875ddab609ba86d39a0ad193f0b7e189375f4c5c26e5d14ed142d0238"
     },
     "data/_601188_kline.json": {
       "size": 12208,
@@ -246,6 +246,10 @@
       "size": 16395,
       "sha256": "9b7afa49ea0e09038eff4859a1fe8d407322eb3f0e6893ae104089cb9e1cf4d3"
     },
+    "data/live/minute/20261203/000530.json": {
+      "size": 18337,
+      "sha256": "bdfed601e27efe5a25816ef9963d7da82d2df760d27c8dc87387158f985e36ba"
+    },
     "data/live/minute/20261203/000716.json": {
       "size": 17300,
       "sha256": "783e783026237086cd4014dd04fd1d817402d026d0dc5f396575a8d8d4ffceb5"
@@ -304,7 +308,7 @@
     },
     "data/pool-cache.json": {
       "size": 236933,
-      "sha256": "84eefccbbe77989abb16c078f0944d3060d7cb53bd0753be541e43a919e6519e"
+      "sha256": "d83d905d522279d3b7a68fbd74af80013a5bd23df35ffc5b3e87f179c771d218"
     },
     "data/sentiment-history.json": {
       "size": 12738,
@@ -1307,12 +1311,12 @@
       "sha256": "0c1f1a1636e7617c92c06d72c3cb5333e7c07af3fa21308de16f22b73a9cc7f7"
     },
     "index.html": {
-      "size": 24874,
-      "sha256": "7cac5e351b07922df293246db59321120f161be55433b71df84c19c26ddb43ca"
+      "size": 25258,
+      "sha256": "be9fb97fd7e050595a0383d3cfb1505a9968b95817fb0519f052d73d4595ffb3"
     },
     "js/app.js": {
-      "size": 278262,
-      "sha256": "b716b4b25e2058c6b761da60e0d1f0737b5927ba84900cf51ebb4bd8b6557f23"
+      "size": 281328,
+      "sha256": "784ac5133be25531364b080a1b274ea17b62b1fdcb3baabc4c9701d2d74fc26b"
     },
     "js/auction.js": {
       "size": 54077,
@@ -1450,6 +1454,18 @@
       "size": 242745,
       "sha256": "02de159881d2cda59f960bc59905b861689a5260d419e1ca66d937dba4d9c084"
     },
+    "myhold3.png": {
+      "size": 188921,
+      "sha256": "f74d43272ba62e5f3e5655ce09582acc74184a271bfd3a644e519a72e1fff24c"
+    },
+    "pf132.png": {
+      "size": 237627,
+      "sha256": "e26d521e39a55d50682a558ae7edea0588e9def5c67dfa7a09ea149d4bbba8cd"
+    },
+    "pf133.png": {
+      "size": 170833,
+      "sha256": "48692090b96e2eea4c7d06be2973d8ff85ac1dd0cbccad40a47c2d674ee1cc63"
+    },
     "replay_today.bat": {
       "size": 702,
       "sha256": "19a7a0e2a07c7ff5b598297d28202fdcda3d6610eb53fdd6975c62494599a6fc"
@@ -1579,8 +1595,8 @@
       "sha256": "8399a64dac5e023a61f54789c11623f523aa91e80739bf88780d1c51b263fd88"
     },
     "server/tdx_bridge.py": {
-      "size": 125948,
-      "sha256": "323ed6e87461fd620008a65278fd50210161977d99448f3216159fa78383f6b6"
+      "size": 131119,
+      "sha256": "4d0a81063ae8bdde55a875b283106587034b62a1d1f2f0655deb53150460b75a"
     },
     "server/test_auction.js": {
       "size": 7513,
@@ -1835,8 +1851,8 @@
       "sha256": "aa169c5c969a97d810f37ff0bc8f19168996e32acb19c16ee0bb55ce11373193"
     },
     "文档/CHANGELOG.md": {
-      "size": 94872,
-      "sha256": "222dfac552a01fc1ac2fb213fa8b8cc3db3772c26a0e1a9845d09ce944283505"
+      "size": 95971,
+      "sha256": "12cf837ee3c63615384f694e7c1f875737f450fe9f39d11bb79affab91c346af"
     },
     "文档/R35卖点体系本机验证.md": {
       "size": 5538,

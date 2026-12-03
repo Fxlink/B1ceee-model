@@ -23,6 +23,7 @@
         <summary><span class="ni">⋯</span> 更多</summary>
         <div class="nav-more-body">
           <div class="nav-item" data-view="lesson"><span class="ni">📚</span> 战法学习</div>
+          <div class="nav-item" data-view="portfolio"><span class="ni">📒</span> 持仓操作解析</div>
           <div class="nav-item" data-view="publish"><span class="ni">📣</span> 复盘发布</div>
         </div>
       </details>
@@ -71,22 +72,6 @@
         </div>
       </div>
       <div id="fourAccounts"></div>
-
-      <!-- 我的持仓 · 盘中实时跟进 -->
-      <div class="my-hold-head">
-        <div>
-          <h3>我的持仓 · 盘中实时跟进</h3>
-          <p>只放你自己真实买入的票：盘中每 30 秒重算一次，给补仓 / 做T / 减半 / 清仓的具体价位；确认清仓后才从这张表移除</p>
-        </div>
-        <div class="head-actions">
-          <span id="myHoldTime" class="pool-time">—</span>
-          <button id="addHoldingBtn" class="primary-btn">+ 录入我的持仓</button>
-        </div>
-      </div>
-      <div id="stageHoldTip" class="stage-hold-tip"></div>
-      <div id="portfolioSummary" class="portfolio-summary"></div>
-      <div id="portfolioList" class="portfolio-list"></div>
-
       <div class="disclaimer-full">⚠ 模拟交易仅用规则化计算推演战法有效性，不构成投资建议、不承诺收益，也不代表真实资金可取得同样结果。买卖判定与实际盘口存在差异。</div>
     </section>
 
@@ -296,6 +281,21 @@
     <section id="view-tailboard" class="view">
       <div id="tailTop"></div>
       <div id="tailBody"></div>
+    </section>
+
+    <!-- 持仓操作解析：只管手动录入的真实持仓，盘中实时跟进 -->
+    <section id="view-portfolio" class="view">
+      <div class="section-head">
+        <div><h2>持仓操作解析</h2><p>只放你自己真实买入的票：盘中每 30 秒重算一次，按胜率给补仓 / 做T / 减半 / 清仓的具体价位；确认清仓后才移除</p></div>
+        <div class="head-actions">
+          <span id="myHoldTime" class="pool-time">—</span>
+          <button id="addHoldingBtn" class="primary-btn">+ 录入我的持仓</button>
+        </div>
+      </div>
+      <div id="stageHoldTip" class="stage-hold-tip"></div>
+      <div id="portfolioSummary" class="portfolio-summary"></div>
+      <div id="portfolioList" class="portfolio-list"></div>
+      <div class="disclaimer-full">⚠ 操作建议为规则化计算结果，不构成投资建议、不承诺收益。请结合自身风险承受能力独立决策；实盘前请在通达信中复核行情与盘口。</div>
     </section>
 
     <!-- 自选股 -->
