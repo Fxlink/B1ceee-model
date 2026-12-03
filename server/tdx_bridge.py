@@ -142,6 +142,85 @@ def fetch_kline(code, setcode=None, n=120):
     return []
 
 
+# ---------- 昨日成交额补齐（2026-12-03） ----------
+# 背景：东财涨停池偶发缺 amount、同花顺涨停池 amount 本身为 null，
+# 前端只能把这票判成「缺昨日成交额，硬门槛无法确认」。这里按代码回补日K成交额：
+# 东财 push2his（精确，元）→ 腾讯日K估算（volume×close，标记 estimated）→ 落盘缓存。
+AMOUNT_CACHE_DIR = os.path.join(ROOT, 'data', '_bt_cache', 'amount')
+
+
+def _amount_cache_path(date):
+    return os.path.join(AMOUNT_CACHE_DIR, '%s.json' % date)
+
+
+def _load_amount_cache(date):
+    try:
+        with open(_amount_cache_path(date), 'r', encoding='utf-8') as f:
+            obj = json.load(f)
+        return obj if isinstance(obj, dict) else {}
+    except Exception:
+        return {}
+
+
+def _em_kline_amount(code, date):
+    """东财日K：返回该交易日成交额（元）。klines 字段序：date,open,close,high,low,vol,amount,..."""
+    secid = ('1.' if code.startswith('6') else '0.') + code
+    url = ('https://push2his.eastmoney.com/api/qt/stock/kline/get?'
+           'secid=%s&fields1=f1,f2,f3,f4,f5&fields2=f51,f52,f53,f54,f55,f56,f57,f58'
+           '&klt=101&fqt=1&end=%s&lmt=6' % (secid, date))
+    try:
+        j = _em_fetch(url, tries=2)
+        for row in reversed(((j.get('data') or {}).get('klines') or [])):
+            p = str(row).split(',')
+            if len(p) >= 7 and p[0].replace('-', '') == str(date):
+                amt = float(p[6])
+                if amt > 0:
+                    return {'amount': amt, 'src': 'em'}
+    except Exception:
+        pass
+    return None
+
+
+def _tencent_kline_amount(code, date):
+    try:
+        rows = fetch_kline(code, None, 8) or []
+        for r in reversed(rows):
+            if str(r.get('date', '')).replace('-', '') == str(date):
+                amt = float(r.get('amount') or 0)
+                if amt > 0:
+                    return {'amount': amt, 'src': 'tx_est'}
+    except Exception:
+        pass
+    return None
+
+
+def fill_yesterday_amounts(codes, date):
+    """给缺失昨日成交额的代码补数（并行 + 当日缓存，只增不改）。"""
+    codes = [c for c in dict.fromkeys(codes or []) if c]
+    if not codes:
+        return {}
+    cache = _load_amount_cache(date)
+    todo = [c for c in codes if not (cache.get(c) or {}).get('amount')]
+
+    def one(c):
+        got = _em_kline_amount(c, date) or _tencent_kline_amount(c, date)
+        return c, got
+
+    if todo:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=8) as ex:
+            for c, got in ex.map(one, todo):
+                if got:
+                    cache[c] = got
+        try:
+            os.makedirs(AMOUNT_CACHE_DIR, exist_ok=True)
+            with open(_amount_cache_path(date), 'w', encoding='utf-8') as f:
+                json.dump(cache, f, ensure_ascii=False)
+        except Exception:
+            pass
+    return {c: cache[c] for c in codes if (cache.get(c) or {}).get('amount')}
+
+
 # ---------- 通达信自选股联动 ----------
 
 _TDX_RUN_CACHE = {'time': 0.0, 'value': False}
@@ -954,10 +1033,19 @@ def _index_dates(days=16):
 def resolve_auction_dates(now=None):
     """(base_date, auction_date)
     base_date：'昨日身份'的基准日＝最近一个已收盘交易日；
-    auction_date：竞价数据所属日。盘中＝今天；收盘后＝今天（用于复盘演练）。"""
+    auction_date：竞价数据所属日。盘中＝今天；收盘后＝今天（用于复盘演练）。
+
+    2026-12-03 修：原实现只要「今天已出现在指数日K里」就把 base 换成今天，
+    但盘中今天的涨停池根本还没形成（东财返回空），于是 9:30 一过推荐名单整体消失
+    ——用户看到的「9:25 有、现在没有」有一半是这个原因。盘中必须固定用昨日基准。"""
     t = now or time.localtime()
     today = time.strftime('%Y%m%d', t)
     ds = _index_dates() or []
+    hm = t.tm_hour * 100 + t.tm_min
+    # 收盘（15:00）前：昨日身份只能是「今天以前」的最近交易日，绝不能取今天
+    if t.tm_wday < 5 and hm < 1500:
+        prev = [d for d in ds if d < today]
+        return (prev[-1] if prev else today), today
     if today in ds:
         return today, today
     prev = [d for d in ds if d < today]
@@ -1290,7 +1378,9 @@ def papersim_save(date, payload):
 
 # ---------- 真实持仓（服务端持久化：AI 可按天更新，不再只躺在浏览器 localStorage） ----------
 HOLDINGS_FILE = os.path.join(LIVE_DIR, 'holdings.json')
-_HOLDING_FIELDS = ('code', 'name', 'quantity', 'cost', 'stop', 'grade', 'addedAt', 'note')
+_HOLDING_FIELDS = ('code', 'name', 'quantity', 'cost', 'stop', 'grade', 'addedAt', 'note',
+                   'strategy', 'buyPrice', 'buyAt', 'planStop', 'planSellDay', 'planNote',
+                   'status', 'closePrice', 'closeAt')
 _CODE_RE = re.compile(r'^\d{6}$')
 
 
@@ -1432,7 +1522,7 @@ def collector_watchdog():
             pass
 
 
-def build_auction(extra_codes=None):
+def _build_auction_raw(extra_codes=None):
     """聚合 9:25 竞价快照 + 昨日身份，供前端竞价引擎打分。
 
     池子来源：昨日涨停池（接力）、昨日炸板池（弱转强）、自选/持仓（人工关注）。
@@ -1484,6 +1574,20 @@ def build_auction(extra_codes=None):
             sector_count[s] = sector_count.get(s, 0) + 1
 
     codes = list(universe.keys())
+    # 昨日成交额补齐（2026-12-03）：涨停池缺 amount 时按代码回补，东财日K精确值优先
+    _miss_amt = [c for c, x in universe.items() if not (x.get('amount') or 0)]
+    if _miss_amt:
+        _got = fill_yesterday_amounts(_miss_amt, base)
+        for c, info in _got.items():
+            if c in universe and not (universe[c].get('amount') or 0):
+                universe[c]['amount'] = info['amount']
+                universe[c]['amountSrc'] = info.get('src')
+        _still = len([c for c in _miss_amt if not (universe[c].get('amount') or 0)])
+        warnings.append('昨日成交额回补：%d 只缺，补到 %d 只%s' % (
+            len(_miss_amt), len(_got), '，仍缺 %d 只' % _still if _still else ''))
+    if not codes:
+        warnings.append('池子为空，无法取价')
+
     quotes = {}
     for i in range(0, len(codes), 60):
         chunk = codes[i:i + 60]
@@ -1572,6 +1676,7 @@ def build_auction(extra_codes=None):
             'ystatus': y.get('ystatus'),
             'lbc': y.get('lbc') or 0,
             'sealFund': y.get('sealFund'), 'amount': y.get('amount'),
+            'amountSrc': y.get('amountSrc'),
             'breakCount': y.get('breakCount') or 0,
             'firstTime': y.get('firstTime'),
             'sector': y.get('sector'),
@@ -1623,6 +1728,70 @@ def build_auction(extra_codes=None):
         'stale': bool(items) and all(x['stale'] for x in items),
         'source': '腾讯行情竞价快照 + 东财涨停/炸板池（基准日 %s）' % base,
     }
+
+
+# ---------- 9:25 竞价快照冻结（2026-12-03） ----------
+# 问题：9:25 看到的名单与盘中/收盘后再看不同。
+# 原因：9:25~9:30 走实时快照（量价=竞价量价）；9:30 之后转复盘模式，
+# 用「09:30 第一根分钟K」还原，这一根已经含 9:30~9:31 连续竞价成交，
+# 于是 gap/量能都变了，前端重算 picks 名单自然漂移；指数涨跌也在变。
+# 办法：当天第一次在 9:25 之后算出的完整结果落盘 data/live/auction-<auctionDate>.json，
+# 之后所有请求（含收盘后复盘、重启服务、换浏览器）一律读这份快照 —— 名单全天不变，
+# 竞价值/竞价量能也保持 9:25 的真实值。现价另由 /api/quotes 提供，不在这里。
+AUCTION_FREEZE_DIR = os.path.join(ROOT, 'data', 'live')
+
+
+def _auction_freeze_path(date):
+    return os.path.join(AUCTION_FREEZE_DIR, 'auction-%s.json' % date)
+
+
+def build_auction(extra_codes=None):
+    phase, _desc = market_phase()
+    base, auc_date = resolve_auction_dates()
+    path = _auction_freeze_path(auc_date)
+    frozen = None
+    if os.path.exists(path):
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                frozen = json.load(f)
+        except Exception:
+            frozen = None
+    if frozen and frozen.get('items'):
+        frozen['frozen'] = True
+        frozen['frozenAt'] = frozen.get('frozenAt') or time.strftime('%Y-%m-%d %H:%M:%S')
+        frozen['time'] = time.strftime('%Y-%m-%d %H:%M:%S')
+        ws = list(frozen.get('warnings') or [])
+        msg = '名单已锁定：沿用 %s 的竞价快照（当日固定版），盘中不再重算；现价请看实时报价' % frozen['frozenAt']
+        if msg not in ws:
+            ws.append(msg)
+        frozen['warnings'] = ws
+        return frozen
+
+    data = _build_auction_raw(extra_codes)
+    hm = int(time.strftime('%H%M'))
+    # 竞价量能只有在 9:25~9:30 抓才是真值；其余时段的量能来自全天/首根分钟，不能当竞价量用
+    in_auction_window = (phase == 'ready') and (925 <= hm < 930)
+    data['auctionValid'] = bool(in_auction_window)
+    if not in_auction_window:
+        ws = list(data.get('warnings') or [])
+        ws.append('竞价量能未在 9:25~9:30 抓到：本次量能仅作参考，不参与加减分')
+        data['warnings'] = ws
+
+    weekday_ok = time.localtime().tm_wday < 5
+    can_freeze = bool(data.get('items') and weekday_ok and hm >= 925 and
+                      phase not in ('pre', 'auction_open', 'auction_locked', 'holiday'))
+    if can_freeze:
+        data['frozen'] = True
+        data['frozenAt'] = time.strftime('%Y-%m-%d %H:%M:%S')
+        try:
+            os.makedirs(AUCTION_FREEZE_DIR, exist_ok=True)
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(data, f, ensure_ascii=False)
+        except Exception as e:
+            data.setdefault('warnings', []).append('锁定快照落盘失败：%s' % e)
+    else:
+        data['frozen'] = False
+    return data
 
 
 def fetch_watchdata(codes):
@@ -1834,6 +2003,131 @@ def fetch_lhb(code, date=None):
     }
 
 
+# ---------------- 板块主线（同花顺官方概念板块口径） ----------------
+# 口径与 研究/kb_sector_official.py 完全一致（回测 225 天验证过）：
+#   前20 = 涨停池按「连板高者优先、同板数首封早者优先」取 20
+#   主线确认 = 前20 内该板块 ≥5 只 且 全池成员 高(≥3板)/中(2板)/低(首板) 三层齐全
+# 只做展示与人工复核，不当开仓硬闸（三档回测均无正期望）。
+
+THS_POOL_DIR = os.path.join(ROOT, 'data', '_bt_cache', 'ths')
+THS_BLOCK_DIR = os.path.join(ROOT, 'data', '_bt_cache', 'ths_blocks')
+
+
+def _ths_block_fetch(date):
+    """实时取同花顺涨停板块榜（当日涨停家数前 20 的概念板块）。"""
+    import gzip
+    url = ('https://data.10jqka.com.cn/dataapi/limit_up/block_top'
+           '?page=1&limit=50&date=%s' % date)
+    req = Request(url, headers={
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/120.0 Safari/537.36'),
+        'Referer': 'https://data.10jqka.com.cn/',
+        'Accept-Encoding': 'gzip', 'Accept': '*/*'})
+    r = urlopen(req, timeout=20)
+    raw = r.read()
+    if r.headers.get('Content-Encoding') == 'gzip':
+        raw = gzip.decompress(raw)
+    j = json.loads(raw.decode('utf-8', 'ignore'))
+    if j.get('status_code') != 0:
+        raise ValueError('block_top 返回 status=%s' % j.get('status_code'))
+    out = []
+    for b in j.get('data') or []:
+        stocks = b.get('stock_list') or []
+        out.append({
+            'code': b.get('code'), 'name': b.get('name'), 'change': b.get('change'),
+            'lu': b.get('limit_up_num') or 0, 'ccb': b.get('continuous_plate_num') or 0,
+            'high': b.get('high') or '', 'days': b.get('days') or 0,
+            'codes': [str(x.get('code')) for x in stocks],
+            'lbcs': {str(x.get('code')): (x.get('continue_num') or 1) for x in stocks},
+        })
+    return out
+
+
+def _ths_blocks(date):
+    """先读缓存，没有就实时抓一份并落盘（同一交易日只抓一次）。"""
+    path = os.path.join(THS_BLOCK_DIR, date + '.json')
+    if os.path.exists(path):
+        try:
+            with open(path, encoding='utf-8') as f:
+                rec = json.load(f)
+            if rec:
+                return rec
+        except Exception:
+            pass
+    rec = _ths_block_fetch(date)
+    try:
+        os.makedirs(THS_BLOCK_DIR, exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(rec, f, ensure_ascii=False)
+    except Exception:
+        pass
+    return rec
+
+
+def _ths_pool(date):
+    """涨停池：优先用本地同花顺缓存，缺了才走东财接口。"""
+    path = os.path.join(THS_POOL_DIR, date + '.json')
+    if os.path.exists(path):
+        try:
+            with open(path, encoding='utf-8') as f:
+                rec = json.load(f)
+            if rec:
+                return rec
+        except Exception:
+            pass
+    return (fetch_zt_pool(date).get('items') or [])
+
+
+def build_block_main(date=None, warnings=None):
+    """判读当日板块主线，字段直接给前端四页签用。"""
+    warn = warnings if warnings is not None else []
+    date = date or resolve_auction_dates()[0]
+    pool = _ths_pool(date)
+    if not pool:
+        return {'ok': False, 'date': date, 'error': '涨停池为空（%s）' % date}
+    blocks = _ths_blocks(date)
+
+    top = sorted(pool, key=lambda x: (-(x.get('lbc') or 1), x.get('firstTime') or '99:99:99'))[:20]
+    top_codes = set(str(x['code']) for x in top)
+    top_map = {str(x['code']): x for x in top}
+
+    def ladder(lbcs):
+        tiers = set()
+        for n in lbcs:
+            tiers.add('低' if n == 1 else ('中' if n == 2 else '高'))
+        return {'max': max(lbcs) if lbcs else 0,
+                'label': ''.join(x for x in ('高', '中', '低') if x in tiers),
+                'full': {'低', '中', '高'} <= tiers}
+
+    cands = []
+    for b in blocks:
+        codes = [str(c) for c in (b.get('codes') or []) if str(c) in top_codes]
+        if len(codes) < 5:
+            continue
+        lad = ladder([(b.get('lbcs') or {}).get(c, 1) for c in (b.get('codes') or [])])
+        cands.append({
+            'name': b.get('name'), 'code': b.get('code'), 'lu': b.get('lu') or 0,
+            'ccb': b.get('ccb') or 0, 'high': b.get('high') or '', 'change': b.get('change'),
+            'topN': len(codes), 'ladder': lad['label'], 'full': lad['full'], 'maxBoard': lad['max'],
+            'members': [{'code': c, 'name': (top_map[c] or {}).get('name'),
+                         'lbc': (top_map[c] or {}).get('lbc') or 1} for c in codes],
+        })
+    cands.sort(key=lambda c: (-c['topN'], -c['lu'], -(c['change'] or 0)))
+    main = next((c for c in cands if c['full']), None)
+    status = 'mainline_ok' if main else ('mainline_weak' if cands else 'no_mainline')
+
+    # 板块热度榜（按官方涨停家数，供页面“同花顺口径”一行展示）
+    heat = [{'name': b.get('name'), 'lu': b.get('lu') or 0, 'ccb': b.get('ccb') or 0,
+             'high': b.get('high') or ''} for b in blocks[:5]]
+    return {
+        'ok': True, 'date': date, 'source': 'ths:block_top(官方概念板块)',
+        'zt': len(pool), 'status': status,
+        'mainline': main, 'weak': (cands[0] if (cands and not main) else None),
+        'cands': cands[:5], 'heat': heat,
+        'warnings': warn,
+    }
+
+
 class SinglePortServer(ThreadingHTTPServer):
     """同一个端口只允许一个服务实例。
 
@@ -1998,6 +2292,15 @@ class Handler(BaseHTTPRequestHandler):
                 self._send({'ok': True, 'data': build_auction(extra)})
             except Exception as e:
                 self._send({'ok': False, 'error': str(e)})
+
+        elif path == '/api/blocks':
+            # 板块主线判读（同花顺官方概念板块口径）：?date=YYYYMMDD 可指定，默认最近已收盘交易日
+            d = (q.get('date', [''])[0] or '').strip()
+            try:
+                r = build_block_main(d or None)
+                self._send(r)
+            except Exception as e:
+                self._send({'ok': False, 'error': '板块判读失败：%s' % e})
 
         elif path == '/api/quotes':
             # ?codes=300308,300502  或  不传=快照全部

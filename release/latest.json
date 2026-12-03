@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "1.14.24",
-  "package": "xiaobing-v1.14.24.zip",
-  "package_sha256": "449ea271abdcacbb720fdadb6e75e7d3253e4e0a2661b3a196d77ec23f492492",
-  "published_at": "2026-12-02T16:24:36",
-  "note": "三套单战法模块 + 四页签（v1.14.24）"
+  "version": "1.14.26",
+  "package": "xiaobing-v1.14.26.zip",
+  "package_sha256": "169815c7495e5775bf68fc07e5e92357aa3f76decc641f7d98a14fb348cea8d2",
+  "published_at": "2026-12-03T12:05:04",
+  "note": "9:25 名单锁单 + 昨日成交额回补 + 竞价量能口径 + 持仓跟踪（v1.14.26）"
 }
