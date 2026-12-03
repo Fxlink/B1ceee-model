@@ -2,9 +2,9 @@
   "product": "小冰模型",
   "version": "1.14.29",
   "package": "xiaobing-v1.14.29.zip",
-  "package_sha256": "867a96b2c326824f9720e3b1d7e55224053aa307917881d3417609b15e4c5fca",
-  "built_at": "2026-12-03T16:44:36",
-  "file_count": 534,
+  "package_sha256": "4c5bdf02d280b317f0d7d75744e8c914fa959183024694b63289da7edc0b0103",
+  "built_at": "2026-12-03T16:56:34",
+  "file_count": 535,
   "files": {
     ".github/workflows/release.yml": {
       "size": 2505,
@@ -232,7 +232,7 @@
     },
     "data/live/auto-track/20261203.json": {
       "size": 3960,
-      "sha256": "fd794c5fa5c412abe22e222c7e55891859d6c1b94729c389c65d9664ff5e9e5a"
+      "sha256": "cf77d52f0a6940c435d23d0a16d48421f8e9b3b497815c41cb011eff989950bd"
     },
     "data/live/holdings.json": {
       "size": 722,
@@ -264,7 +264,7 @@
     },
     "data/live/morning/2026-12-03.json": {
       "size": 7013,
-      "sha256": "571e224b0d17f9cf7c64f207c211a5d0cecfc0f43249c99135a4496e94a9c5a0"
+      "sha256": "7097ce06770697ddaf8347e2182e2325897c5d3b22beb4befeea615272982986"
     },
     "data/live/papersim.jsonl": {
       "size": 544329,
@@ -300,7 +300,7 @@
     },
     "data/pool-cache.json": {
       "size": 236933,
-      "sha256": "06a1aca71c4d29d59a575c0859cd2dd31642d116ddf4a1b3d299380771f07dda"
+      "sha256": "d2a582ca7398762e66f8ae64f1ce9645116e47cb38125cd11ab4aa510ed46b5c"
     },
     "data/sentiment-history.json": {
       "size": 12738,
@@ -1438,6 +1438,10 @@
       "size": 6012,
       "sha256": "a365c3baedf1391865170de34fe52c1cb6f1a2a18c6764891424def543302b06"
     },
+    "replay_today.bat": {
+      "size": 702,
+      "sha256": "19a7a0e2a07c7ff5b598297d28202fdcda3d6610eb53fdd6975c62494599a6fc"
+    },
     "server/auto_track_once.js": {
       "size": 16465,
       "sha256": "235327aa5d23ac8400ef0b6af4212e675bc7ba0dfc8e45b9bfea142463abaafa"
@@ -1819,8 +1823,8 @@
       "sha256": "aa169c5c969a97d810f37ff0bc8f19168996e32acb19c16ee0bb55ce11373193"
     },
     "文档/CHANGELOG.md": {
-      "size": 92020,
-      "sha256": "c733159c6a9e27e925e1e9514693fd467c2008732a3ee6995159ee88ee465b46"
+      "size": 92177,
+      "sha256": "94797bc7656f8b4da5f6b7bf66bb4bf1e14fcbf0a5ac31a84507d6b043404bd9"
     },
     "文档/R35卖点体系本机验证.md": {
       "size": 5538,
