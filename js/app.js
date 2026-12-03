@@ -1143,7 +1143,7 @@ function stratMarketState(res) {
 function renderStrategyTabs() {
   const bar = document.getElementById('todayTabs');
   if (!bar) return;
-  const key = state.todayTab || 'fusion';
+  const key = state.todayTab || (function () { try { const u = new URLSearchParams(location.search).get('ttab'); return (u === 'zhuangzhu' || u === 'zqnvwang' || u === 'lxs' || u === 'fusion') ? u : ''; } catch (e) { return ''; } })() || 'fusion';
   bar.onclick = ev => {
     const b = ev.target && ev.target.closest ? ev.target.closest('[data-ttab]') : null;
     if (!b) return;
@@ -1159,6 +1159,8 @@ function renderStrategyTabs() {
   const res = state.today.result;
   if (res && !state.today.blocks && !state.today.blocksLoading && typeof loadBlocks === 'function') loadBlocks();
   const picks = res ? (res.picks || []).concat(res.watch || []) : [];
+  // 三套单战法按本人教材从当日全池自己挑（v1.14.27），不沿用我这边的筛后池
+  const pool = res ? ((res.all && res.all.length) ? res.all : picks) : [];
   const mkEarly = stratMarketState(res);
   // 梯队空档按「全市场连板梯队」算，不能只看推荐名单 —— 只看名单会把没进推荐的档位算成断档，
   // 导致所有票被 teamGap 误杀（v1.14.25 修正）。
@@ -1229,8 +1231,8 @@ function renderStrategyTabs() {
     zhuangzhu: [
       { h: '① 数据与时点', p: '池子＝昨日涨停池 + 昨日炸板池 + 自选/持仓；时点＝9:25 竞价快照。只认 9:20–9:25 不可撤单段，量价才是真实意图。' },
       { h: '② 账户铁律', p: '主板（60/00 开头）、T+1、一字/秒板买不进（一字硬板封死，排单也成交不了）。' },
-      { h: '③ 硬否决（1239 笔回测确认方向为负）', p: '成交额 <5 亿（−1.37%，t=−3.14）、成交额 >20 亿（−1.19%，t=−3.33）、连板梯队空 ≥2 档（−1.20%，t=−3.22）、换手 ≥30%（−3.79%）、流通市值 ≤35 亿（−2.78%）。任一命中即不出推荐。' },
-      { h: '④ 本门口径（庄主教材原文）', p: '竞价高开 3–5% 才接：超 5% 空间不够、容易冲高回落；不足 3% 资金不认可。昨日涨停且不做 ≥4 板（物极必反、高位板溢价不足即断板）。强者恒强——同条件下连板高者优先，开板换过手加分。' },
+      { h: '③ 本门口径（庄主教材原文）', p: '竞价高开 3–5% 才接：超 5% 空间不够、容易冲高回落；不足 3% 资金不认可。昨日涨停且不做 ≥4 板（物极必反、高位板溢价不足即断板）。强者恒强——同条件下连板高者优先，开板换过手加分。' },
+      { h: '④ 不再套的账户线', p: '庄主本人不按成交额带/梯队空/换手/市值这些账户安全线选票，本门已全部去掉；只保留主板、T+1、一字/秒板买不到这类硬约束（买不到就不算他的票）。' },
       { h: '⑤ 板块主线', p: '主线＝前 20 涨停强度榜里占 ≥5 只，且该板块全池成员高（≥3 板）/中（2 板）/低（首板）三层齐全。板块名取同花顺官方概念板块，与 App 一致。' },
       { h: '⑥ 交易计划', p: '9:30 开盘价买入，单票 3 成仓；止损＝收盘确认跌破买入日最低价，次日开盘无条件走；D2 收盘卖出。' },
       { h: '⑦ 出处', p: '《集合竞价》《短线市场三大定律》《龙头板块如何形成》《龙头低吸战法》《建立属于你的交易系统》。' }
@@ -1239,14 +1241,14 @@ function renderStrategyTabs() {
       { h: '① 第一道闸：周期阶段', p: '退潮期「任何模式都失效，最好的方式是空仓」；余温期「整个阶段全部舍弃，一股都不碰」；切割期「等不到真风雨不出手」；冰点期「不动手，只记笔记」。只有运化攻击（3 成试错）与确认攻击（5–7 成）允许出手。' },
       { h: '② 只打领涨', p: '当日连板最高者为领涨；一个不死不找下一个，昨日领涨＝今日领涨。跟风票一律不做。' },
       { h: '③ 示弱即走', p: '「九死处理比一生更重要」——领涨一旦示弱立刻离场，不等反弹、不扛单。' },
-      { h: '④ 不看的与仍生效的', p: '本门不看竞价高开幅度、不把成交额带当加分项；但账户铁律（主板/T+1/一字买不到）与五项硬否决（成交额出带、梯队空 ≥2、换手 ≥30%、市值 ≤35 亿、2 板）照旧生效——这是账户安全线，不是选股风格。' },
+      { h: '④ 不看的与仍生效的', p: '本门不看竞价高开幅度、不看成交额带、也不套梯队/换手/市值这些账户安全线（那是我的线，不是她的）；只保留主板/T+1/一字买不到这类硬约束。' },
       { h: '⑤ 交易计划', p: '9:30 开盘价买入；仓位按阶段给（运化 30%、确认 70%）；D2 收盘卖或示弱即走。' },
       { h: '⑥ 出处', p: '《周期体系》《确认攻击的识别与把握》《余温与孕化阶段的识别与应对》《自然之力仓随势动》。' }
     ],
     lxs: [
       { h: '① 主轨：首板 1 进 2', p: '只做昨日首板（1 板）→ 今日 1 进 2；2 板、3 板不做（2 进 3 回测 −1.97%，t=−2.76）。' },
       { h: '② 强中强支路', p: '≥4 板只列「强中强」支路，只提示、不主买——给的是观察名单，不是买入指令。' },
-      { h: '③ 量能与市值', p: '成交额 5–20 亿（<5 亿 −1.37%、>20 亿 −1.19%）、流通市值 >35 亿；换手 ≥30% 与梯队空 ≥2 档同样否决。' },
+      { h: '③ 量能与市值（教材原文）', p: '成交额 5–20 亿、流通市值 >35 亿——这两条是龙行刺书里的，保留。换手 ≥30%、梯队空 ≥2 档、2 板这些是我的账户安全线，本门已去掉。' },
       { h: '④ 审美三滤（R34）', p: '辨识度 / 题材级别 / 形态美感没有量化数据项，只提示不拦门槛——满足加分，不满足不否决。' },
       { h: '⑤ 交易计划', p: '9:30 开盘价买入；固定 4% 止损，次日开盘无条件走（不扛单）；D2 收盘卖出。' },
       { h: '⑥ 出处', p: '《1期05课 龙头的本质》《1期07课 如何选股做好次日推演》《1期09课 正确的大局观推演》《2期01课 体系的总结》《龙虎榜游资掘金·佛山低位首板》。' }
@@ -1257,7 +1259,7 @@ function renderStrategyTabs() {
     const host = document.getElementById('ttab-' + m.k);
     if (!host) return;
     if (!m.eng) { host.innerHTML = '<div class="strat-empty">模块未加载</div>'; return; }
-    const r = m.eng.pick(picks, ctx);
+    const r = m.eng.pick(pool, ctx);
     const main = r.main;
     const raw = main ? (rawByCode[String(main.code)] || {}) : null;
 
@@ -1571,8 +1573,13 @@ function renderTrackPanel() {
   if (!AUTO.at && !AUTO.loading) AUTO.load();
   const rows = AUTO.active();
   const hist = AUTO.history || [];
-  const time = AUTO.updatedAt ? String(AUTO.updatedAt).replace('T', ' ').slice(0, 19) : '等待服务端 9:24 自动抓取';
-  const head = `<div class="track-head"><b>自动跟踪</b><em>推荐即视为已买 · 四套分开记 · 固定 1 手 · 成本=当日开盘价 · 到 D2 收盘自动结算</em></div>
+  const time = AUTO.updatedAt ? (function () {
+    const d = new Date(AUTO.updatedAt);
+    if (isNaN(d.getTime())) return String(AUTO.updatedAt).replace('T', ' ').slice(0, 19);
+    const p = n => (n < 10 ? '0' : '') + n;
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  })() : '等待服务端 9:24 自动抓取';
+  const head = `<div class="track-head"><b>自动跟踪</b><em>推荐即视为已买 · 四套分开记 · 每人 10 万按战法仓位 · 成本=当日开盘价 · 卖出各按本人教材盘中触发</em></div>
     <div class="track-sub">无需任何操作。服务端 9:24 起自己抓竞价，9:25 后第一份即锁定；前端只展示。更新时间：${stratEsc(time)}</div>`;
   const empty = `<div class="track-empty">今天还没有自动记录（9:25 前为空）。到点后服务端会自动抓取，刷新即可看到。</div>`;
   const table = rows.length ? `
@@ -1617,7 +1624,7 @@ function renderTrackPanel() {
       </table>
     </details>` : '';
   host.innerHTML = `<div class="track-box">${head}${table}${histBox}
-    <div class="track-note">口径：哪套战法出主买就记哪套，同一只被多套推荐会并列多条并标「共振」；1 手只为看方向，不代表你的真实仓位。${AUTO.err ? '<span class="track-err">' + stratEsc(AUTO.err) + '</span>' : ''}</div></div>`;
+    <div class="track-note">口径：哪套战法出主买就记哪套，同一只被多套推荐会并列多条并标「共振」；按各自 10 万本金与战法仓位折算股数，卖出按本人教材盘中触发。${AUTO.err ? '<span class="track-err">' + stratEsc(AUTO.err) + '</span>' : ''}</div></div>`;
 }
 
 /**
@@ -5005,13 +5012,14 @@ function renderFourAccounts() {
     <details class="track-hist" open>
       <summary>已结算（${closed.length} 笔）</summary>
       <table class="track-table">
-        <thead><tr><th>日期</th><th>名称</th><th>买价</th><th>卖价</th><th>盈亏</th></tr></thead>
+        <thead><tr><th>日期</th><th>名称</th><th>买价</th><th>卖价</th><th>盈亏</th><th>卖出原因</th></tr></thead>
         <tbody>${closed.map(r => `<tr>
           <td>${String(r.date || '').slice(4, 6)}-${String(r.date || '').slice(6, 8)}</td>
           <td><b>${stratEsc(r.name)}</b> <em>${stratEsc(r.code)}</em></td>
           <td>${r.buyPrice == null ? '—' : Number(r.buyPrice).toFixed(2)}</td>
           <td>${r.closePrice == null ? '—' : Number(r.closePrice).toFixed(2)}</td>
           <td class="${(r.pnlPct || 0) > 0 ? 'up' : 'dn'}">${r.pnlPct == null ? '—' : (r.pnlPct > 0 ? '+' : '') + Number(r.pnlPct).toFixed(1) + '%'}</td>
+          <td class="track-adv">${stratEsc(r.closeReason || '—')}</td>
         </tr>`).join('')}</tbody>
       </table>
     </details>` : '';
@@ -5031,7 +5039,7 @@ function renderFourAccounts() {
         </div>
         ${holdings}
         ${closedBox}
-        <div class="track-note">口径：推荐即视为按开盘价买入；每人 10 万、按该战法仓位折算股数（最小 1 手）；D2 收盘卖出并结算。胜率＝盈利笔数/已结算笔数。</div>
+        <div class="track-note">口径：推荐即视为按开盘价买入；每人 10 万、按该战法仓位折算股数（最小 1 手）。卖出各按本人教材：龙行刺 4% 止损、次日开盘无条件走；庄主收盘确认破买入日最低价、次日开盘走；周期女王盘中跌破买入日最低价即走；小冰 D2 收盘。触发即结算，胜率＝盈利笔数/已结算笔数。</div>
       </div>
     </div>`;
   host.querySelectorAll('.fa-tab').forEach(b => b.onclick = () => {

@@ -96,13 +96,15 @@ async function main() {
   const { AUCTION, AO, ZZ, ZQ, LXS_ENG } = ENG;
   const result = AUCTION.build(data, { holdings: [] }, cycleRes);
   const { picks, ctx } = strategise(result, cycleRes);
+  // 三人按各自教材从「当日全池」自己挑，不沿用我这边的筛后池
+  const pool = (result && result.all && result.all.length) ? result.all : picks;
 
   const mains = [];
   try { (AO.build(result, { capital: 100000, maxOrders: 2 }).chosen || []).forEach(o => mains.push({ strategy: 'xiaobing', code: o.code, name: o.name, stop: o.stop, pct: 20, planText: '9:30 开盘价买入，T+1 次日收盘卖' })); } catch (e) { }
-  try { const r = ZZ.pick(picks, ctx); if (r.main) mains.push({ strategy: 'zhuangzhu', code: r.main.code, name: r.main.name, stop: numOf(r.main.plan && r.main.plan.stop), pct: 30, planText: (r.main.plan && r.main.plan.stop) || '' }); } catch (e) { }
-  try { const r = ZQ.pick(picks, ctx); if (r.main) mains.push({ strategy: 'zqnvwang', code: r.main.code, name: r.main.name, stop: null, pct: Number((r.main.plan && r.main.plan.positionPct) || 30), planText: '示弱即走，D2 收盘卖' }); } catch (e) { }
+  try { const r = ZZ.pick(pool, ctx); if (r.main) mains.push({ strategy: 'zhuangzhu', code: r.main.code, name: r.main.name, stop: numOf(r.main.plan && r.main.plan.stop), pct: 30, planText: (r.main.plan && r.main.plan.stop) || '' }); } catch (e) { }
+  try { const r = ZQ.pick(pool, ctx); if (r.main) mains.push({ strategy: 'zqnvwang', code: r.main.code, name: r.main.name, stop: null, pct: Number((r.main.plan && r.main.plan.positionPct) || 30), planText: '示弱即走，D2 收盘卖' }); } catch (e) { }
   try {
-    const r = LXS_ENG.pick(picks, ctx);
+    const r = LXS_ENG.pick(pool, ctx);
     if (r.main) mains.push({ strategy: 'lxs', code: r.main.code, name: r.main.name, stopPct: 4, pct: Number((r.main.plan && r.main.plan.positionPct) || 30), planText: '固定 4% 止损，次日开盘无条件走' });
   } catch (e) { }
 
@@ -129,6 +131,7 @@ async function main() {
       planSellDay: sellDayTxt, sellDate: sellDay,
       planText: m.planText || '',
       status: 'holding', source: 'auto',
+      buyDate: date, buyDayLow: null, weakDate: null, closeReason: null,
       createdAt: new Date().toISOString(), updatedAt: null,
       closePrice: null, closedAt: null, pnlPct: null, pnlAmount: null
     };
@@ -136,18 +139,24 @@ async function main() {
 
   const active = Object.keys(byId).map(k => byId[k]).filter(r => r.status !== 'closed');
 
-  // 成本：9:31 后取开盘价（一次批量报价）
-  const hm = Number(new Date().toTimeString().slice(0, 2) + new Date().toTimeString().slice(3, 5));
+  const today = new Date();
+  const todayYmd = '' + today.getFullYear() + pad(today.getMonth() + 1) + pad(today.getDate());
+  const todayHm = Number(pad(today.getHours()) + pad(today.getMinutes()));
+
+  // 报价：成本、最低价、以及按各自教材触发的卖出，都靠这一份
   let quotes = {};
-  if (active.length && hm >= 931) {
+  if (active.length) {
     try {
       const q = await getJSON('/api/quotes?codes=' + active.map(r => r.code).join(','));
       if (q.ok && q.data) quotes = q.data;
     } catch (e) { }
     active.forEach(r => {
       const x = quotes[r.code] || {};
-      const px = Number(x.open || 0) > 0 ? Number(x.open) : (Number(x.price) > 0 ? Number(x.price) : null);
-      if (px && !r.buyPrice) r.buyPrice = px;
+      const openPx = Number(x.open) > 0 ? Number(x.open) : null;
+      const lowPx = Number(x.low) > 0 ? Number(x.low) : null;
+      if (!r.buyDate) r.buyDate = date;
+      if (r.buyDayLow == null && lowPx) r.buyDayLow = lowPx;
+      if (openPx && !r.buyPrice && todayHm >= 930) r.buyPrice = openPx;
       if (r.buyPrice && (!r.sized || !r.positionPct)) {
         // 每人 10 万本金，按战法仓位下单（最小 1 手）
         const DEF = { xiaobing: 20, zhuangzhu: 30, zqnvwang: 30, lxs: 30 };
@@ -161,29 +170,62 @@ async function main() {
     });
   }
 
-  // 结算：到计划卖出日且已收盘（15:00 后）
-  const today = new Date();
-  const todayYmd = '' + today.getFullYear() + pad(today.getMonth() + 1) + pad(today.getDate());
-  const todayHm = Number(pad(today.getHours()) + pad(today.getMinutes()));
-  const needClose = active.filter(r => r.sellDate && todayYmd >= r.sellDate && todayHm >= 1500);
-  if (needClose.length) {
-    if (!Object.keys(quotes).length) {
-      try {
-        const q = await getJSON('/api/quotes?codes=' + needClose.map(r => r.code).join(','));
-        if (q.ok && q.data) quotes = q.data;
-      } catch (e) { }
-    }
-    needClose.forEach(r => {
-      const x = quotes[r.code] || {};
-      const px = Number(x.price) > 0 ? Number(x.price) : null;
-      if (!px) return;
-      r.status = 'closed';
-      r.closePrice = px;
-      r.closedAt = new Date().toISOString();
-      if (r.buyPrice) r.pnlPct = +(((px / r.buyPrice) - 1) * 100).toFixed(2);
-      if (r.buyPrice && r.qty) r.pnlAmount = +((px - r.buyPrice) * r.qty).toFixed(2);
-    });
+  function closeRec(r, px, why) {
+    r.status = 'closed';
+    r.closePrice = px;
+    r.closeReason = why;
+    r.closedAt = new Date().toISOString();
+    if (r.buyPrice) r.pnlPct = +(((px / r.buyPrice) - 1) * 100).toFixed(2);
+    if (r.buyPrice && r.qty) r.pnlAmount = +((px - r.buyPrice) * r.qty).toFixed(2);
   }
+
+  // 卖出：各按本人教材，盘中实时触发（服务端每 20~180 秒跑一次）
+  active.forEach(r => {
+    if (!r.buyPrice) return;
+    const x = quotes[r.code] || {};
+    const price = Number(x.price) > 0 ? Number(x.price) : null;
+    const openPx = Number(x.open) > 0 ? Number(x.open) : null;
+    const isLaterDay = r.buyDate && todayYmd > r.buyDate;
+
+    if (r.strategy === 'lxs') {
+      if (r.planStop && price && price <= r.planStop + 1e-6) {
+        closeRec(r, price, '盘中触及 4% 止损（固定止损，不扛单）');
+      } else if (r.sellDate && todayYmd >= r.sellDate && openPx && todayHm >= 930) {
+        closeRec(r, openPx, '次日开盘无条件走');
+      }
+      return;
+    }
+
+    if (r.strategy === 'zqnvwang') {
+      if (r.buyDayLow && price && isLaterDay && price < r.buyDayLow) {
+        closeRec(r, price, '跌破买入日最低价，示弱即走');
+      } else if (r.sellDate && todayYmd >= r.sellDate && todayHm >= 1500 && price) {
+        closeRec(r, price, 'D2 收盘卖');
+      }
+      return;
+    }
+
+    if (r.strategy === 'zhuangzhu') {
+      if (r.weakDate) {
+        if (todayYmd > r.weakDate && openPx && todayHm >= 930) closeRec(r, openPx, '收盘确认破买入日最低价，次日开盘走');
+        return;
+      }
+      if (isLaterDay && todayHm >= 1500 && price) {
+        if (r.buyDayLow && price < r.buyDayLow) {
+          r.weakDate = todayYmd;
+          r.closeReason = '收盘确认破买入日最低价（待次日开盘走）';
+        } else if (r.sellDate && todayYmd >= r.sellDate) {
+          closeRec(r, price, 'D2 收盘卖');
+        }
+      }
+      return;
+    }
+
+    // 小冰：D2 收盘结算
+    if (r.sellDate && todayYmd >= r.sellDate && todayHm >= 1500 && price) {
+      closeRec(r, price, 'D2 收盘卖');
+    }
+  });
 
   store.records = Object.keys(byId).map(k => byId[k]);
   store.updatedAt = new Date().toISOString();
