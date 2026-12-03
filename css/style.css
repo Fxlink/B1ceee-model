@@ -2231,3 +2231,21 @@ body.float-mode{font-size:12px;min-width:520px;min-height:420px}
 .ps-old{margin-top:6px}
 .ps-old summary{cursor:pointer;font-size:12px;color:#7b8499;padding:6px 2px}
 @media(max-width:1100px){.fa-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.fa-tabs{flex-wrap:wrap}.fa-tab{flex:1 1 50%}}
+
+/* ===== 我的持仓 · 盘中实时监控 ===== */
+.my-hold-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin: 22px 0 10px; padding-top: 18px; border-top: 1px solid var(--line); }
+.my-hold-head h3 { margin: 0 0 4px; font-size: 17px; }
+.my-hold-head p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.hc-actions .hc-clear { border-color: #d9534f; color: #d9534f; }
+.live-board { margin: 10px 0 4px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fbfcfd; }
+.lv-head { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 12px; font-size: 13px; font-weight: 600; background: #f4f6f8; border-bottom: 1px solid var(--line); }
+.lv-head small { font-weight: 400; color: var(--muted); font-size: 11px; }
+.lv-row { display: grid; grid-template-columns: 34px 1fr 96px 72px 74px; align-items: center; gap: 8px; padding: 7px 12px; border-bottom: 1px dashed var(--line); font-size: 12px; }
+.lv-row:last-of-type { border-bottom: 0; }
+.lv-id { color: var(--muted); font-weight: 600; }
+.lv-tr { color: #333; }
+.lv-px { font-weight: 600; color: #1f4e79; }
+.lv-sh { color: var(--muted); text-align: right; }
+.lv-hit { color: #fff; background: #d9534f; border-radius: 4px; padding: 1px 6px; font-size: 11px; text-align: center; }
+.lv-wait { color: var(--muted); font-size: 11px; text-align: center; }
+.lv-foot { padding: 8px 12px; font-size: 12px; color: #555; background: #fffbea; border-top: 1px solid var(--line); }
