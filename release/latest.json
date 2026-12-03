@@ -2,7 +2,7 @@
   "product": "小冰模型",
   "version": "1.14.29",
   "package": "xiaobing-v1.14.29.zip",
-  "package_sha256": "867a96b2c326824f9720e3b1d7e55224053aa307917881d3417609b15e4c5fca",
-  "published_at": "2026-12-03T16:44:36",
-  "note": "v1.14.29 盘中按各自教材买点实时触发，记录推荐时间与买入价；小冰买点数据化"
+  "package_sha256": "4c5bdf02d280b317f0d7d75744e8c914fa959183024694b63289da7edc0b0103",
+  "published_at": "2026-12-03T16:56:34",
+  "note": "v1.14.29 盘中触发+推荐时间+小冰买点数据化（含 replay_today.bat）"
 }
