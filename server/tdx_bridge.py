@@ -1459,6 +1459,120 @@ def minute_bars(code, date=None):
     return {'code': code, 'date': date, 'bars': bars}
 
 
+# ==================== 做T胜率统计（按历史分时回放） ====================
+def _t_bars(code, day):
+    f = os.path.join(MINUTE_DIR, day, str(code) + '.json')
+    try:
+        with open(f, 'r', encoding='utf-8') as fh:
+            j = json.load(fh)
+        bars = j.get('bars') or []
+        return bars if len(bars) >= 100 else []
+    except Exception:
+        return []
+
+
+def t_minute_days(code):
+    """这只票有完整分时的交易日列表（>=100 根）"""
+    out = []
+    try:
+        for d in sorted(os.listdir(MINUTE_DIR)):
+            if _t_bars(code, d):
+                out.append(d)
+    except Exception:
+        pass
+    return out
+
+
+def t_simulate_day(bars):
+    """在一日的分钟数据上回放三种做T口径，返回各自的当日收益（%）与是否做成"""
+    res = []
+    o = bars[0]['o']
+    close = bars[-1]['c']
+    pv = 0.0
+    vsum = 0.0
+    for b in bars:
+        pv += b['c'] * (b['v'] or 0)
+        vsum += (b['v'] or 0)
+    vwap = pv / vsum if vsum else o
+
+    # T1 高抛低吸（先卖后买）：开盘 +2% 先卖 1/3，回落 1.5% 接回
+    sell = o * 1.02
+    si = next((i for i, b in enumerate(bars) if b['h'] >= sell), -1)
+    if si >= 0:
+        bi = next((i for i in range(si + 1, len(bars)) if bars[i]['l'] <= sell * 0.985), -1)
+        buy = sell * 0.985 if bi >= 0 else close
+        res.append({'id': 'T1', 'name': '高抛低吸（先卖后买）', 'done': bi >= 0,
+                    'pct': round((sell - buy) / sell * 100, 2)})
+
+    # T2 低吸高抛（先买后卖）：开盘 -2% 先买 1/3，冲高 1.5% 卖出
+    buy2 = o * 0.98
+    bi2 = next((i for i, b in enumerate(bars) if b['l'] <= buy2), -1)
+    if bi2 >= 0:
+        si2 = next((i for i in range(bi2 + 1, len(bars)) if bars[i]['h'] >= buy2 * 1.015), -1)
+        sell2 = buy2 * 1.015 if si2 >= 0 else close
+        res.append({'id': 'T2', 'name': '低吸高抛（先买后卖）', 'done': si2 >= 0,
+                    'pct': round((sell2 - buy2) / buy2 * 100, 2)})
+
+    # T3 均价回归（先卖后买）：冲上均价 +2% 卖，回落到均价 -1% 接回
+    hi3 = vwap * 1.02
+    si3 = next((i for i, b in enumerate(bars) if b['h'] >= hi3), -1)
+    if si3 >= 0:
+        bi3 = next((i for i in range(si3 + 1, len(bars)) if bars[i]['l'] <= vwap * 0.99), -1)
+        buy3 = vwap * 0.99 if bi3 >= 0 else close
+        res.append({'id': 'T3', 'name': '均价回归（先卖后买）', 'done': bi3 >= 0,
+                    'pct': round((hi3 - buy3) / hi3 * 100, 2)})
+    return res
+
+
+def t_tactics_stats(code):
+    days = t_minute_days(code)
+    agg = {}
+    for d in days:
+        for r in t_simulate_day(_t_bars(code, d)):
+            a = agg.setdefault(r['id'], {'id': r['id'], 'name': r['name'], 'rounds': 0, 'wins': 0, 'sum': 0.0})
+            a['rounds'] += 1
+            a['wins'] += 1 if r['pct'] > 0 else 0
+            a['sum'] += r['pct']
+    tactics = []
+    for a in agg.values():
+        tactics.append({'id': a['id'], 'name': a['name'], 'rounds': a['rounds'], 'wins': a['wins'],
+                        'winRate': round(a['wins'] / a['rounds'] * 100, 1) if a['rounds'] else 0,
+                        'avgPct': round(a['sum'] / a['rounds'], 2) if a['rounds'] else 0})
+    tactics.sort(key=lambda x: (-x['winRate'], -x['rounds']))
+    sample_ok = len(days) >= 5
+    best = tactics[0] if (tactics and sample_ok) else None
+
+    # 今日实时：给出三档价位，按"胜率最高的口径"或默认 T1
+    bars = minute_bars(code)
+    b = bars.get('bars') or []
+    today = {}
+    if b:
+        o = b[0]['o']
+        pv = sum(x['c'] * (x['v'] or 0) for x in b)
+        vs = sum((x['v'] or 0) for x in b) or 1
+        vwap = pv / vs
+        today = {'open': round(o, 2), 'vwap': round(vwap, 2),
+                 'high': round(max(x['h'] for x in b), 2), 'low': round(min(x['l'] for x in b), 2),
+                 'price': round(b[-1]['c'], 2)}
+    use = (best or {}).get('id') or 'T1'
+    if today:
+        o, vw = today['open'], today['vwap']
+        if use == 'T2':
+            today['buyLevel'] = round(o * 0.98, 2)
+            today['sellLevel'] = round(o * 0.98 * 1.015, 2)
+            today['mode'] = '先买后卖'
+        elif use == 'T3':
+            today['sellLevel'] = round(vw * 1.02, 2)
+            today['buyLevel'] = round(vw * 0.99, 2)
+            today['mode'] = '先卖后买'
+        else:
+            today['sellLevel'] = round(o * 1.02, 2)
+            today['buyLevel'] = round(o * 1.02 * 0.985, 2)
+            today['mode'] = '先卖后买'
+    return {'code': code, 'days': len(days), 'sampleOk': sample_ok, 'tactics': tactics,
+            'bestId': use, 'best': best, 'today': today}
+
+
 def auto_track_accounts():
     """四个人的模拟账户（每人 10 万，按战法仓位）：已结算笔数/胜率/累计盈亏/在场笔数。"""
     names = ('xiaobing', 'zhuangzhu', 'zqnvwang', 'lxs')
@@ -2548,6 +2662,14 @@ class Handler(BaseHTTPRequestHandler):
                             'time': time.strftime('%H:%M:%S')})
             except Exception as e:
                 self._send({'ok': False, 'error': '分钟数据读取失败：%s' % e})
+
+        elif path == '/api/tstats':
+            # ?code=000716  做T胜率（按已积累的分时回放）+ 今日实时价位
+            code = (q.get('code', [''])[0] or '').strip()
+            try:
+                self._send({'ok': True, 'data': t_tactics_stats(code)})
+            except Exception as e:
+                self._send({'ok': False, 'error': '做T统计失败：%s' % e})
 
         elif path == '/api/quotes':
             # ?codes=300308,300502  或  不传=快照全部

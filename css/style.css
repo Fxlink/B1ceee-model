@@ -2249,3 +2249,13 @@ body.float-mode{font-size:12px;min-width:520px;min-height:420px}
 .lv-hit { color: #fff; background: #d9534f; border-radius: 4px; padding: 1px 6px; font-size: 11px; text-align: center; }
 .lv-wait { color: var(--muted); font-size: 11px; text-align: center; }
 .lv-foot { padding: 8px 12px; font-size: 12px; color: #555; background: #fffbea; border-top: 1px solid var(--line); }
+
+/* ===== 做T · 按胜率 ===== */
+.twin { margin: 8px 0 4px; border: 1px solid #e6e0d0; border-radius: 10px; background: #fffdf5; padding: 9px 12px; }
+.tw-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 600; color: #7a5b00; margin-bottom: 6px; }
+.tw-head small { font-weight: 400; color: #9a8b5e; font-size: 11px; }
+.tw-row { font-size: 12px; color: #444; line-height: 1.9; }
+.tw-k { display: inline-block; min-width: 62px; color: #9a8b5e; }
+.tw-rate { margin-left: 10px; color: #b8860b; font-weight: 600; }
+.tw-act { margin-top: 6px; padding: 6px 8px; background: #fff6d9; border-left: 3px solid #e2b93b; font-size: 12px; color: #6b4e00; }
+.tw-rank { margin-top: 5px; font-size: 11px; color: #9a8b5e; }

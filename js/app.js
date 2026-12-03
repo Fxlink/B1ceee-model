@@ -110,8 +110,10 @@ const state = {
     lastLoad: 0,
     timer: null
   },
-  // 我的持仓·盘中实时监控定时器（30 秒一轮，只在小冰实盘页跑）
-  holdTimer: null
+  // 我的持仓·盘中实时监控定时器（30 秒一轮，只在持仓页跑）
+  holdTimer: null,
+  // 做T胜率统计缓存 {code: {data, at}}
+  tstats: {}
 };
 
 // URL 参数决定运行模式
@@ -129,7 +131,7 @@ function applyViewParam() {
   const el = document.querySelector('.nav-item[data-view="' + v + '"]');
   if (!el) return;
   state.activeView = v;
-  if (v !== 'papersim') stopHoldingTick();
+  if (v !== 'portfolio') stopHoldingTick();
   const more = el.closest('.nav-more');
   if (more) more.open = true;
   document.querySelectorAll('.nav-item').forEach(x => x.classList.toggle('active', x === el));
@@ -543,7 +545,7 @@ function bindEvents() {
   document.querySelectorAll('.nav-item').forEach(el => {
     el.addEventListener('click', () => {
       state.activeView = el.dataset.view;
-      if (state.activeView !== 'papersim') stopHoldingTick();
+      if (state.activeView !== 'portfolio') stopHoldingTick();
       document.querySelectorAll('.nav-item').forEach(x => x.classList.toggle('active', x === el));
       // 从「更多功能」进去就自动收起抽屉，界面保持干净
       const more = el.closest('.nav-more');
@@ -699,7 +701,7 @@ function render() {
   else if (state.activeView === 'screener') { renderRulesConfig(); renderCandidates(); }
   else if (state.activeView === 'tactics') { switchTacticsTab(state.auctionTab); renderAuction(); renderTactics(); }
   else if (state.activeView === 'live') renderLive();
-  else if (state.activeView === 'portfolio') renderPortfolio();
+  else if (state.activeView === 'portfolio') { renderPortfolio(); startHoldingTick(); }
   else if (state.activeView === 'watchlist') renderWatchlist();
   else if (state.activeView === 'recommend') renderRecommend();
   else if (state.activeView === 'publish') renderPublish();
@@ -4400,7 +4402,7 @@ function money(v) {
 function startHoldingTick() {
   if (state.holdTimer) return;
   const tick = async () => {
-    if (state.activeView !== 'papersim') return;
+    if (state.activeView !== 'portfolio') return;
     const codes = (state.holdings || []).map(h => String(h.code)).filter(Boolean);
     if (!codes.length) return;
     try {
@@ -4409,6 +4411,7 @@ function startHoldingTick() {
       if (!j.ok || !j.data) return;
       state.realtimeQuotes = Object.assign({}, state.realtimeQuotes || {}, j.data);
       runPortfolio();
+      ensureTStats(codes);
       renderPortfolio();
       const t = document.getElementById('myHoldTime');
       if (t) t.textContent = '实时 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
@@ -4459,6 +4462,59 @@ function renderLiveBoard(x) {
     + rows
     + (x.cost != null ? '<div class="lv-foot">补仓：只回踩 ' + (Math.round(x.cost * 0.965 * 100) / 100)
       + ' 附近且不破止损时补 ≤1/4 仓；做T：按下方「做T价位」先卖后买、当日接回；破止损不补、不摊薄。</div>' : '')
+    + '</div>';
+}
+
+/**
+ * 做T胜率：拉 /api/tstats，按已积累的分时回放出各口径胜率，挑胜率最高的口径给今日价位。
+ * 60 秒节流；胜率每天收盘后随分时样本增加而变化。
+ */
+async function ensureTStats(codes) {
+  const list = (codes || []).filter(Boolean);
+  if (!list.length) return;
+  const now = Date.now();
+  const todo = list.filter(c => {
+    const s = state.tstats[c];
+    return !s || now - s.at > 60000;
+  });
+  if (!todo.length) return;
+  await Promise.all(todo.map(async c => {
+    try {
+      const r = await fetch('api/tstats?code=' + c + '&t=' + Date.now());
+      const j = await r.json();
+      if (j.ok && j.data) state.tstats[c] = { data: j.data, at: Date.now() };
+    } catch (e) { /* 拿不到就保留上一轮 */ }
+  }));
+  if (state.activeView === 'portfolio') renderPortfolio();
+}
+
+function renderTWin(x) {
+  const s = (state.tstats || {})[x.code];
+  if (!s) return '<div class="twin"><div class="tw-head">做T · 按胜率 <small>计算中…</small></div></div>';
+  const d = s.data;
+  const t = d.today || {};
+  const best = d.best || null;
+  const p = x.price;
+  let sig = '等数据';
+  if (t.sellLevel != null && t.buyLevel != null && p != null) {
+    if (d.bestId === 'T2') {
+      sig = p <= t.buyLevel ? '现在可先买 1/3（' + t.buyLevel + '），冲到 ' + t.sellLevel + ' 卖出同等股数'
+        : (p >= t.sellLevel ? '已到卖点，把先前补的 1/3 卖掉' : '等回踩 ' + t.buyLevel + ' 或冲 ' + t.sellLevel);
+    } else {
+      sig = p >= t.sellLevel ? '现在先卖 1/3，回落到 ' + t.buyLevel + ' 接回'
+        : (p <= t.buyLevel ? '已到接回价 ' + t.buyLevel + '，把 1/3 接回来' : '等冲 ' + t.sellLevel + ' 再卖，不追');
+    }
+  }
+  const rate = best
+    ? best.winRate + '%（' + best.rounds + ' 笔 / ' + best.wins + ' 胜）'
+    : '样本不足，暂用教材默认';
+  const rank = (d.tactics || []).map(v => v.name + ' ' + v.winRate + '%（' + v.rounds + ' 笔）').join('｜');
+  return '<div class="twin">'
+    + '<div class="tw-head">做T · 按胜率 <small>' + (d.days || 0) + ' 个交易日样本' + (d.sampleOk ? '，胜率已生效' : '，不足 5 天仅供参考') + '</small></div>'
+    + '<div class="tw-row"><span class="tw-k">采用口径</span><b>' + (best ? best.name : '默认：开盘 +2% 卖 1/3，回落 1.5% 接回（先卖后买）') + '</b><span class="tw-rate">' + (best ? '胜率 ' + rate : rate) + '</span></div>'
+    + (t.sellLevel != null ? '<div class="tw-row"><span class="tw-k">今日价位</span>卖 ' + t.sellLevel + ' / 接回 ' + t.buyLevel + '（' + (t.mode || '') + '）</div>' : '')
+    + '<div class="tw-act">' + sig + '</div>'
+    + (rank ? '<div class="tw-rank">' + (d.sampleOk ? '各口径胜率：' : '样本回放（天数不足，不作依据）：') + rank + '</div>' : '')
     + '</div>';
 }
 
@@ -4522,6 +4578,7 @@ function renderPortfolio() {
         <div class="hc-actions"><button data-edit="${x.code}">编辑</button><button class="hc-clear" data-clear="${x.code}">已清仓</button></div>
       </div>
       ${renderLiveBoard(x)}
+      ${renderTWin(x)}
       <div class="hc-metrics">
         <div class="hm"><span class="lbl">持仓数量</span><span class="val">${x.quantity != null ? x.quantity.toLocaleString('zh-CN') + ' 股' : '未录入'}</span></div>
         <div class="hm"><span class="lbl">成本价 / 现价</span><span class="val small">${x.cost != null ? x.cost : '—'} / ${x.price != null ? x.price : '—'}</span></div>
@@ -4549,6 +4606,7 @@ function renderPortfolio() {
   listEl.querySelectorAll('[data-clear]').forEach(btn => {
     btn.addEventListener('click', () => clearHolding(btn.dataset.clear));
   });
+  if (r.rows.length) ensureTStats(r.rows.map(x => String(x.code)));
   listEl.querySelectorAll('[data-eptoggle]').forEach(btn => {
     btn.addEventListener('click', () => {
       const code = btn.dataset.eptoggle;
@@ -5158,8 +5216,6 @@ function renderFourAccounts() {
 
 function renderPapersim() {
   renderFourAccounts();
-  renderPortfolio();
-  startHoldingTick();
   const host = document.getElementById('papersimBody');
   if (!host) return;
   if (typeof PS === 'undefined') {
