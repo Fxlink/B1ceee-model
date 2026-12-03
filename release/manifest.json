@@ -1,9 +1,9 @@
 {
   "product": "小冰模型",
-  "version": "1.14.29",
-  "package": "xiaobing-v1.14.29.zip",
-  "package_sha256": "4c5bdf02d280b317f0d7d75744e8c914fa959183024694b63289da7edc0b0103",
-  "built_at": "2026-12-03T16:56:34",
+  "version": "1.14.30",
+  "package": "xiaobing-v1.14.30.zip",
+  "package_sha256": "b4d8bd13634686bf8a3f33aefeade20518f0c92277ef4067e264b4867bc18820",
+  "built_at": "2026-12-03T17:12:19",
   "file_count": 535,
   "files": {
     ".github/workflows/release.yml": {
@@ -20,7 +20,7 @@
     },
     "VERSION": {
       "size": 8,
-      "sha256": "f2409c646e68690a3c17b92e4a793cd923213a5d18c348f092ad6527d043078d"
+      "sha256": "3c415257adaca93a909f28cd7a2aff34439feec7b14387c7e5fe9c1aecc4f5c3"
     },
     "_fix_env_bat.py": {
       "size": 3360,
@@ -300,7 +300,7 @@
     },
     "data/pool-cache.json": {
       "size": 236933,
-      "sha256": "d2a582ca7398762e66f8ae64f1ce9645116e47cb38125cd11ab4aa510ed46b5c"
+      "sha256": "54fc7eb5c7d3d979276e20e99a992d816ed1c4fe0548b6b0f5262b9f3fcf7a6e"
     },
     "data/sentiment-history.json": {
       "size": 12738,
@@ -1303,12 +1303,12 @@
       "sha256": "0c1f1a1636e7617c92c06d72c3cb5333e7c07af3fa21308de16f22b73a9cc7f7"
     },
     "index.html": {
-      "size": 26504,
-      "sha256": "fd760ee9325501affb7ef11d73186bb49abb7d0310dea07a98f125b03c3c5778"
+      "size": 25340,
+      "sha256": "0b0a81bef5540a1409651e763252a8996a3582777b2ef98af0793f0bba8603e0"
     },
     "js/app.js": {
-      "size": 273695,
-      "sha256": "bf5a0ee0d135a05e5dc135b7776cd87d0ac1946ec8fbb088b84438c58ffc7bb2"
+      "size": 276815,
+      "sha256": "17b21d1f995eb28b733c0f36f25e860ec9489415f79bb53ed16c79ecf35a07df"
     },
     "js/auction.js": {
       "size": 54077,
@@ -1823,8 +1823,8 @@
       "sha256": "aa169c5c969a97d810f37ff0bc8f19168996e32acb19c16ee0bb55ce11373193"
     },
     "文档/CHANGELOG.md": {
-      "size": 92177,
-      "sha256": "94797bc7656f8b4da5f6b7bf66bb4bf1e14fcbf0a5ac31a84507d6b043404bd9"
+      "size": 93165,
+      "sha256": "65bb8a3c12abcb2d471a0efc08aac1631e5ecc088077a66bce79e1c1ca5618b0"
     },
     "文档/R35卖点体系本机验证.md": {
       "size": 5538,

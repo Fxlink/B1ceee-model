@@ -1564,6 +1564,7 @@ const AUTO = {
       AUTO.at = Date.now();
       renderTrackPanel();
       if (state.activeView === 'papersim') renderFourAccounts();
+      if (state.activeView === 'portfolio') renderFourHoldings();
     }
   },
   active() { return AUTO.rows.filter(r => r.status !== 'closed'); },
@@ -3187,6 +3188,8 @@ function renderDragonFoot(r) {
 /* ============ 视图4：市场风格 ============ */
 
 function renderMarket() {
+  const host = document.getElementById('marketDetail');
+  if (!host) return;
   const m = state.marketCtx;
   const cyc = state.cycleResult;
   const cycTag = cyc ? `${cyc.emoji} ${cyc.name} · ${cyc.season}` : (state.cycleLoading ? '计算中…' : '未就绪');
@@ -4391,7 +4394,59 @@ function money(v) {
   return '¥' + Number(v).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+function renderFourHoldings() {
+  const host = document.getElementById('fourHoldings');
+  if (!host) return;
+  if (typeof AUTO === 'undefined') { host.innerHTML = ''; return; }
+  if (!AUTO.at && !AUTO.loading) AUTO.load();
+  let quotes = Object.assign({}, state.faQuotes || {}, state.today.quotes || {}, state.realtimeQuotes || {});
+  const need = AUTO.active().map(r => r.code).filter(c => { const q = quotes[c]; return !q || q.price == null; });
+  if (need.length && !state.fhQuoteLoading && Date.now() - (state.fhQuoteAt || 0) > 15000) {
+    state.fhQuoteLoading = true;
+    fetch('api/quotes?codes=' + need.join(',') + '&t=' + Date.now()).then(r => r.json()).then(j => {
+      if (j && j.ok && j.data) state.faQuotes = Object.assign({}, state.faQuotes || {}, j.data);
+    }).catch(() => { }).finally(() => {
+      state.fhQuoteLoading = false;
+      state.fhQuoteAt = Date.now();
+      renderFourHoldings();
+    });
+  }
+  const rows = AUTO.active();
+  if (!rows.length) {
+    host.innerHTML = '<div class="fa-box"><div class="fa-head"><b>四个人的今日持仓</b><em>今天四套战法合计没有触发买入（空仓）</em></div><div class="track-empty">空仓也是一种仓位：没有票符合各自教材买点，就不动手。</div></div>';
+    return;
+  }
+  const body = rows.map(r => {
+    const q = quotes[r.code] || {};
+    const price = q.price != null ? Number(q.price) : null;
+    const pnl = price && r.buyPrice ? (price / r.buyPrice - 1) * 100 : null;
+    const ad = trackAdvise(r, price);
+    return `<tr>
+      <td><b>${stratEsc(STRAT_NAME[r.strategy] || r.strategy)}</b></td>
+      <td><b>${stratEsc(r.name)}</b> <em>${stratEsc(r.code)}</em></td>
+      <td><b>${stratEsc(r.recTime || '—')}</b></td>
+      <td>${r.buyPrice == null ? '待触发' : Number(r.buyPrice).toFixed(2)}</td>
+      <td>${r.qty || '—'}</td>
+      <td>${price == null ? '—' : price.toFixed(2)}</td>
+      <td class="${pnl == null ? '' : (pnl > 0 ? 'up' : 'dn')}">${pnl == null ? '—' : (pnl > 0 ? '+' : '') + pnl.toFixed(1) + '%'}</td>
+      <td>${r.planStop == null ? '—' : Number(r.planStop).toFixed(2)}</td>
+      <td>${stratEsc(r.planSellDay || '—')}</td>
+      <td class="track-adv ${ad.tone}">${stratEsc(ad.text)}</td>
+    </tr>`;
+  }).join('');
+  host.innerHTML = `
+    <div class="fa-box">
+      <div class="fa-head"><b>四个人的今日持仓</b><em>自动读取四个账户，合计 ${rows.length} 笔 · 每笔按本人教材给处置建议</em></div>
+      <table class="track-table">
+        <thead><tr><th>战法</th><th>名称</th><th>推荐时间</th><th>成本</th><th>股数</th><th>现价</th><th>浮动</th><th>止损</th><th>计划卖</th><th>处置建议</th></tr></thead>
+        <tbody>${body}</tbody>
+      </table>
+      <div class="track-note">这一块是自动账本，不用手工录入；下面才是你自己真实持仓的解析。</div>
+    </div>`;
+}
+
 function renderPortfolio() {
+  renderFourHoldings();
   const r = state.portfolioResult;
   const sumEl = document.getElementById('portfolioSummary');
   const listEl = document.getElementById('portfolioList');
