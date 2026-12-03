@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "1.14.29",
-  "package": "xiaobing-v1.14.29.zip",
-  "package_sha256": "4c5bdf02d280b317f0d7d75744e8c914fa959183024694b63289da7edc0b0103",
-  "published_at": "2026-12-03T16:56:34",
-  "note": "v1.14.29 盘中触发+推荐时间+小冰买点数据化（含 replay_today.bat）"
+  "version": "1.14.30",
+  "package": "xiaobing-v1.14.30.zip",
+  "package_sha256": "b4d8bd13634686bf8a3f33aefeade20518f0c92277ef4067e264b4867bc18820",
+  "published_at": "2026-12-03T17:12:19",
+  "note": "v1.14.30 删除5万模拟盘/市场风格/更多冗余项，持仓操作解析改为自动读四人持仓"
 }

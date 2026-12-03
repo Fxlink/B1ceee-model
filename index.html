@@ -23,15 +23,8 @@
         <summary><span class="ni">⋯</span> 更多</summary>
         <div class="nav-more-body">
           <div class="nav-item" data-view="lesson"><span class="ni">📚</span> 战法学习</div>
-          <div class="nav-item" data-view="portfolio"><span class="ni">📒</span> 昨日买入 · 今日操作</div>
-          <div class="nav-item" data-view="tailboard"><span class="ni">🌆</span> 尾盘 14:00 <em id="tailDot" class="nav-dot"></em></div>
-          <div class="nav-item" data-view="live"><span class="ni">📓</span> 实盘复盘</div>
-          <div class="nav-item" data-view="tactics"><span class="ni">🎯</span> 战法辅助</div>
-          <div class="nav-item" data-view="dashboard"><span class="ni">◫</span> 仪表盘</div>
-          <div class="nav-item" data-view="screener"><span class="ni">⚡</span> 量化选股</div>
-          <div class="nav-item" data-view="recommend"><span class="ni">🐉</span> 龙轩龙战法</div>
+          <div class="nav-item" data-view="portfolio"><span class="ni">📒</span> 持仓操作解析</div>
           <div class="nav-item" data-view="publish"><span class="ni">📣</span> 复盘发布</div>
-          <div class="nav-item" data-view="market"><span class="ni">◈</span> 市场风格</div>
         </div>
       </details>
     </nav>
@@ -72,17 +65,13 @@
     <!-- 小冰实盘：5 万本金模拟交易，9:30 起复用小冰第一步战法 -->
     <section id="view-papersim" class="view">
       <div class="section-head">
-        <div><h2>小冰实盘 · 四个人的账户</h2><p>小冰 / 庄主 / 周期女王 / 龙行刺 四套战法各开一个账户，每人 10 万虚拟本金，推荐即视为按开盘价买入、按各自战法仓位下单；收盘自动结算，四页签分开看持仓、结算与胜率（不接真实下单）</p></div>
+        <div><h2>小冰实盘 · 四个人的账户</h2><p>小冰 / 庄主 / 周期女王 / 龙行刺 四套战法各开一个账户，每人 10 万虚拟本金，推荐即视为按触发那一刻的现价买入（小冰按开盘价）、按各自战法仓位下单；收盘自动结算，四页签分开看持仓、结算与胜率（不接真实下单）</p></div>
         <div class="head-actions">
           <span id="papersimTime" class="pool-time">—</span>
           <button id="papersimRunBtn" class="primary-btn" title="小冰实盘会随服务自动更新；此按钮仅手动补跑一次">⟳ 立即刷新</button>
         </div>
       </div>
       <div id="fourAccounts"></div>
-      <details class="ps-old">
-        <summary>原「小冰」单人 5 万模拟盘（历史存档，折叠）</summary>
-        <div id="papersimBody"></div>
-      </details>
       <div class="disclaimer-full">⚠ 模拟交易仅用规则化计算推演战法有效性，不构成投资建议、不承诺收益，也不代表真实资金可取得同样结果。买卖判定与实际盘口存在差异。</div>
     </section>
 
@@ -294,15 +283,16 @@
       <div id="tailBody"></div>
     </section>
 
-    <!-- 第二阶段：昨天买了什么，今天怎么操作 -->
+    <!-- 持仓操作解析：四个人的持仓自动列出，外加手动录入的真实持仓 -->
     <section id="view-portfolio" class="view">
       <div class="section-head">
-        <div><h2>昨日买入 · 今日操作</h2><p>T+1：昨天买的今天才能卖。录入昨天成交的票，这里直接给今天的卖点、持有条件和止损线</p></div>
+        <div><h2>持仓操作解析</h2><p>先看四个人的账户今天持了什么、每只现在该拿还是该走；下面再管你手动录入的真实持仓（T+1：昨天买的今天才能卖）</p></div>
         <div class="head-actions">
           <button class="mini-btn" data-goto-view="watchlist">查看十日榜</button>
-          <button id="addHoldingBtn" class="primary-btn">+ 录入昨天买入</button>
+          <button id="addHoldingBtn" class="primary-btn">+ 录入我的持仓</button>
         </div>
       </div>
+      <div id="fourHoldings"></div>
       <div id="stageHoldTip" class="stage-hold-tip"></div>
       <div id="portfolioSummary" class="portfolio-summary"></div>
       <div id="portfolioList" class="portfolio-list"></div>
@@ -401,11 +391,6 @@
         </div>
       </div>
       <div id="lessonBody"></div>
-    </section>
-
-    <section id="view-market" class="view">
-      <div class="section-head"><div><h2>市场风格分析</h2><p>先看周期定位（情绪轮回走到哪一段、该给几成仓），再看风格四档（今天有多强、该做哪种票）；热点、资金、波动是解释，不是结论</p></div></div>
-      <div id="marketDetail"></div>
     </section>
   </main>
 </div>
