@@ -52,7 +52,8 @@
     }
 
     var amt = num(p.amountYi);
-    if (amt === null) {
+    if (!ctx.looseSafety) {
+      if (amt === null) {
       out.push({ id: 'amountUnknown', name: '成交额', reason: '缺昨日成交额，硬门槛无法确认' });
     } else if (amt < 5) {
       out.push({ id: 'amountLow', name: '成交额 <5 亿', reason: '成交额 ' + amt.toFixed(1) + ' 亿 < 5 亿：回测 -1.37%（t=-3.14），流动性不足', evidence: 'amountLow' });
@@ -73,6 +74,7 @@
     var mv = num(p.floatMvYi);
     if (mv !== null && mv <= 35) {
       out.push({ id: 'floatMv', name: '流通市值 ≤35 亿', reason: '流通市值 ' + mv + ' 亿：小市值证伪 -2.78%（t=-2.42）', evidence: 'floatMv' });
+    }
     }
 
     return out;

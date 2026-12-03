@@ -65,7 +65,9 @@
   /** 单票判定 */
   function evaluate(p, ctx) {
     ctx = ctx || {};
-    var all = SB.vetoes(p, ctx).concat(rules(p));
+    // 庄主本人怎么选就怎么选：不套账户安全线（成交额带/梯队/换手/市值），只留主板与一字买不到
+    var loose = Object.assign({}, ctx, { looseSafety: true });
+    var all = SB.vetoes(p, loose).concat(rules(p));
     var bonus = SB.bonus(p, ctx);
     return {
       code: String(p.code || ''),
@@ -89,7 +91,16 @@
     sum.module = MODULE;
     sum.quotes = QUOTES;
     sum.conclusion = sum.empty
-      ? { text: '今天庄主口径没有可买的票', reason: (sum.rejected[0] && sum.rejected[0].vetoes[0] && sum.rejected[0].vetoes[0].reason) || '全部未过门槛' }
+      ? { text: '今天庄主口径没有可买的票', reason: (function () {
+          var mine = ['gap', 'lbc'];
+          var hit = null;
+          (sum.rejected || []).forEach(function (v) {
+            if (hit) return;
+            var f = (v.vetoes || []).filter(function (x) { return mine.indexOf(x.id) >= 0; });
+            if (f.length) hit = f[0];
+          });
+          return (hit && hit.reason) || '全部未过门槛';
+        })() }
       : { text: '庄主口径今天出 ' + (sum.main.name || sum.main.code) + ' 一只主买', reason: '竞价高开落在 3–5%、昨日涨停且非高位板' };
     return sum;
   }

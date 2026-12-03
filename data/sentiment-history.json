@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-01 14:32:21",
+ "generatedAt": "2026-12-03 15:30:17",
  "source": "ths+em",
  "history": [
   {
@@ -572,6 +572,86 @@
    "highBoard": 10,
    "source": "ths-gapfill",
    "iceStreak": 0
+  },
+  {
+   "date": "20261203",
+   "limitUp": 88,
+   "broken": 27,
+   "limitDown": 14,
+   "brokenRate": 23.48,
+   "maxBoards": 6,
+   "multiBoards": 14,
+   "highBoard": 2,
+   "firstBoard": 74,
+   "leader": {
+    "code": "000158",
+    "name": "常山北明",
+    "lbc": 6,
+    "firstTime": "09:25:00",
+    "sector": "IT服务Ⅱ",
+    "sealFund": 668181062,
+    "amount": 6443822336,
+    "breakCount": 1
+   },
+   "leaders": [
+    {
+     "code": "000158",
+     "name": "常山北明",
+     "lbc": 6,
+     "firstTime": "09:25:00",
+     "sector": "IT服务Ⅱ"
+    },
+    {
+     "code": "000525",
+     "name": "红太阳",
+     "lbc": 3,
+     "firstTime": "09:57:21",
+     "sector": "农化制品"
+    },
+    {
+     "code": "603206",
+     "name": "嘉环科技",
+     "lbc": 2,
+     "firstTime": "09:25:02",
+     "sector": "通信服务"
+    },
+    {
+     "code": "000536",
+     "name": "华映科技",
+     "lbc": 2,
+     "firstTime": "09:30:00",
+     "sector": "光学光电"
+    },
+    {
+     "code": "603232",
+     "name": "格尔软件",
+     "lbc": 2,
+     "firstTime": "09:30:50",
+     "sector": "软件开发"
+    },
+    {
+     "code": "002065",
+     "name": "东华软件",
+     "lbc": 2,
+     "firstTime": "09:31:21",
+     "sector": "IT服务Ⅱ"
+    },
+    {
+     "code": "002767",
+     "name": "先锋电子",
+     "lbc": 2,
+     "firstTime": "09:31:51",
+     "sector": "通用设备"
+    },
+    {
+     "code": "002642",
+     "name": "荣联科技",
+     "lbc": 2,
+     "firstTime": "09:32:21",
+     "sector": "IT服务Ⅱ"
+    }
+   ],
+   "source": "em"
   }
  ],
  "iceStreak": 0

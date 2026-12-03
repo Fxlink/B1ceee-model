@@ -35,6 +35,19 @@
 
   function own(p) {
     var fails = [];
+    // 量能与市值：龙行刺教材原文（成交额 5–20 亿、流通市值 >35 亿），保留
+    var amt = SB.num(p.amountYi);
+    if (amt === null) {
+      fails.push({ id: 'amountUnknown', name: '成交额', reason: '缺昨日成交额，教材「5–20 亿」无法确认' });
+    } else if (amt < 5) {
+      fails.push({ id: 'amountLow', name: '成交额 <5 亿', reason: '成交额 ' + amt.toFixed(1) + ' 亿：教材只做 5–20 亿，量不够拉起来没人接' });
+    } else if (amt > 20) {
+      fails.push({ id: 'amountHigh', name: '成交额 >20 亿', reason: '成交额 ' + amt.toFixed(1) + ' 亿：体量过大，教材不接' });
+    }
+    var mv = SB.num(p.floatMvYi);
+    if (mv !== null && mv <= 35) {
+      fails.push({ id: 'floatMv', name: '流通市值 ≤35 亿', reason: '流通市值 ' + mv + ' 亿：太小，一点资金就能砸死（教材 >35 亿）' });
+    }
     var lbc = SB.num(p.lbc);
     if (lbc === null) {
       fails.push({ id: 'lbc', name: '板阶', reason: '缺连板数，板阶无法确认' });
@@ -61,7 +74,7 @@
 
   function evaluate(p, ctx) {
     ctx = ctx || {};
-    var all = SB.vetoes(p, ctx).concat(own(p));
+    var all = SB.vetoes(p, Object.assign({}, ctx, { looseSafety: true })).concat(own(p));
     var bonus = SB.bonus(p, ctx);
     return {
       code: String(p.code || ''),
@@ -88,12 +101,21 @@
     // 强中强支路：≥4 板 + 底座全过（成交额带、市值、梯队、换手）
     var strong = list.filter(function (v) {
       var lbc = SB.num((picks || []).find(function (p) { return String(p.code) === v.code; }).lbc);
-      return lbc >= 4 && SB.vetoes((picks || []).find(function (p) { return String(p.code) === v.code; }), ctx).length === 0;
+      return lbc >= 4 && SB.vetoes((picks || []).find(function (p) { return String(p.code) === v.code; }), Object.assign({}, ctx, { looseSafety: true })).length === 0;
     });
     sum.strong = strong;
 
     sum.conclusion = sum.empty
-      ? { text: '今天龙行刺口径没有 1 进 2 的票', reason: (sum.rejected[0] && sum.rejected[0].vetoes[0] && sum.rejected[0].vetoes[0].reason) || '全部未过板阶与量能门槛' }
+      ? { text: '今天龙行刺口径没有 1 进 2 的票', reason: (function () {
+          var mine = ['lbc', 'amountLow', 'amountHigh', 'amountUnknown', 'floatMv', 'strongBranch'];
+          var hit = null;
+          (sum.rejected || []).forEach(function (v) {
+            if (hit) return;
+            var f = (v.vetoes || []).filter(function (x) { return mine.indexOf(x.id) >= 0; });
+            if (f.length) hit = f[0];
+          });
+          return (hit && hit.reason) || '全部未过板阶与量能门槛';
+        })() }
       : { text: '龙行刺口径今天打 ' + (sum.main.name || sum.main.code) + '（首板进 1 进 2）', reason: '昨日首板 + 成交额 5–20 亿 + 市值 >35 亿' };
     return sum;
   }

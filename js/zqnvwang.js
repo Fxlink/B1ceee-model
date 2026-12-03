@@ -63,7 +63,8 @@
 
   function evaluate(p, ctx) {
     ctx = ctx || {};
-    var all = SB.vetoes(p, ctx);
+    // 周期女王本人只看「周期阶段 + 领涨」，不套账户安全线（成交额/梯队/换手/市值）
+    var all = SB.vetoes(p, Object.assign({}, ctx, { looseSafety: true }));
     var ph = phaseOf(ctx);
     if (!ph) {
       all.push({ id: 'phase', name: '周期阶段', reason: '周期数据未加载，无法确认非退潮/余温——按教材从严，不推' });
@@ -106,7 +107,7 @@
     if (sum.empty) {
       sum.conclusion = {
         text: ph && NO[ph] ? '今天周期不让你出手' : '今天没有符合条件的领涨票',
-        reason: (sum.rejected[0] && sum.rejected[0].vetoes[0] && sum.rejected[0].vetoes[0].reason) || '全部未过门槛'
+        reason: (ph && NO[ph]) ? NO[ph].text : ((sum.rejected[0] && sum.rejected[0].vetoes[0] && sum.rejected[0].vetoes[0].reason) || '全部未过门槛')
       };
     } else {
       sum.conclusion = {

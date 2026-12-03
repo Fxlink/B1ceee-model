@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "1.14.27",
-  "package": "xiaobing-v1.14.27.zip",
-  "package_sha256": "6de4b9fa62694f4c5932d272fa2184b4dae5ad8a5b6f5bd1370b5e3b68fb3394",
-  "published_at": "2026-12-03T13:43:03",
-  "note": "全自动后台记账 + 四个人的账户（四页签）+ 按战法仓位折算"
+  "version": "1.14.28",
+  "package": "xiaobing-v1.14.28.zip",
+  "package_sha256": "1e2ebee811803b249118e8b6db30fad337851847f77cdd5913feff10532ecb88",
+  "published_at": "2026-12-03T15:31:59",
+  "note": "三人选票回归教材本人口径（去账户安全线、用当日全池）；卖出按各自纪律盘中触发"
 }
