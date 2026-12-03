@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "1.14.33",
-  "package": "xiaobing-v1.14.33.zip",
-  "package_sha256": "55b66a7034452301b48b29558701077b4289b97193e8a89d2b63699eab9486f0",
-  "published_at": "2026-12-03T18:51:46",
-  "note": "v1.14.33 持仓回到独立页签；做T按胜率实时给动作"
+  "version": "1.14.34",
+  "package": "xiaobing-v1.14.34.zip",
+  "package_sha256": "750dbb80f610db8daec80debff1f97e90e19f97bebdd92584d5c53cdb775f284",
+  "published_at": "2026-12-03T19:02:08",
+  "note": "v1.14.34 左侧导航全部展开，取消更多折叠"
 }
