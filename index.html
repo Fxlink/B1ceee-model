@@ -286,13 +286,12 @@
     <!-- 持仓操作解析：四个人的持仓自动列出，外加手动录入的真实持仓 -->
     <section id="view-portfolio" class="view">
       <div class="section-head">
-        <div><h2>持仓操作解析</h2><p>先看四个人的账户今天持了什么、每只现在该拿还是该走；下面再管你手动录入的真实持仓（T+1：昨天买的今天才能卖）</p></div>
+        <div><h2>持仓操作解析</h2><p>只管你自己实际买入的票：录入后直接给明天的止损价、冲高卖点、破位条件和理由（T+1：今天买的明天才能卖）</p></div>
         <div class="head-actions">
           <button class="mini-btn" data-goto-view="watchlist">查看十日榜</button>
           <button id="addHoldingBtn" class="primary-btn">+ 录入我的持仓</button>
         </div>
       </div>
-      <div id="fourHoldings"></div>
       <div id="stageHoldTip" class="stage-hold-tip"></div>
       <div id="portfolioSummary" class="portfolio-summary"></div>
       <div id="portfolioList" class="portfolio-list"></div>
