@@ -2,7 +2,7 @@
   "product": "小冰模型",
   "version": "1.14.28",
   "package": "xiaobing-v1.14.28.zip",
-  "package_sha256": "1e2ebee811803b249118e8b6db30fad337851847f77cdd5913feff10532ecb88",
-  "published_at": "2026-12-03T15:31:59",
-  "note": "三人选票回归教材本人口径（去账户安全线、用当日全池）；卖出按各自纪律盘中触发"
+  "package_sha256": "feafb63aa37da18e0daacfc4ef2af528f7022b94a2d844acab0ef1d2aa2b2f5f",
+  "published_at": "2026-12-03T15:33:07",
+  "note": "三人选票回归教材口径；卖出按各自纪律盘中触发；处置建议按本人规则"
 }
