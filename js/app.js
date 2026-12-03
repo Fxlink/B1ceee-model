@@ -84,6 +84,9 @@ const state = {
     timer: null,           // 心跳计时器
     lastAuc: 0,            // 上次取竞价的时间戳（ms）
     lastQuote: 0,          // 上次取报价的时间戳（ms）
+    blocks: null,          // /api/blocks 同花顺官方板块判读结果
+    blocksLoading: false,
+    blocksAt: 0,           // 上次取板块判读的时间戳（ms）
     tick: 0                // 秒计数器（时钟用）
   },
   // 早盘触发式观察清单：服务端落记录（含 9:25 竞价锁单快照 lock），状态按实时现价每次重算
@@ -160,7 +163,9 @@ async function init() {
   if (remoteHoldings !== null) {
     state.holdings = remoteHoldings;
     PORTFOLIO.saveHoldingsLocal(state.holdings);
-  } else {
+  }
+  // 持仓跟踪面板先渲染（不依赖竞价数据，早一点让用户看到「买了的票怎么办」）
+  else {
     // 一次性补齐默认持仓（仅首次运行该版本时，把缺失的默认票补进来；标记写入后不再补，
     // 用户主动删除的持仓不会被重新加回）。用于新持仓入账而不覆盖浏览器里已有的持仓。
     try {
@@ -181,6 +186,8 @@ async function init() {
     // 首次把本地账本落到服务端，之后以服务端为唯一真源
     if (state.holdings.length) PORTFOLIO.pushHoldings(state.holdings);
   }
+  // 持仓跟踪面板先渲染（不依赖竞价数据，早一点让用户看到「买了的票怎么办」）
+  try { if (typeof renderTrackPanel === 'function') renderTrackPanel(); } catch (e) { /* ignore */ }
 
   // 十日追龙：自选标的限定为「A股主板10日涨幅榜前30」，覆盖浏览器旧自选。
   // 榜单由 server/fetch_ten_day_rank.py 用真实日K生成，不是手工挑票。
@@ -947,6 +954,13 @@ async function markMorning(code, action) {
     rec.mark = action;
     rec.markAt = clockText();
     rec.tradePrice = action === 'bought' ? price : null;
+    if (action === 'bought' && typeof TRACK !== 'undefined') {
+      // 小冰页「已买」也进跟踪账本：之后按同一套止损/卖出日给处置建议
+      TRACK.add({
+        code: code, name: rec.name, strategy: 'xiaobing', buyPrice: price,
+        planStop: rec.stop || null, planSellDay: nextTradeDay(date), buyAt: date
+      });
+    }
   }
   writeMorningLocal(date, state.morning.recs);
   renderToday();
@@ -1035,9 +1049,14 @@ function renderTopLine() {
   const avg = top.avgRet == null ? '—' : (top.avgRet > 0 ? '+' : '') + Number(top.avgRet).toFixed(2) + '%';
   const cyc = state.cycleResult;
   const cycTxt = cyc ? esc(cyc.name || cyc.phase) + '（仓位 ' + esc(cyc.position || '—') + '）' : '周期加载中…';
+  const d = state.today.data || {};
+  const lockTxt = d.frozen
+    ? '<span class="topline-item locked"><b>名单锁单</b> ' + esc(String(d.frozenAt || '').slice(11, 16)) + ' 版 · 名单全天不变，现价照常更新</span>'
+    : '<span class="topline-item unlocked"><b>名单</b> 竞价快照未锁定</span>';
   host.innerHTML = '<div class="topline">' +
     '<span class="topline-item"><b>当前口径</b> 主板首板高分（≥82）+ 教材三系门槛</span>' +
     '<span class="topline-item"><b>T+1 回测</b> ' + esc(top.trades || '—') + ' 笔 · 胜率 ' + wr + ' · 均值 ' + avg + '</span>' +
+    lockTxt +
     '<span class="topline-item"><b>周期</b> ' + cycTxt + '</span></div>';
 }
 
@@ -1047,6 +1066,77 @@ function renderToday() {
   renderTodayDot();
   renderTodayReview();
   renderStrategyTabs();
+  renderTrackPanel();
+}
+
+/* ===== 三套单战法：格式化小工具 ===== */
+function stratEsc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+function stratNum(v) {
+  if (v === null || v === undefined || v === '' || isNaN(v) || !isFinite(v)) return null;
+  return Number(v);
+}
+function stratYi(v) {
+  const n = stratNum(v);
+  return n == null ? '—' : (Math.abs(n) >= 100 ? n.toFixed(0) : n.toFixed(1)) + ' 亿';
+}
+function stratPct(v) {
+  const n = stratNum(v);
+  return n == null ? '—' : (n > 0 ? '+' : '') + n.toFixed(1) + '%';
+}
+function stratInt(v, unit) {
+  const n = stratNum(v);
+  return n == null ? '—' : n + (unit || '');
+}
+// 理由文本里同时带「数值」和「依据」两段时，表格只取依据；但括号里的教材原文不能被切断
+function stratTail(s) {
+  const t = String(s == null ? '' : s);
+  const i = t.indexOf('：');
+  return (i > 0 && t.slice(0, i).indexOf('（') < 0) ? t.slice(i + 1) : t;
+}
+
+/**
+ * 全市场板块状态：前20（涨停强度榜）里的板块占比 + 连板梯队 + 空档。
+ * 数据来自 state.today.result.all（昨日涨停/炸板池，带 sector 与 lbc）。
+ * 口径与「研究/kb_sector_mainline.py」一致：前20 占 ≥5 只 且 高/中/低三层齐全 = 主线确认。
+ */
+function stratMarketState(res) {
+  const all = (res && res.all) || [];
+  const lbcOf = x => Number(x.lbc) || 0;
+  const ftOf = x => String(x.firstTime || '99:99:99');
+  const top20 = all.slice()
+    .sort((a, b) => lbcOf(b) - lbcOf(a) || (ftOf(a) < ftOf(b) ? -1 : (ftOf(a) > ftOf(b) ? 1 : 0)))
+    .slice(0, 20);
+  const by = {};
+  all.forEach(x => {
+    const s = x.sector || '未归类';
+    (by[s] = by[s] || { pool: [], top: [] }).pool.push(x);
+  });
+  top20.forEach(x => {
+    const s = x.sector || '未归类';
+    (by[s] = by[s] || { pool: [], top: [] }).top.push(x);
+  });
+  const rows = Object.keys(by).map(s => {
+    const g = by[s];
+    const lbcs = g.pool.map(lbcOf);
+    const tiers = { low: false, mid: false, high: false };
+    lbcs.forEach(n => { if (n <= 1) tiers.low = true; else if (n === 2) tiers.mid = true; else tiers.high = true; });
+    return {
+      sector: s, topN: g.top.length, poolN: g.pool.length,
+      max: lbcs.length ? Math.max.apply(null, lbcs) : 0,
+      tiers: tiers, full: tiers.low && tiers.mid && tiers.high
+    };
+  }).sort((a, b) => b.topN - a.topN || b.poolN - a.poolN);
+  const ok = rows.filter(r => r.topN >= 5 && r.full && r.sector !== '其他' && r.sector !== '未归类')[0] || null;
+  const weak = rows.filter(r => r.topN >= 5 && r.sector !== '其他' && r.sector !== '未归类')[0] || null;
+  const max = all.length ? Math.max.apply(null, all.map(lbcOf)) : 0;
+  let gap = 0;
+  for (let b = 2; b <= max; b++) if (!all.some(x => lbcOf(x) === b)) gap++;
+  const ladder = [];
+  for (let b = 1; b <= max; b++) ladder.push({ b: b, n: all.filter(x => lbcOf(x) === b).length });
+  const tiersLabel = r => ((r.tiers.high ? '高' : '') + (r.tiers.mid ? '中' : '') + (r.tiers.low ? '低' : '')) || '断档';
+  return { all: all, top20: top20, rows: rows.slice(0, 6), mainline: ok, weak: weak, max: max, gap: gap, ladder: ladder, tiersLabel: tiersLabel };
 }
 
 /**
@@ -1074,54 +1164,464 @@ function renderStrategyTabs() {
   });
 
   const res = state.today.result;
+  if (res && !state.today.blocks && !state.today.blocksLoading && typeof loadBlocks === 'function') loadBlocks();
   const picks = res ? (res.picks || []).concat(res.watch || []) : [];
-  const levels = new Set();
-  let maxB = 0;
-  picks.forEach(p => { const n = Number(p.lbc); if (isFinite(n) && n > 0) { levels.add(n); if (n > maxB) maxB = n; } });
-  let teamGap = null;
-  if (maxB) { let g = 0; for (let b = 2; b <= maxB; b++) if (!levels.has(b)) g++; teamGap = g; }
+  const mkEarly = stratMarketState(res);
+  // 梯队空档按「全市场连板梯队」算，不能只看推荐名单 —— 只看名单会把没进推荐的档位算成断档，
+  // 导致所有票被 teamGap 误杀（v1.14.25 修正）。
+  const maxB = mkEarly.max || 0;
+  const teamGap = maxB >= 2 ? mkEarly.gap : null;
   const ctx = { cycle: state.cycleResult || null, maxBoards: maxB || null, teamGap };
+  const esc = stratEsc;
 
-  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const meta = (res && res.meta) || {};
+  const senti = meta.sentiment || {};
+  const cycle = state.cycleResult || null;
+  const mk = mkEarly;
+  const rawByCode = {};
+  mk.all.forEach(x => { rawByCode[String(x.code)] = x; });
+
+  const cycleTxt = cycle
+    ? esc(cycle.name || cycle.phase || '—') + (cycle.position ? '（仓位 ' + esc(cycle.position) + '）' : '')
+    : '—';
+  const marketStrip = `
+    <div class="strat-market">
+      <div class="sm-item"><span>昨日涨停</span><b>${stratInt(senti.limitUp, ' 只')}</b></div>
+      <div class="sm-item"><span>炸板率</span><b>${stratNum(senti.brokenRate) == null ? '—' : senti.brokenRate.toFixed(1) + '%'}</b></div>
+      <div class="sm-item"><span>最高板</span><b>${mk.max} 板</b></div>
+      <div class="sm-item"><span>梯队空档</span><b>${mk.max < 2 ? '—' : (mk.gap === 0 ? '无空档' : '空 ' + mk.gap + ' 档')}</b></div>
+      <div class="sm-item"><span>连板数</span><b>${stratInt(senti.multiBoards, ' 只')}</b></div>
+      <div class="sm-item"><span>周期</span><b>${cycleTxt}</b></div>
+      <div class="sm-item"><span>上证</span><b>${meta.index && stratNum(meta.index.changePct) != null ? stratPct(meta.index.changePct) : '—'}</b></div>
+    </div>`;
+
+  const lockBar = (state.today.data && state.today.data.frozen)
+    ? `<div class="strat-lockbar ok">名单已锁定（${esc(String(state.today.data.frozenAt || '').slice(11, 16))} 版）· 之后只更新现价，不改名单</div>`
+    : `<div class="strat-lockbar warn">竞价快照还没锁定：9:25 之后名单仍可能变，先按顶部「现在锁定」定死</div>`;
+
+  const off = (state.today.blocks && state.today.blocks.ok) ? state.today.blocks : null;
+  const offMain = off && off.status === 'mainline_ok' ? off.mainline : null;
+  const offWeak = off && off.status === 'mainline_weak' ? off.weak : null;
+  const selfHeat = mk.rows.filter(r => r.sector !== '其他' && r.sector !== '未归类').slice(0, 3).map(r => esc(r.sector) + ' ' + r.topN + '/' + r.poolN).join(' · ');
+  const sectorBox = `
+    <div class="strat-sector">
+      <span class="ss-label">板块主线（${off ? '同花顺官方概念板块' : '系统自算'}）</span>
+      ${off
+        ? (offMain
+          ? `<span class="ss-ok">${esc(offMain.name)}<em>官方涨停 ${offMain.lu} 只 / 连板 ${offMain.ccb} 只 · 前20 占 ${offMain.topN} 只 · 梯队 ${esc(offMain.ladder)} · 最高 ${offMain.maxBoard} 板</em></span>`
+          : (offWeak
+            ? `<span class="ss-weak">${esc(offWeak.name)}<em>前20 占 ${offWeak.topN} 只，但梯队${esc(offWeak.ladder)}不全 → 未确认主线</em></span>`
+            : `<span class="ss-none">官方板块榜里没有板块在前20 占到 5 只 → 今日无主线</span>`))
+        : (mk.mainline
+          ? `<span class="ss-ok">${esc(mk.mainline.sector)}<em>前20 占 ${mk.mainline.topN} 只 / 全池 ${mk.mainline.poolN} 只 · 梯队 ${mk.tiersLabel(mk.mainline)} · 最高 ${mk.mainline.max} 板</em></span>`
+          : (mk.weak
+            ? `<span class="ss-weak">${esc(mk.weak.sector)}<em>前20 占 ${mk.weak.topN} 只，但梯队${mk.tiersLabel(mk.weak)}不全 → 未确认主线</em></span>`
+            : `<span class="ss-none">无板块在前20 占到 5 只 → 今日无主线</span>`))}
+      ${off ? `<div class="ss-rank">同花顺板块热度（涨停/连板）：${(off.heat || []).slice(0, 5).map(b => esc(b.name) + ' ' + b.lu + '/' + b.ccb).join(' · ') || '—'}</div>` : ''}
+      ${off ? '' : `<div class="ss-rank">板块热度（前 20 / 全池）：${selfHeat || '—'}</div>`}
+    </div>
+    <div class="strat-ladder">
+      <span class="sl-label">连板梯队（全市场昨日）</span>
+      ${mk.ladder.length ? mk.ladder.map(x => `<span class="sl-item ${x.n ? '' : 'void'}"><b>${x.b} 板</b>${x.n ? x.n + ' 只' : '空档'}</span>`).join('') : '<span class="sl-item void">暂无数据</span>'}
+    </div>`;
+
   const mods = [
-    { k: 'zhuangzhu', eng: window.ZHUANGZHU },
-    { k: 'zqnvwang', eng: window.ZQNVWANG },
-    { k: 'lxs', eng: window.LXS }
+    { k: 'zhuangzhu', eng: window.ZHUANGZHU, name: '庄主', rules: ['竞价高开 3–5%', '昨日涨停、不做 ≥4 板', '单票 3 成仓', '收盘确认止损', 'T+1 次日收盘卖'] },
+    { k: 'zqnvwang', eng: window.ZQNVWANG, name: '周期女王', rules: ['阶段闸：退潮/冰点空仓', '运化 30% · 确认 70%', '只打领涨（连板最高）', '示弱即走'] },
+    { k: 'lxs', eng: window.LXS, name: '龙行刺', rules: ['主轨：首板 1 进 2', '2 板 / 3 板不做', '≥4 板只列强中强', '固定 4% 止损', 'T+1 次日收盘卖'] }
   ];
+
+  // 每套战法的选股逻辑与口径（页面底部展开，跟代码里的判定一一对应）
+  const SPECS = {
+    zhuangzhu: [
+      { h: '① 数据与时点', p: '池子＝昨日涨停池 + 昨日炸板池 + 自选/持仓；时点＝9:25 竞价快照。只认 9:20–9:25 不可撤单段，量价才是真实意图。' },
+      { h: '② 账户铁律', p: '主板（60/00 开头）、T+1、一字/秒板买不进（一字硬板封死，排单也成交不了）。' },
+      { h: '③ 硬否决（1239 笔回测确认方向为负）', p: '成交额 <5 亿（−1.37%，t=−3.14）、成交额 >20 亿（−1.19%，t=−3.33）、连板梯队空 ≥2 档（−1.20%，t=−3.22）、换手 ≥30%（−3.79%）、流通市值 ≤35 亿（−2.78%）。任一命中即不出推荐。' },
+      { h: '④ 本门口径（庄主教材原文）', p: '竞价高开 3–5% 才接：超 5% 空间不够、容易冲高回落；不足 3% 资金不认可。昨日涨停且不做 ≥4 板（物极必反、高位板溢价不足即断板）。强者恒强——同条件下连板高者优先，开板换过手加分。' },
+      { h: '⑤ 板块主线', p: '主线＝前 20 涨停强度榜里占 ≥5 只，且该板块全池成员高（≥3 板）/中（2 板）/低（首板）三层齐全。板块名取同花顺官方概念板块，与 App 一致。' },
+      { h: '⑥ 交易计划', p: '9:30 开盘价买入，单票 3 成仓；止损＝收盘确认跌破买入日最低价，次日开盘无条件走；D2 收盘卖出。' },
+      { h: '⑦ 出处', p: '《集合竞价》《短线市场三大定律》《龙头板块如何形成》《龙头低吸战法》《建立属于你的交易系统》。' }
+    ],
+    zqnvwang: [
+      { h: '① 第一道闸：周期阶段', p: '退潮期「任何模式都失效，最好的方式是空仓」；余温期「整个阶段全部舍弃，一股都不碰」；切割期「等不到真风雨不出手」；冰点期「不动手，只记笔记」。只有运化攻击（3 成试错）与确认攻击（5–7 成）允许出手。' },
+      { h: '② 只打领涨', p: '当日连板最高者为领涨；一个不死不找下一个，昨日领涨＝今日领涨。跟风票一律不做。' },
+      { h: '③ 示弱即走', p: '「九死处理比一生更重要」——领涨一旦示弱立刻离场，不等反弹、不扛单。' },
+      { h: '④ 不看的与仍生效的', p: '本门不看竞价高开幅度、不把成交额带当加分项；但账户铁律（主板/T+1/一字买不到）与五项硬否决（成交额出带、梯队空 ≥2、换手 ≥30%、市值 ≤35 亿、2 板）照旧生效——这是账户安全线，不是选股风格。' },
+      { h: '⑤ 交易计划', p: '9:30 开盘价买入；仓位按阶段给（运化 30%、确认 70%）；D2 收盘卖或示弱即走。' },
+      { h: '⑥ 出处', p: '《周期体系》《确认攻击的识别与把握》《余温与孕化阶段的识别与应对》《自然之力仓随势动》。' }
+    ],
+    lxs: [
+      { h: '① 主轨：首板 1 进 2', p: '只做昨日首板（1 板）→ 今日 1 进 2；2 板、3 板不做（2 进 3 回测 −1.97%，t=−2.76）。' },
+      { h: '② 强中强支路', p: '≥4 板只列「强中强」支路，只提示、不主买——给的是观察名单，不是买入指令。' },
+      { h: '③ 量能与市值', p: '成交额 5–20 亿（<5 亿 −1.37%、>20 亿 −1.19%）、流通市值 >35 亿；换手 ≥30% 与梯队空 ≥2 档同样否决。' },
+      { h: '④ 审美三滤（R34）', p: '辨识度 / 题材级别 / 形态美感没有量化数据项，只提示不拦门槛——满足加分，不满足不否决。' },
+      { h: '⑤ 交易计划', p: '9:30 开盘价买入；固定 4% 止损，次日开盘无条件走（不扛单）；D2 收盘卖出。' },
+      { h: '⑥ 出处', p: '《1期05课 龙头的本质》《1期07课 如何选股做好次日推演》《1期09课 正确的大局观推演》《2期01课 体系的总结》《龙虎榜游资掘金·佛山低位首板》。' }
+    ]
+  };
+
   mods.forEach(m => {
     const host = document.getElementById('ttab-' + m.k);
     if (!host) return;
     if (!m.eng) { host.innerHTML = '<div class="strat-empty">模块未加载</div>'; return; }
     const r = m.eng.pick(picks, ctx);
     const main = r.main;
-    const okCard = main ? `
+    const raw = main ? (rawByCode[String(main.code)] || {}) : null;
+
+    let card = '';
+    if (main) {
+      const sector = (raw && raw.sector) || '';
+      const inMain = !!(mk.mainline && sector && sector === mk.mainline.sector);
+      const peers = sector
+        ? mk.all.filter(x => x.sector === sector && String(x.code) !== String(main.code))
+            .sort((a, b) => (Number(b.lbc) || 0) - (Number(a.lbc) || 0))
+            .slice(0, 6)
+        : [];
+      const sealRatio = (stratNum(raw && raw.sealFund) && stratNum(raw && raw.amount))
+        ? (raw.sealFund / raw.amount * 100) : null;
+      const reasons = ((raw && raw.reasons) || []).slice(0, 3);
+      const risks = ((raw && raw.risks) || []).slice(0, 2);
+      const bonus = main.bonus || [];
+      const stopTxt = (main.plan && main.plan.stop) || '';
+      const stopShort = stopTxt.split(/[，（]/)[0] || '';
+      const stopNote = stopTxt.slice(stopShort.length).replace(/^[，（]/u, '');
+      card = `
       <div class="strat-main">
-        <div class="strat-name">${esc(main.name)} <em>${esc(main.code)}</em></div>
-        <div class="strat-grid">
+        <div class="strat-name">${esc(main.name)} <em>${esc(main.code)}</em>
+          ${raw && raw.grade ? `<span class="strat-grade g-${esc(raw.grade)}">${esc(raw.grade)}</span>` : ''}
+          ${sector ? `<span class="strat-sector-tag">${esc(sector)}${inMain ? ' · 主线' : ''}</span>` : ''}
+          ${raw && stratNum(raw.score) != null ? `<span class="strat-score">评分 ${stratNum(raw.score)}</span>` : ''}
+        </div>
+        <div class="strat-metrics">
+          <div class="sm"><span>昨日板阶</span><b>${raw && raw.lbc ? esc(raw.lbc) + ' 板' : '—'}</b></div>
+          <div class="sm"><span>首封时间</span><b>${esc((raw && raw.firstTime) || '—')}</b></div>
+          <div class="sm"><span>开板次数</span><b>${stratInt(raw && raw.breakCount, ' 次')}</b></div>
+          <div class="sm"><span>封单/成交</span><b>${sealRatio == null ? '—' : sealRatio.toFixed(1) + '%'}</b></div>
+          <div class="sm"><span>竞价高开</span><b class="${stratNum(raw && raw.gap) > 0 ? 'up' : ''}">${stratPct(raw && raw.gap)}</b></div>
+          <div class="sm"><span>竞价额占昨额</span><b>${stratNum(raw && raw.amRatio) == null ? '—' : stratNum(raw.amRatio).toFixed(1) + '%'}</b></div>
+          <div class="sm"><span>昨日成交</span><b>${stratYi(raw && raw.amountYi)}</b></div>
+          <div class="sm"><span>换手</span><b>${stratNum(raw && raw.turnover) == null ? '—' : stratNum(raw.turnover).toFixed(1) + '%'}</b></div>
+          <div class="sm"><span>流通市值</span><b>${stratYi(raw && raw.floatMvYi)}</b></div>
+          <div class="sm"><span>同板块涨停</span><b>${stratInt(raw && raw.sectorCount, ' 只')}</b></div>
+        </div>
+        <div class="strat-plan">
           <div><span>买点</span><b>${main.plan && main.plan.buy ? (main.plan.buy.from != null ? esc(main.plan.buy.from) + '–' + esc(main.plan.buy.to) + ' 元' : '9:30 开盘价') : '9:30 开盘价'}</b></div>
           <div><span>仓位</span><b>${main.plan ? main.plan.positionPct : 0}%</b></div>
-          <div><span>止损</span><b>${esc((main.plan && main.plan.stop) || '')}</b></div>
+          <div><span>止损</span><b>${esc(stopShort)}</b></div>
           <div><span>卖出</span><b>${esc((main.plan && main.plan.sellDay) || 'D2')} 收盘</b></div>
         </div>
-        ${main.bonus && main.bonus.length ? `<div class="strat-tags">${main.bonus.map(x => `<span class="strat-tag">${esc(x.text)}</span>`).join('')}</div>` : ''}
-        ${main.manual && main.manual.length ? `<div class="strat-manual">需人工确认：${esc(main.manual[0].text)}</div>` : ''}
+        ${stopNote ? `<div class="strat-plan-note">止损细则：${esc(stopNote)}</div>` : ''}
+        ${bonus.length ? `<div class="strat-tags">${bonus.map(x => `<span class="strat-tag">+ ${esc(x.text)}</span>`).join('')}</div>` : ''}
+        ${reasons.length ? `<ul class="strat-why">${reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+        ${risks.length ? `<ul class="strat-risk">${risks.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+        ${peers.length ? `<div class="strat-peers">同板块其他涨停（${esc(sector)}）：${peers.map(p => esc(p.name) + '(' + (Number(p.lbc) || 1) + '板)').join('、')}</div>` : ''}
+        ${(main.manual && main.manual.length) ? `<div class="strat-manual">人工复核：${esc(main.manual[0].text)}</div>` : ''}
+        <div class="strat-act"><button class="strat-buybtn" data-code="${esc(main.code)}" data-name="${esc(main.name)}" data-strategy="${esc(m.k)}" data-stop="${esc(stopShort)}" data-sell="${esc((main.plan && main.plan.sellDay) || 'D2')}">我买了这只 → 记入跟踪</button></div>
+      </div>`;
+    }
+
+    const alts = (r.alts && r.alts.length) ? `
+      <div class="strat-sub"><b>备选（达标但非主买）</b>
+        <table class="strat-table"><thead><tr><th>名称</th><th>板阶</th><th>竞价</th><th>成交额</th><th>评分</th></tr></thead><tbody>
+        ${r.alts.map(a => {
+          const q = rawByCode[String(a.code)] || {};
+          return `<tr><td><b>${esc(a.name)}</b> <em>${esc(a.code)}</em></td><td>${q.lbc ? esc(q.lbc) + ' 板' : '—'}</td><td>${stratPct(q.gap)}</td><td>${stratYi(q.amountYi)}</td><td>${stratInt(q.score)}</td></tr>`;
+        }).join('')}
+        </tbody></table></div>` : '';
+
+    const strong = (r.strong && r.strong.length) ? `
+      <div class="strat-sub strong"><b>强中强支路（≥4 板，只提示不主买）</b>
+        <table class="strat-table"><thead><tr><th>名称</th><th>板阶</th><th>竞价</th><th>成交额</th><th>评分</th></tr></thead><tbody>
+        ${r.strong.map(a => {
+          const q = rawByCode[String(a.code)] || {};
+          return `<tr><td><b>${esc(a.name)}</b> <em>${esc(a.code)}</em></td><td>${q.lbc ? esc(q.lbc) + ' 板' : '—'}</td><td>${stratPct(q.gap)}</td><td>${stratYi(q.amountYi)}</td><td>${stratInt(q.score)}</td></tr>`;
+        }).join('')}
+        </tbody></table></div>` : '';
+
+    const near = (!main && r.rejected && r.rejected.length)
+      ? r.rejected.slice().sort((a, b) => (a.vetoes || []).length - (b.vetoes || []).length).slice(0, 3)
+      : [];
+    const nextTip = near.length ? `
+      <div class="strat-next"><b>今天不买，下一步盯什么</b>
+        ${near.map(x => {
+          const q = rawByCode[String(x.code)] || {};
+          return `<div class="sn-row"><em>${esc(x.name)} ${esc(x.code)}</em>竞价 ${stratPct(q.gap)} · 卡 ${x.vetoes.length} 条：${esc(x.vetoes.map(v => v.name).join('、'))}</div>`;
+        }).join('')}
+        <div class="sn-note">这几只是今天离门槛最近的；条件一旦达成才进主买，不提前埋伏。</div>
       </div>` : '';
-    const alts = (r.alts && r.alts.length) ? `<div class="strat-alts"><b>备选</b>${r.alts.map(a => `<span class="strat-alt">${esc(a.name)}(${esc(a.code)})</span>`).join('')}</div>` : '';
-    const strong = (r.strong && r.strong.length) ? `<div class="strat-strong"><b>强中强（只提示）</b>${r.strong.map(a => `<span class="strat-alt">${esc(a.name)}(${esc(a.code)})</span>`).join('')}</div>` : '';
+
     const rej = (r.rejected && r.rejected.length) ? `
-      <details class="strat-fold"><summary>未过门槛 ${r.rejected.length} 只（点开看原因）</summary>
-        ${r.rejected.slice(0, 12).map(x => `<div class="strat-rej"><b>${esc(x.name)}</b><em>${esc(x.code)}</em>${esc((x.vetoes[0] && x.vetoes[0].reason) || '')}</div>`).join('')}
+      <details class="strat-fold" open>
+        <summary>未过门槛 ${r.rejected.length} 只（逐条列出卡在哪）</summary>
+        <table class="strat-table rej"><thead><tr><th>名称</th><th>卡在哪</th><th>具体数值</th></tr></thead><tbody>
+        ${r.rejected.slice(0, 15).map(x => {
+          const q = rawByCode[String(x.code)] || {};
+          const v = x.vetoes[0] || {};
+          return `<tr><td><b>${esc(x.name)}</b> <em>${esc(x.code)}</em></td><td>${esc(v.name || '')}</td><td>${esc(stratTail(v.reason))}</td></tr>`;
+        }).join('')}
+        </tbody></table>
+        ${r.rejected.length > 15 ? `<div class="strat-foot">其余 ${r.rejected.length - 15} 只同样卡在上述条件，未逐条列出。</div>` : ''}
       </details>` : '';
+
+    const spec = SPECS[m.k] || [];
+    const specBox = spec.length ? `
+      <details class="strat-spec" open>
+        <summary>${esc(m.name)} · 选股逻辑与口径</summary>
+        <div class="spec-body">
+          ${spec.map(s => `<div class="spec-sec"><b>${esc(s.h)}</b><p>${esc(s.p)}</p></div>`).join('')}
+        </div>
+      </details>` : '';
+
     host.innerHTML = `
+      ${lockBar}${marketStrip}${sectorBox}
       <div class="strat-head ${r.empty ? 'no' : 'ok'}">
         <div class="strat-verdict">${r.empty ? '今天不买' : '今天出 1 只'}</div>
         <div class="strat-concl">${esc(r.conclusion.text)}</div>
         <div class="strat-reason">${esc(r.conclusion.reason)}</div>
+        <div class="strat-rules">${m.rules.map(x => `<span>${esc(x)}</span>`).join('')}</div>
       </div>
-      ${okCard}${strong}${alts}${rej}
-      <div class="strat-foot">口径：本模块教材原文 + 1239 笔回测验证过的硬否决；回测为正但不显著的条件只当提示，不当保证。</div>`;
+      ${card}${nextTip}${strong}${alts}${rej}
+      <div class="strat-foot">口径：本模块教材原文 + 1239 笔回测验证过的硬否决；回测为正但不显著的条件只当提示，不当保证。${off ? '板块主线取自同花顺官方概念板块榜（涨停家数前 20），按「前20 占 ≥5 只 + 梯队三层」判读，与同花顺 App 板块名一致，请顺手核对一眼。' : '板块主线由系统按「前20 占 ≥5 只 + 梯队三层」判读，请复核板块名是否与你的人工判断一致。'}</div>
+      ${specBox}`;
   });
 }
+
+/* ===================== 持仓跟踪（买了就记，之后每天给处置） =====================
+ * 用户场景：早上看到「庄主」推荐黑芝麻，买了；下午想知道还能不能补、还是等明天卖。
+ * 账本放服务端 data/live/holdings.json（与真实持仓同一份，重启/换浏览器都还在），
+ * 每条带 strategy（哪套战法选的）+ buyPrice + planStop + planSellDay，
+ * 页面用实时价算浮盈，并按该战法规则给「补 / 不补 / 走 / 明日卖」的处置建议。
+ */
+const TRACK = {
+  rows: [], loading: false, saving: false, loadedAt: 0, err: null,
+  quotes() { return Object.assign({}, state.today.quotes || {}, state.realtimeQuotes || {}); },
+  normalize(h) {
+    if (!h || typeof h !== 'object') return null;
+    const code = String(h.code || '').trim();
+    if (!/^\d{6}$/.test(code)) return null;
+    const n = v => (v === null || v === undefined || v === '' || isNaN(v)) ? null : Number(v);
+    return Object.assign({}, h, {
+      code: code,
+      name: h.name || code,
+      strategy: h.strategy || 'manual',
+      buyPrice: n(h.buyPrice != null ? h.buyPrice : h.cost),
+      planStop: n(h.planStop != null ? h.planStop : h.stop),
+      buyAt: h.buyAt || h.addedAt || '',
+      status: h.status || 'holding'
+    });
+  },
+  localRead() {
+    try {
+      const arr = JSON.parse(localStorage.getItem('XB_TRACKED_V1') || '[]');
+      return Array.isArray(arr) ? arr.map(h => TRACK.normalize(h)).filter(Boolean) : [];
+    } catch (e) { return []; }
+  },
+  localWrite() {
+    try { localStorage.setItem('XB_TRACKED_V1', JSON.stringify(TRACK.rows)); } catch (e) { /* ignore */ }
+  },
+  async load(force) {
+    if (TRACK.loading) return;
+    if (!force && TRACK.loadedAt && Date.now() - TRACK.loadedAt < 60000) return;
+    TRACK.loading = true;
+    try {
+      const r = await fetch('api/holdings?t=' + Date.now());
+      const j = await r.json();
+      if (j.ok && j.data && Array.isArray(j.data.holdings)) {
+        TRACK.rows = j.data.holdings.map(h => TRACK.normalize(h)).filter(Boolean);
+        TRACK.loadedAt = Date.now();
+        TRACK.err = null;
+        TRACK.localWrite();
+      } else throw new Error(j.error || '读取失败');
+    } catch (e) {
+      TRACK.err = '持仓读不到，先用本机缓存：' + e.message;
+      TRACK.rows = TRACK.localRead();
+    } finally {
+      TRACK.loading = false;
+      renderTrackPanel();
+    }
+  },
+  async save() {
+    TRACK.localWrite();
+    if (TRACK.saving) return;
+    TRACK.saving = true;
+    try {
+      const r = await fetch('api/holdings', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ holdings: TRACK.rows })
+      });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || j.message || '保存失败');
+      TRACK.err = null;
+    } catch (e) {
+      TRACK.err = '持仓已存在本机，服务端没写上：' + e.message;
+    } finally {
+      TRACK.saving = false;
+    }
+  },
+  active() { return TRACK.rows.filter(h => h.status !== 'closed'); },
+  /** 记一笔：同代码只留一条（再买同一只就更新成本和止损） */
+  async add(rec) {
+    const n = TRACK.normalize(rec);
+    if (!n) return;
+    if (!n.buyPrice) {
+      const q = TRACK.quotes()[n.code];
+      if (q && q.price) n.buyPrice = Number(q.price);
+    }
+    if (!n.buyAt) n.buyAt = new Date().toISOString().slice(0, 10);
+    if (!n.planSellDay) n.planSellDay = nextTradeDay(n.buyAt);
+    const i = TRACK.rows.findIndex(x => x.code === n.code && x.status !== 'closed');
+    if (i >= 0) TRACK.rows[i] = Object.assign({}, TRACK.rows[i], n);
+    else TRACK.rows.push(n);
+    await TRACK.save();
+    renderTrackPanel();
+  },
+  async close(code) {
+    TRACK.rows = TRACK.rows.map(h => h.code === code
+      ? Object.assign({}, h, { status: 'closed', closeAt: clockText() }) : h);
+    await TRACK.save();
+    renderTrackPanel();
+  }
+};
+
+function nextTradeDay(ymd) {
+  try {
+    const d = new Date(ymd + 'T00:00:00');
+    do { d.setDate(d.getDate() + 1); } while (d.getDay() === 0 || d.getDay() === 6);
+    const m = ('0' + (d.getMonth() + 1)).slice(-2), dd = ('0' + d.getDate()).slice(-2);
+    return m + '-' + dd;
+  } catch (e) { return ''; }
+}
+
+/** 处置建议：按战法规则 + 现价 vs 止损/成本 */
+function trackAdvise(h) {
+  const q = TRACK.quotes()[h.code] || {};
+  const price = (price => isNaN(price) ? null : Number(price))(q.price);
+  const cost = h.buyPrice || (h.cost != null ? Number(h.cost) : null);
+  const stop = h.planStop || (h.stop != null ? Number(h.stop) : null);
+  const st = h.strategy || 'manual';
+  const nameOf = { zhuangzhu: '庄主', zqnvwang: '周期女王', lxs: '龙行刺', xiaobing: '小冰', manual: '手工/实盘' }[st] || st;
+  if (price == null) {
+    return { tone: '', text: '等实时报价…先按止损 ' + (stop == null ? '—' : stop.toFixed(2)) + ' 盯住' };
+  }
+  const pnl = cost ? (price / cost - 1) * 100 : null;
+  const sellTxt = h.planSellDay ? ('，计划 ' + h.planSellDay + ' 收盘卖出') : '';
+  if (stop != null && price <= stop + 1e-6) {
+    return { tone: 'bad', text: '现价 ' + price.toFixed(2) + ' 已跌破止损 ' + stop.toFixed(2) + '：按铁律离场，不补仓' };
+  }
+  if (st === 'zqnvwang') {
+    return { tone: 'warn', text: '周期女王只吃一波：T+1 冲高不封板就卖，不补仓' + sellTxt };
+  }
+  if (st === 'lxs') {
+    return { tone: 'warn', text: '龙行刺：次日必须强开/连板，不连板即走，不补仓' + sellTxt };
+  }
+  if (st === 'zhuangzhu') {
+    if (pnl != null && pnl <= -3) {
+      return { tone: 'warn', text: '已回踩 ' + pnl.toFixed(1) + '%、未破止损 ' + (stop == null ? '—' : stop.toFixed(2)) + '：可小仓补（≤原仓一半），破止损就不补' + sellTxt };
+    }
+    return { tone: '', text: '庄主做趋势：不破 5 日线可持有；冲高不封板减半，D2 收盘走' + sellTxt };
+  }
+  if (st === 'xiaobing') {
+    if (pnl != null && pnl <= -2) {
+      return { tone: 'warn', text: '回踩 ' + pnl.toFixed(1) + '%、未破止损：可小仓补（≤原仓一半）；破止损无条件走' + sellTxt };
+    }
+    return { tone: '', text: '小冰按挂单计划：未破止损持有，冲高不封板减半' + sellTxt };
+  }
+  return { tone: '', text: '未绑定战法：按止损 ' + (stop == null ? '—' : stop.toFixed(2)) + ' 执行，跌破即走' };
+}
+
+function renderTrackPanel() {
+  const host = document.getElementById('trackPanel');
+  if (!host) return;
+  if (!TRACK.loadedAt && !TRACK.loading) { TRACK.load(); }
+  const rows = TRACK.active();
+  const quo = TRACK.quotes();
+  const head = `<div class="track-head"><b>持仓跟踪</b><em>买了就记一笔；之后每次刷新按战法规则给「补 / 不补 / 走 / 明日卖」，只给建议不下单</em></div>`;
+  const empty = `<div class="track-empty">还没有记录。看到推荐买了，就在对应卡片点「我买了这只」，或下面补记一只。</div>`;
+  const table = rows.length ? `
+    <table class="track-table">
+      <thead><tr><th>名称</th><th>战法</th><th>成本</th><th>现价</th><th>浮动</th><th>止损</th><th>处置建议</th><th></th></tr></thead>
+      <tbody>
+      ${rows.map(h => {
+        const q = quo[h.code] || {};
+        const price = q.price != null && !isNaN(q.price) ? Number(q.price) : null;
+        const cost = h.buyPrice || (h.cost != null ? Number(h.cost) : null);
+        const pnl = (price != null && cost) ? (price / cost - 1) * 100 : null;
+        const ad = trackAdvise(h);
+        return `<tr>
+          <td><b>${stratEsc(h.name)}</b> <em>${stratEsc(h.code)}</em></td>
+          <td>${stratEsc(({ zhuangzhu: '庄主', zqnvwang: '周期女王', lxs: '龙行刺', xiaobing: '小冰', manual: '实盘' })[h.strategy] || h.strategy)}</td>
+          <td>${cost == null ? '—' : cost.toFixed(2)}</td>
+          <td>${price == null ? '—' : price.toFixed(2)}</td>
+          <td class="${pnl == null ? '' : (pnl > 0 ? 'up' : 'dn')}">${pnl == null ? '—' : (pnl > 0 ? '+' : '') + pnl.toFixed(1) + '%'}</td>
+          <td>${h.planStop == null && h.stop == null ? '—' : Number(h.planStop != null ? h.planStop : h.stop).toFixed(2)}</td>
+          <td class="track-adv ${ad.tone}">${stratEsc(ad.text)}</td>
+          <td><button class="track-close" data-code="${stratEsc(h.code)}">已卖出</button></td>
+        </tr>`;
+      }).join('')}
+      </tbody>
+    </table>` : empty;
+  const form = `
+    <details class="track-form-wrap">
+      <summary>补记一只（已经买了但当时没点记录）</summary>
+      <form id="trackForm" class="track-form">
+        <input name="code" placeholder="代码 6 位" maxlength="6" required>
+        <input name="name" placeholder="名称（可不填）">
+        <input name="price" placeholder="买入价" type="number" step="0.01" required>
+        <select name="strategy">
+          <option value="zhuangzhu">庄主</option>
+          <option value="zqnvwang">周期女王</option>
+          <option value="lxs">龙行刺</option>
+          <option value="xiaobing">小冰</option>
+          <option value="manual">实盘/其它</option>
+        </select>
+        <input name="stop" placeholder="止损价（可不填）" type="number" step="0.01">
+        <button type="submit">记入跟踪</button>
+      </form>
+      <div class="track-note">记的是「推荐 → 买入」这条链：有成本、有该战法的止损和卖出日，之后每天都能看到该不该补、该不该走。</div>
+    </details>`;
+  host.innerHTML = `<div class="track-box">${head}${table}${form}</div>`;
+  const f = host.querySelector('#trackForm');
+  if (f) f.onsubmit = ev => {
+    ev.preventDefault();
+    const fd = new FormData(f);
+    const code = String(fd.get('code') || '').trim();
+    if (!/^\d{6}$/.test(code)) { alert('代码要 6 位数字'); return; }
+    TRACK.add({
+      code: code,
+      name: String(fd.get('name') || '').trim() || code,
+      buyPrice: Number(fd.get('price')),
+      planStop: fd.get('stop') ? Number(fd.get('stop')) : null,
+      strategy: String(fd.get('strategy') || 'manual'),
+      buyAt: new Date().toISOString().slice(0, 10)
+    });
+  };
+  host.querySelectorAll('.track-close').forEach(b => b.onclick = () => {
+    if (confirm('标记已卖出？会从跟踪列表移除（记录留在账本里）')) TRACK.close(b.getAttribute('data-code'));
+  });
+}
+
+// 「我买了这只」：三套页签主卡上的按钮（只记一笔，不替你下单）
+document.addEventListener('click', ev => {
+  const b = ev.target && ev.target.closest ? ev.target.closest('.strat-buybtn') : null;
+  if (!b) return;
+  const code = b.getAttribute('data-code');
+  const name = b.getAttribute('data-name');
+  const strategy = b.getAttribute('data-strategy') || 'manual';
+  const stop = b.getAttribute('data-stop');
+  const q = (TRACK.quotes() || {})[code] || {};
+  const defPrice = q.price != null ? Number(q.price) : '';
+  const px = prompt('买入价（默认现价）', defPrice);
+  if (px == null) return;
+  const qty = prompt('数量（股，可留空）', '');
+  TRACK.add({
+    code: code, name: name, strategy: strategy,
+    buyPrice: px ? Number(px) : defPrice,
+    quantity: qty ? Number(qty) : null,
+    planStop: stop && !isNaN(Number(stop)) ? Number(stop) : null,
+    planSellDay: b.getAttribute('data-sell') === 'D2' ? nextTradeDay(new Date().toISOString().slice(0, 10)) : null,
+    buyAt: new Date().toISOString().slice(0, 10)
+  });
+});
 
 /**
  * 今日复盘：9:25 选出来的票，现在走到哪一步了，每一条结论都挂教材/回测依据。
@@ -1197,6 +1697,7 @@ async function loadToday(opts) {
     await ensureLock();
     await syncMorning();
     await loadMorning();
+    await loadBlocks();
     await loadTodayQuotes();
   } catch (e) {
     state.today.error = '取数失败：' + e.message + '（确认「启动工作台.bat」在跑）';
@@ -1204,6 +1705,28 @@ async function loadToday(opts) {
     state.today.loading = false;
     if (state.activeView === 'today') renderToday();
     else if (state.activeView === 'dashboard') renderDashToday();
+  }
+}
+
+/** 同花顺官方概念板块判读（10 分钟一次，失败不阻塞主流程） */
+async function loadBlocks() {
+  if (state.today.blocksLoading) return;
+  const now = Date.now();
+  // 跟随竞价的基准日（昨日身份口径），保证板块判读和涨停池是同一天
+  const base = (state.today.data && state.today.data.baseDate) || '';
+  const cur = state.today.blocks;
+  if (cur && cur.ok && (now - (state.today.blocksAt || 0) < 600000) && (!base || cur.date === base)) return;
+  state.today.blocksLoading = true;
+  try {
+    const r = await fetch('api/blocks?t=' + now + (base ? '&date=' + base : ''));
+    const j = await r.json();
+    state.today.blocks = j;
+    state.today.blocksAt = Date.now();
+  } catch (e) {
+    state.today.blocks = { ok: false, error: e.message };
+  } finally {
+    state.today.blocksLoading = false;
+    if (state.activeView === 'today') renderStrategyTabs();
   }
 }
 
@@ -1220,7 +1743,9 @@ async function loadTodayQuotes() {
 
   const morningCodes = (state.morning.recs || []).map(r => r.code);
   const watchCodes = ((state.today.result && state.today.result.watch) || []).map(x => x.code);
-  const codes = [...new Set([...sigCodes, ...picks.map(p => p.code), ...morningCodes, ...watchCodes])].slice(0, 45).join(',');
+  // 持仓跟踪也要现价：买了的票可能早就不在今日 picks 里，不带上就永远显示「—」
+  const trackCodes = (typeof TRACK !== 'undefined' ? TRACK.active() : []).map(h => h.code);
+  const codes = [...new Set([...sigCodes, ...picks.map(p => p.code), ...morningCodes, ...watchCodes, ...trackCodes])].slice(0, 45).join(',');
   if (!codes) { state.today.lastQuote = Date.now(); return; }
   try {
     const r = await fetch('api/quotes?codes=' + codes + '&t=' + Date.now());
@@ -1231,6 +1756,7 @@ async function loadTodayQuotes() {
     }
   } catch (e) { /* 报价失败不清空旧价，页面继续用上一次的 */ }
   state.today.lastQuote = Date.now();
+  if (typeof renderTrackPanel === 'function') renderTrackPanel();
 }
 
 /** 仪表盘顶部那一行结论 */

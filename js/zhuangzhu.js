@@ -77,7 +77,7 @@
       bonus: bonus,
       score: bonus.reduce(function (a, x) { return a + x.w; }, 0),
       plan: plan(p, ctx),
-      manual: [{ id: 'sector', text: '板块主线（前 20 占 5 只 + 连板梯队）无历史数据，需人工看一眼：' + QUOTES.sector.quote }],
+      manual: [{ id: 'sector', text: '板块主线已由系统按同花顺官方概念板块「前 20 占 ≥5 只 + 梯队三层」判读，板块名与同花顺 App 一致，复核一眼即可：' + QUOTES.sector.quote }],
       quotes: Object.keys(QUOTES)
     };
   }

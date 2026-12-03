@@ -2093,3 +2093,112 @@ body.float-mode{font-size:12px;min-width:520px;min-height:420px}
 .strat-foot{font-size:11px;color:var(--muted);line-height:1.6;margin-top:8px}
 .strat-empty{font-size:12px;color:var(--muted);padding:12px}
 @media(max-width:760px){.strat-grid{grid-template-columns:repeat(2,1fr)}}
+
+/* ===== 四页签 · 信息增强（v1.14.25） ===== */
+.strat-market{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.strat-market .sm-item{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.strat-market .sm-item span{display:block;font-size:10.5px;color:var(--muted);margin-bottom:2px}
+.strat-market .sm-item b{font-size:14px;font-variant-numeric:tabular-nums}
+.strat-sector{background:var(--panel);border:1px solid var(--line);border-left:3px solid #8fb3d9;border-radius:8px;padding:9px 12px;margin-bottom:12px;font-size:12px;line-height:1.7}
+.strat-sector .ss-label{font-weight:700;color:var(--muted);margin-right:8px}
+.strat-sector .ss-ok{color:var(--danger);font-weight:700}
+.strat-sector .ss-weak{color:#8a6d1c;font-weight:600}
+.strat-sector .ss-none{color:var(--muted)}
+.strat-sector em{font-style:normal;font-weight:400;color:var(--muted);font-size:11px;margin-left:6px}
+.strat-sector .ss-rank{color:var(--muted);font-size:11px;margin-top:3px}
+.strat-rules{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.strat-rules span{font-size:10.5px;color:#4a6b8a;background:#eef4fa;border:1px solid #d8e6f3;border-radius:9px;padding:1px 7px}
+.strat-grade{display:inline-block;margin-left:8px;padding:0 6px;border-radius:9px;font-size:10px;font-weight:700;background:#f5efdc;color:#8a6d1c;vertical-align:2px}
+.strat-grade.g-S{background:#fdeaea;color:var(--danger)}
+.strat-sector-tag{display:inline-block;margin-left:6px;padding:0 7px;border-radius:9px;font-size:10px;background:#eef4fa;color:#4a6b8a;border:1px solid #d8e6f3;vertical-align:2px}
+.strat-score{margin-left:8px;font-size:11px;color:var(--muted)}
+.strat-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px}
+.strat-metrics .sm{background:#f7f8fa;border-radius:8px;padding:6px 9px}
+.strat-metrics .sm span{display:block;font-size:10.5px;color:var(--muted)}
+.strat-metrics .sm b{font-size:12.5px;font-variant-numeric:tabular-nums;line-height:1.5;display:block}
+.strat-metrics .sm b.up{color:var(--danger)}
+.strat-plan{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.strat-plan>div{background:#fafbfc;border-radius:8px;padding:8px 10px}
+.strat-plan span{display:block;font-size:10.5px;color:var(--muted)}
+.strat-plan b{font-size:12.5px;line-height:1.55;display:block}
+.strat-why{margin:9px 0 0;padding:0;list-style:none;font-size:11.5px;color:#1c7a3d;line-height:1.75}
+.strat-why li:before{content:"✓ ";font-weight:700}
+.strat-risk{margin:4px 0 0;padding:0;list-style:none;font-size:11.5px;color:#8a5a1c;line-height:1.75}
+.strat-risk li:before{content:"⚠ ";font-weight:700}
+.strat-sub{margin:10px 0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.strat-sub.strong{border-left:3px solid #c9b458}
+.strat-sub>b{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+.strat-table{width:100%;border-collapse:collapse;font-size:11.5px}
+.strat-table th{text-align:left;color:var(--muted);font-weight:600;padding:3px 6px;border-bottom:1px solid var(--line);font-size:10.5px}
+.strat-table td{padding:4px 6px;border-bottom:1px dashed #eef0f3;font-variant-numeric:tabular-nums}
+.strat-table td b{color:var(--text)}
+.strat-table td em{font-style:normal;color:var(--muted);font-size:10.5px;margin-left:4px}
+.strat-table.rej td:nth-child(2){color:var(--danger);white-space:nowrap}
+.strat-table.rej td:nth-child(3){color:var(--muted)}
+@media(max-width:900px){.strat-market{grid-template-columns:repeat(4,minmax(0,1fr))}.strat-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.strat-plan{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* v1.14.25 追加：连板梯队条 / 同板块成员 / 今日不买的下一步 */
+.strat-ladder{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 12px;margin-bottom:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.sl-label{font-size:12px;color:var(--muted)}
+.sl-item{font-size:12px;padding:3px 9px;border-radius:999px;background:rgba(64,132,255,.10);color:var(--text)}
+.sl-item b{font-weight:600;margin-right:5px}
+.sl-item.void{background:rgba(255,86,86,.12);color:#ff7676}
+.strat-peers{margin-top:8px;font-size:12px;color:var(--muted);line-height:1.7}
+.strat-next{padding:11px 13px;margin-bottom:10px;border:1px dashed var(--line);border-radius:10px;background:rgba(255,255,255,.02)}
+.strat-next>b{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600}
+.sn-row{font-size:13px;line-height:1.9}
+.sn-row em{font-style:normal;color:var(--muted);margin-left:6px}
+.sn-note{font-size:11px;color:var(--muted);margin-top:5px;line-height:1.6}
+@media(max-width:900px){.strat-ladder{gap:6px}.sl-item{font-size:11px;padding:2px 7px}}
+
+.strat-plan-note{margin:2px 0 0;font-size:11px;color:var(--muted);line-height:1.6}
+
+/* v1.14.25 追加：每套战法选股逻辑与口径（页尾折叠） */
+.strat-spec{margin-top:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.strat-spec>summary{cursor:pointer;padding:10px 13px;font-size:12px;color:var(--muted);font-weight:600;list-style:none}
+.strat-spec>summary::-webkit-details-marker{display:none}
+.strat-spec>summary:before{content:"▸ ";color:var(--muted)}
+.strat-spec[open]>summary:before{content:"▾ "}
+.strat-spec .spec-body{padding:2px 13px 12px}
+.spec-sec{padding:6px 0;border-top:1px dashed var(--line)}
+.spec-sec:first-child{border-top:none}
+.spec-sec b{font-size:12px;color:#4a90ff;display:block;margin-bottom:3px;font-weight:600}
+.spec-sec p{margin:0;font-size:12px;color:var(--text);line-height:1.85}
+
+/* ===== 持仓跟踪（v1.14.26）===== */
+#trackPanel { margin: 10px 0 4px; }
+.track-box { border: 1px solid #e3e8ef; border-radius: 10px; padding: 10px 12px; background: #fff; }
+.track-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.track-head b { font-size: 15px; color: #1f2a37; }
+.track-head em { font-style: normal; font-size: 12px; color: #7b8794; }
+.track-empty { font-size: 13px; color: #7b8794; padding: 6px 0 8px; }
+.track-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.track-table th { text-align: left; color: #7b8794; font-weight: 500; padding: 6px 6px; border-bottom: 1px solid #eef1f5; white-space: nowrap; }
+.track-table td { padding: 7px 6px; border-bottom: 1px solid #f4f6f9; vertical-align: middle; }
+.track-table td em { font-style: normal; color: #9aa5b1; font-size: 12px; }
+.track-table td.up { color: #d03050; font-weight: 600; }
+.track-table td.dn { color: #1f9d55; font-weight: 600; }
+.track-adv { max-width: 420px; line-height: 1.5; }
+.track-adv.bad { color: #c62828; font-weight: 600; }
+.track-adv.warn { color: #d46b08; }
+.track-close { border: 1px solid #dcdfe6; background: #fff; border-radius: 6px; padding: 3px 8px; font-size: 12px; color: #4b5563; cursor: pointer; }
+.track-close:hover { border-color: #b9c2cf; }
+.track-form-wrap { margin-top: 10px; }
+.track-form-wrap summary { cursor: pointer; font-size: 12px; color: #7b8794; }
+.track-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.track-form input, .track-form select { border: 1px solid #dcdfe6; border-radius: 6px; padding: 5px 8px; font-size: 13px; }
+.track-form input[name=code] { width: 96px; }
+.track-form input[name=name] { width: 110px; }
+.track-form input[name=price], .track-form input[name=stop] { width: 88px; }
+.track-form button { border: 0; background: #1f6feb; color: #fff; border-radius: 6px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+.track-note { margin-top: 8px; font-size: 12px; color: #7b8794; line-height: 1.6; }
+.strat-act { margin-top: 10px; }
+.strat-buybtn { border: 1px solid #1f6feb; color: #1f6feb; background: #f3f8ff; border-radius: 7px; padding: 7px 12px; font-size: 13px; cursor: pointer; }
+.strat-buybtn:hover { background: #e6f0ff; }
+@media (max-width: 900px) { .track-table { display: block; overflow-x: auto; white-space: nowrap; } .track-adv { white-space: normal; } }
+
+.topline-item.locked b { color: #1f9d55; }
+.topline-item.unlocked b { color: #b45309; }
+.strat-lockbar { font-size: 12px; padding: 6px 10px; border-radius: 7px; margin-bottom: 8px; }
+.strat-lockbar.ok { background: #ecfdf3; color: #067647; border: 1px solid #abefc6; }
+.strat-lockbar.warn { background: #fffaeb; color: #b54708; border: 1px solid #fedf89; }
