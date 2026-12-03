@@ -1378,6 +1378,80 @@ def papersim_save(date, payload):
 
 # ---------- 真实持仓（服务端持久化：AI 可按天更新，不再只躺在浏览器 localStorage） ----------
 HOLDINGS_FILE = os.path.join(LIVE_DIR, 'holdings.json')
+# ---------- 自动跟踪账本（2026-12-03）：推荐即视为已买，四套分开记，固定 1 手 ----------
+AUTO_TRACK_DIR = os.path.join(LIVE_DIR, 'auto-track')
+
+
+def auto_track_accounts():
+    """四个人的模拟账户（每人 10 万，按战法仓位）：已结算笔数/胜率/累计盈亏/在场笔数。"""
+    names = ('xiaobing', 'zhuangzhu', 'zqnvwang', 'lxs')
+    out = {k: {'initial': 100000, 'closed': 0, 'wins': 0, 'winRate': None,
+               'realizedPnl': 0.0, 'open': 0} for k in names}
+    try:
+        files = sorted([x for x in os.listdir(AUTO_TRACK_DIR) if x.endswith('.json')])
+        for fn in files:
+            try:
+                with open(os.path.join(AUTO_TRACK_DIR, fn), 'r', encoding='utf-8') as f:
+                    o = json.load(f)
+            except Exception:
+                continue
+            for r in (o.get('records') or []):
+                k = r.get('strategy')
+                if k not in out:
+                    continue
+                if r.get('status') == 'closed':
+                    out[k]['closed'] += 1
+                    amt = r.get('pnlAmount')
+                    if amt is None and r.get('buyPrice') and r.get('closePrice') and r.get('qty'):
+                        amt = (float(r['closePrice']) - float(r['buyPrice'])) * float(r['qty'])
+                    if amt is not None:
+                        out[k]['realizedPnl'] += float(amt)
+                        if float(amt) > 0:
+                            out[k]['wins'] += 1
+                else:
+                    out[k]['open'] += 1
+    except Exception:
+        pass
+    for k in names:
+        a = out[k]
+        a['realizedPnl'] = round(a['realizedPnl'], 2)
+        a['winRate'] = round(a['wins'] / a['closed'] * 100, 1) if a['closed'] else None
+    return out
+
+
+def auto_track_load(date=None):
+    d = str(date or time.strftime('%Y%m%d')).replace('-', '')
+    path = os.path.join(AUTO_TRACK_DIR, d + '.json')
+    base = {'date': d, 'records': [], 'updatedAt': None, 'history': []}
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            obj = json.load(f)
+        if isinstance(obj, dict):
+            base.update({k: obj.get(k) for k in ('date', 'records', 'updatedAt') if obj.get(k) is not None})
+    except Exception:
+        pass
+    # 最近已结算记录（给页面「历史」一栏，最多 5 天）
+    hist = []
+    try:
+        files = sorted([x for x in os.listdir(AUTO_TRACK_DIR) if x.endswith('.json')], reverse=True)
+        for fn in files:
+            if fn == d + '.json':
+                continue
+            try:
+                with open(os.path.join(AUTO_TRACK_DIR, fn), 'r', encoding='utf-8') as f:
+                    o = json.load(f)
+                closed = [r for r in (o.get('records') or []) if r.get('status') == 'closed']
+                if closed:
+                    hist.append({'date': o.get('date'), 'records': closed})
+            except Exception:
+                continue
+            if len(hist) >= 5:
+                break
+    except Exception:
+        pass
+    base['history'] = hist
+    base['accounts'] = auto_track_accounts()
+    return base
 _HOLDING_FIELDS = ('code', 'name', 'quantity', 'cost', 'stop', 'grade', 'addedAt', 'note',
                    'strategy', 'buyPrice', 'buyAt', 'planStop', 'planSellDay', 'planNote',
                    'status', 'closePrice', 'closeAt')
@@ -1745,7 +1819,7 @@ def _auction_freeze_path(date):
     return os.path.join(AUCTION_FREEZE_DIR, 'auction-%s.json' % date)
 
 
-def build_auction(extra_codes=None):
+def _build_auction_frozen(extra_codes=None):
     phase, _desc = market_phase()
     base, auc_date = resolve_auction_dates()
     path = _auction_freeze_path(auc_date)
@@ -1792,6 +1866,54 @@ def build_auction(extra_codes=None):
     else:
         data['frozen'] = False
     return data
+
+
+_AUCTION_BUILD_LOCK = threading.Lock()
+
+
+def build_auction(extra_codes=None):
+    """并发闸：后台调度线程与前端请求同时到达时，只让一个真正去抓/冻结，避免重复写快照。"""
+    with _AUCTION_BUILD_LOCK:
+        return _build_auction_frozen(extra_codes)
+
+
+# ---------- 自动跟踪调度（2026-12-03）----------
+# 关键：不依赖浏览器。服务常驻线程在 9:24 后自己抓竞价快照，9:25 后第一份即冻结；
+# 再调 Node 一次性脚本，按四套战法各自出主买、按开盘价入账、到期结算。
+def _node_bin():
+    for c in (conf('WORKBENCH_NODE'), r'D:\Tools\nodejs\node.exe', r'C:\Program Files\nodejs\node.exe'):
+        try:
+            if c and os.path.exists(c):
+                return c
+        except Exception:
+            pass
+    try:
+        import shutil
+        return shutil.which('node')
+    except Exception:
+        return None
+
+
+def auto_track_loop():
+    while True:
+        try:
+            t = time.localtime()
+            hm = t.tm_hour * 100 + t.tm_min
+            if t.tm_wday < 5 and 924 <= hm <= 1505:
+                try:
+                    build_auction()          # 9:25 后第一份自动冻结，浏览器开不开都一样
+                except Exception as e:
+                    print('自动抓竞价失败：%s' % e)
+                node = _node_bin()
+                if node:
+                    try:
+                        subprocess.run([node, os.path.join(ROOT, 'server', 'auto_track_once.js')],
+                                       timeout=180, **no_window_kwargs())
+                    except Exception as e:
+                        print('自动跟踪脚本失败：%s' % e)
+        except Exception as e:
+            print('自动跟踪调度异常：%s' % e)
+        time.sleep(20 if 924 <= int(time.strftime('%H%M')) < 935 else 180)
 
 
 def fetch_watchdata(codes):
@@ -2302,6 +2424,14 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 self._send({'ok': False, 'error': '板块判读失败：%s' % e})
 
+        elif path == '/api/auto-track':
+            # 自动跟踪账本：默认今天，?date=YYYYMMDD 可查历史
+            try:
+                d = (q.get('date', [''])[0] or '').strip().replace('-', '')
+                self._send({'ok': True, 'data': auto_track_load(d or None)})
+            except Exception as e:
+                self._send({'ok': False, 'error': '自动跟踪读取失败：%s' % e})
+
         elif path == '/api/quotes':
             # ?codes=300308,300502  或  不传=快照全部
             snap = get_snapshot()
@@ -2580,6 +2710,12 @@ if __name__ == '__main__':
         print('快照日更已启动（盘前 9:10 / 收盘后 15:35 自动重拉行情与日K）')
     except Exception as e:
         print('快照日更启动失败：%s' % e)
+    # 自动跟踪：9:24 起服务端自己抓竞价（不依赖浏览器），四套战法分开记账、到期结算
+    try:
+        threading.Thread(target=auto_track_loop, daemon=True).start()
+        print('自动跟踪已启动（9:24~15:05 服务端自主抓取 + 四套战法自动记账）')
+    except Exception as e:
+        print('自动跟踪启动失败：%s' % e)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

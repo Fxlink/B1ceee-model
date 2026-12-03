@@ -954,13 +954,6 @@ async function markMorning(code, action) {
     rec.mark = action;
     rec.markAt = clockText();
     rec.tradePrice = action === 'bought' ? price : null;
-    if (action === 'bought' && typeof TRACK !== 'undefined') {
-      // 小冰页「已买」也进跟踪账本：之后按同一套止损/卖出日给处置建议
-      TRACK.add({
-        code: code, name: rec.name, strategy: 'xiaobing', buyPrice: price,
-        planStop: rec.stop || null, planSellDay: nextTradeDay(date), buyAt: date
-      });
-    }
   }
   writeMorningLocal(date, state.morning.recs);
   renderToday();
@@ -1316,7 +1309,6 @@ function renderStrategyTabs() {
         ${risks.length ? `<ul class="strat-risk">${risks.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
         ${peers.length ? `<div class="strat-peers">同板块其他涨停（${esc(sector)}）：${peers.map(p => esc(p.name) + '(' + (Number(p.lbc) || 1) + '板)').join('、')}</div>` : ''}
         ${(main.manual && main.manual.length) ? `<div class="strat-manual">人工复核：${esc(main.manual[0].text)}</div>` : ''}
-        <div class="strat-act"><button class="strat-buybtn" data-code="${esc(main.code)}" data-name="${esc(main.name)}" data-strategy="${esc(m.k)}" data-stop="${esc(stopShort)}" data-sell="${esc((main.plan && main.plan.sellDay) || 'D2')}">我买了这只 → 记入跟踪</button></div>
       </div>`;
     }
 
@@ -1493,9 +1485,9 @@ function nextTradeDay(ymd) {
 }
 
 /** 处置建议：按战法规则 + 现价 vs 止损/成本 */
-function trackAdvise(h) {
+function trackAdvise(h, priceIn) {
   const q = TRACK.quotes()[h.code] || {};
-  const price = (price => isNaN(price) ? null : Number(price))(q.price);
+  const price = (p => isNaN(p) ? null : Number(p))(priceIn != null ? priceIn : q.price);
   const cost = h.buyPrice || (h.cost != null ? Number(h.cost) : null);
   const stop = h.planStop || (h.stop != null ? Number(h.stop) : null);
   const st = h.strategy || 'manual';
@@ -1529,99 +1521,104 @@ function trackAdvise(h) {
   return { tone: '', text: '未绑定战法：按止损 ' + (stop == null ? '—' : stop.toFixed(2)) + ' 执行，跌破即走' };
 }
 
+/* ===== 自动跟踪（2026-12-03）：推荐即视为已买，四套分开记，固定 1 手 =====
+ * 服务端 9:24 起自己抓竞价并冻结，Node 脚本按四套战法各自的主买自动入账；
+ * 前端只读展示，不需要点任何按钮。成本=当日开盘价，到期(D2 收盘)自动结算归档。
+ */
+const AUTO = {
+  rows: [], history: [], accounts: {}, at: 0, loading: false, err: null, updatedAt: null,
+  date() {
+    const d = (state.today && state.today.data && state.today.data.auctionDate) || '';
+    return String(d).replace(/-/g, '');
+  },
+  async load(force) {
+    if (AUTO.loading) return;
+    if (!force && AUTO.at && Date.now() - AUTO.at < 30000) return;
+    AUTO.loading = true;
+    try {
+      const r = await fetch('api/auto-track?date=' + AUTO.date() + '&t=' + Date.now());
+      const j = await r.json();
+      if (j.ok && j.data) {
+        AUTO.rows = j.data.records || [];
+        AUTO.history = j.data.history || [];
+        AUTO.accounts = j.data.accounts || {};
+        AUTO.updatedAt = j.data.updatedAt || null;
+        AUTO.err = null;
+      } else throw new Error(j.error || '读取失败');
+    } catch (e) {
+      AUTO.err = '自动跟踪未连上：' + e.message;
+    } finally {
+      AUTO.loading = false;
+      AUTO.at = Date.now();
+      renderTrackPanel();
+      if (state.activeView === 'papersim') renderFourAccounts();
+    }
+  },
+  active() { return AUTO.rows.filter(r => r.status !== 'closed'); },
+  codes() { return AUTO.active().map(r => r.code); },
+  resonance(code) {
+    const ks = {};
+    AUTO.active().forEach(r => { if (r.code === code) ks[r.strategy] = 1; });
+    return Object.keys(ks);
+  }
+};
+
+const STRAT_NAME = { xiaobing: '小冰', zhuangzhu: '庄主', zqnvwang: '周期女王', lxs: '龙行刺', manual: '实盘' };
+
 function renderTrackPanel() {
   const host = document.getElementById('trackPanel');
   if (!host) return;
-  if (!TRACK.loadedAt && !TRACK.loading) { TRACK.load(); }
-  const rows = TRACK.active();
-  const quo = TRACK.quotes();
-  const head = `<div class="track-head"><b>持仓跟踪</b><em>买了就记一笔；之后每次刷新按战法规则给「补 / 不补 / 走 / 明日卖」，只给建议不下单</em></div>`;
-  const empty = `<div class="track-empty">还没有记录。看到推荐买了，就在对应卡片点「我买了这只」，或下面补记一只。</div>`;
+  if (!AUTO.at && !AUTO.loading) AUTO.load();
+  const rows = AUTO.active();
+  const hist = AUTO.history || [];
+  const time = AUTO.updatedAt ? String(AUTO.updatedAt).replace('T', ' ').slice(0, 19) : '等待服务端 9:24 自动抓取';
+  const head = `<div class="track-head"><b>自动跟踪</b><em>推荐即视为已买 · 四套分开记 · 固定 1 手 · 成本=当日开盘价 · 到 D2 收盘自动结算</em></div>
+    <div class="track-sub">无需任何操作。服务端 9:24 起自己抓竞价，9:25 后第一份即锁定；前端只展示。更新时间：${stratEsc(time)}</div>`;
+  const empty = `<div class="track-empty">今天还没有自动记录（9:25 前为空）。到点后服务端会自动抓取，刷新即可看到。</div>`;
   const table = rows.length ? `
     <table class="track-table">
-      <thead><tr><th>名称</th><th>战法</th><th>成本</th><th>现价</th><th>浮动</th><th>止损</th><th>处置建议</th><th></th></tr></thead>
+      <thead><tr><th>名称</th><th>战法</th><th>成本</th><th>现价</th><th>浮动</th><th>止损</th><th>计划卖出</th><th>处置建议</th></tr></thead>
       <tbody>
       ${rows.map(h => {
-        const q = quo[h.code] || {};
+        const q = (state.today.quotes || {})[h.code] || (state.realtimeQuotes || {})[h.code] || {};
         const price = q.price != null && !isNaN(q.price) ? Number(q.price) : null;
-        const cost = h.buyPrice || (h.cost != null ? Number(h.cost) : null);
+        const cost = h.buyPrice != null ? Number(h.buyPrice) : null;
         const pnl = (price != null && cost) ? (price / cost - 1) * 100 : null;
         const ad = trackAdvise(h);
+        const res = AUTO.resonance(h.code);
         return `<tr>
-          <td><b>${stratEsc(h.name)}</b> <em>${stratEsc(h.code)}</em></td>
-          <td>${stratEsc(({ zhuangzhu: '庄主', zqnvwang: '周期女王', lxs: '龙行刺', xiaobing: '小冰', manual: '实盘' })[h.strategy] || h.strategy)}</td>
-          <td>${cost == null ? '—' : cost.toFixed(2)}</td>
+          <td><b>${stratEsc(h.name)}</b> <em>${stratEsc(h.code)}</em>${res.length > 1 ? `<span class="track-res">共振 ×${res.length}</span>` : ''}</td>
+          <td>${stratEsc(STRAT_NAME[h.strategy] || h.strategy)}</td>
+          <td>${cost == null ? '待开盘价' : cost.toFixed(2)}</td>
           <td>${price == null ? '—' : price.toFixed(2)}</td>
           <td class="${pnl == null ? '' : (pnl > 0 ? 'up' : 'dn')}">${pnl == null ? '—' : (pnl > 0 ? '+' : '') + pnl.toFixed(1) + '%'}</td>
-          <td>${h.planStop == null && h.stop == null ? '—' : Number(h.planStop != null ? h.planStop : h.stop).toFixed(2)}</td>
+          <td>${h.planStop == null ? '—' : Number(h.planStop).toFixed(2)}</td>
+          <td>${stratEsc(h.planSellDay || '—')}</td>
           <td class="track-adv ${ad.tone}">${stratEsc(ad.text)}</td>
-          <td><button class="track-close" data-code="${stratEsc(h.code)}">已卖出</button></td>
         </tr>`;
       }).join('')}
       </tbody>
     </table>` : empty;
-  const form = `
-    <details class="track-form-wrap">
-      <summary>补记一只（已经买了但当时没点记录）</summary>
-      <form id="trackForm" class="track-form">
-        <input name="code" placeholder="代码 6 位" maxlength="6" required>
-        <input name="name" placeholder="名称（可不填）">
-        <input name="price" placeholder="买入价" type="number" step="0.01" required>
-        <select name="strategy">
-          <option value="zhuangzhu">庄主</option>
-          <option value="zqnvwang">周期女王</option>
-          <option value="lxs">龙行刺</option>
-          <option value="xiaobing">小冰</option>
-          <option value="manual">实盘/其它</option>
-        </select>
-        <input name="stop" placeholder="止损价（可不填）" type="number" step="0.01">
-        <button type="submit">记入跟踪</button>
-      </form>
-      <div class="track-note">记的是「推荐 → 买入」这条链：有成本、有该战法的止损和卖出日，之后每天都能看到该不该补、该不该走。</div>
-    </details>`;
-  host.innerHTML = `<div class="track-box">${head}${table}${form}</div>`;
-  const f = host.querySelector('#trackForm');
-  if (f) f.onsubmit = ev => {
-    ev.preventDefault();
-    const fd = new FormData(f);
-    const code = String(fd.get('code') || '').trim();
-    if (!/^\d{6}$/.test(code)) { alert('代码要 6 位数字'); return; }
-    TRACK.add({
-      code: code,
-      name: String(fd.get('name') || '').trim() || code,
-      buyPrice: Number(fd.get('price')),
-      planStop: fd.get('stop') ? Number(fd.get('stop')) : null,
-      strategy: String(fd.get('strategy') || 'manual'),
-      buyAt: new Date().toISOString().slice(0, 10)
-    });
-  };
-  host.querySelectorAll('.track-close').forEach(b => b.onclick = () => {
-    if (confirm('标记已卖出？会从跟踪列表移除（记录留在账本里）')) TRACK.close(b.getAttribute('data-code'));
-  });
+  const histBox = hist.length ? `
+    <details class="track-hist">
+      <summary>最近结算（${hist.reduce((n, x) => n + (x.records || []).length, 0)} 笔）</summary>
+      <table class="track-table">
+        <thead><tr><th>日期</th><th>名称</th><th>战法</th><th>买价</th><th>卖价</th><th>盈亏</th></tr></thead>
+        <tbody>
+        ${hist.flatMap(x => (x.records || []).map(r => `<tr>
+          <td>${stratEsc(String(x.date || '')).slice(4, 6)}-${stratEsc(String(x.date || '')).slice(6, 8)}</td>
+          <td><b>${stratEsc(r.name)}</b> <em>${stratEsc(r.code)}</em></td>
+          <td>${stratEsc(STRAT_NAME[r.strategy] || r.strategy)}</td>
+          <td>${r.buyPrice == null ? '—' : Number(r.buyPrice).toFixed(2)}</td>
+          <td>${r.closePrice == null ? '—' : Number(r.closePrice).toFixed(2)}</td>
+          <td class="${r.pnlPct == null ? '' : (r.pnlPct > 0 ? 'up' : 'dn')}">${r.pnlPct == null ? '—' : (r.pnlPct > 0 ? '+' : '') + Number(r.pnlPct).toFixed(1) + '%'}</td>
+        </tr>`)).join('')}
+        </tbody>
+      </table>
+    </details>` : '';
+  host.innerHTML = `<div class="track-box">${head}${table}${histBox}
+    <div class="track-note">口径：哪套战法出主买就记哪套，同一只被多套推荐会并列多条并标「共振」；1 手只为看方向，不代表你的真实仓位。${AUTO.err ? '<span class="track-err">' + stratEsc(AUTO.err) + '</span>' : ''}</div></div>`;
 }
-
-// 「我买了这只」：三套页签主卡上的按钮（只记一笔，不替你下单）
-document.addEventListener('click', ev => {
-  const b = ev.target && ev.target.closest ? ev.target.closest('.strat-buybtn') : null;
-  if (!b) return;
-  const code = b.getAttribute('data-code');
-  const name = b.getAttribute('data-name');
-  const strategy = b.getAttribute('data-strategy') || 'manual';
-  const stop = b.getAttribute('data-stop');
-  const q = (TRACK.quotes() || {})[code] || {};
-  const defPrice = q.price != null ? Number(q.price) : '';
-  const px = prompt('买入价（默认现价）', defPrice);
-  if (px == null) return;
-  const qty = prompt('数量（股，可留空）', '');
-  TRACK.add({
-    code: code, name: name, strategy: strategy,
-    buyPrice: px ? Number(px) : defPrice,
-    quantity: qty ? Number(qty) : null,
-    planStop: stop && !isNaN(Number(stop)) ? Number(stop) : null,
-    planSellDay: b.getAttribute('data-sell') === 'D2' ? nextTradeDay(new Date().toISOString().slice(0, 10)) : null,
-    buyAt: new Date().toISOString().slice(0, 10)
-  });
-});
 
 /**
  * 今日复盘：9:25 选出来的票，现在走到哪一步了，每一条结论都挂教材/回测依据。
@@ -1743,8 +1740,8 @@ async function loadTodayQuotes() {
 
   const morningCodes = (state.morning.recs || []).map(r => r.code);
   const watchCodes = ((state.today.result && state.today.result.watch) || []).map(x => x.code);
-  // 持仓跟踪也要现价：买了的票可能早就不在今日 picks 里，不带上就永远显示「—」
-  const trackCodes = (typeof TRACK !== 'undefined' ? TRACK.active() : []).map(h => h.code);
+  // 自动跟踪也要现价：自动入账的票可能不在今日 picks 里，不带上就永远显示「—」
+  const trackCodes = (typeof AUTO !== 'undefined' ? AUTO.codes() : []);
   const codes = [...new Set([...sigCodes, ...picks.map(p => p.code), ...morningCodes, ...watchCodes, ...trackCodes])].slice(0, 45).join(',');
   if (!codes) { state.today.lastQuote = Date.now(); return; }
   try {
@@ -4924,7 +4921,127 @@ function renderPapersimDot() {
   el.textContent = held > 0 ? String(held) : '';
 }
 
+/* ===== 小冰实盘 · 四个人的账户（每人 10 万，按战法仓位，四页签切换） ===== */
+const FOUR = {
+  keys: ['xiaobing', 'zhuangzhu', 'zqnvwang', 'lxs'],
+  name: { xiaobing: '小冰', zhuangzhu: '庄主', zqnvwang: '周期女王', lxs: '龙行刺' },
+  rules: { xiaobing: '仓位 2 成', zhuangzhu: '仓位 3 成', zqnvwang: '按阶段 3/7 成', lxs: '仓位 3 成' },
+  tab() {
+    const u = new URLSearchParams(location.search).get('ftab');
+    if (u && FOUR.keys.indexOf(u) >= 0) return u;
+    return state.fourTab && FOUR.keys.indexOf(state.fourTab) >= 0 ? state.fourTab : 'xiaobing';
+  }
+};
+
+function renderFourAccounts() {
+  const host = document.getElementById('fourAccounts');
+  if (!host) return;
+  if (typeof AUTO === 'undefined') { host.innerHTML = ''; return; }
+  if (!AUTO.at && !AUTO.loading) AUTO.load();
+  const acc = (AUTO.accounts || {});
+  let quotes = Object.assign({}, state.faQuotes || {}, state.today.quotes || {}, state.realtimeQuotes || {});
+  const need = AUTO.active().map(r => r.code).filter(c => { const q = quotes[c]; return !q || q.price == null; });
+  if (need.length && !state.faQuoteLoading && Date.now() - (state.faQuoteAt || 0) > 15000) {
+    state.faQuoteLoading = true;
+    fetch('api/quotes?codes=' + need.join(',') + '&t=' + Date.now()).then(r => r.json()).then(j => {
+      if (j && j.ok && j.data) state.faQuotes = Object.assign({}, state.faQuotes || {}, j.data);
+    }).catch(() => { }).finally(() => {
+      state.faQuoteLoading = false;
+      state.faQuoteAt = Date.now();
+      renderFourAccounts();
+    });
+  }
+  const tab = FOUR.tab();
+
+  const pnlOf = k => {
+    const a = acc[k] || { realizedPnl: 0 };
+    let unreal = 0;
+    AUTO.active().filter(r => r.strategy === k).forEach(r => {
+      const q = quotes[r.code] || {};
+      if (r.buyPrice && r.qty && q.price != null) unreal += (Number(q.price) - Number(r.buyPrice)) * Number(r.qty);
+    });
+    return { realized: Number(a.realizedPnl || 0), unreal: unreal, total: Number(a.realizedPnl || 0) + unreal };
+  };
+
+  const tabs = FOUR.keys.map(k => {
+    const a = acc[k] || {};
+    const p = pnlOf(k).total;
+    return `<button class="fa-tab ${k === tab ? 'active' : ''}" data-fa="${k}">
+      <b>${FOUR.name[k]}</b>
+      <em class="${p >= 0 ? 'up' : 'down'}">${p >= 0 ? '+' : ''}${p.toFixed(0)}</em>
+      <small>${a.winRate == null ? '无结算' : '胜率 ' + a.winRate + '%'}</small>
+    </button>`;
+  }).join('');
+
+  const a = acc[tab] || { initial: 100000, closed: 0, wins: 0, winRate: null, realizedPnl: 0, open: 0 };
+  const p = pnlOf(tab);
+  const equity = 100000 + p.total;
+  const rows = AUTO.active().filter(r => r.strategy === tab);
+  const closed = [];
+  (AUTO.history || []).forEach(h => (h.records || []).forEach(r => { if (r.strategy === tab) closed.push(r); }));
+
+  const holdings = rows.length ? `
+    <table class="track-table">
+      <thead><tr><th>名称</th><th>成本</th><th>股数</th><th>现价</th><th>浮动</th><th>止损</th><th>计划卖</th><th>处置建议</th></tr></thead>
+      <tbody>${rows.map(r => {
+        const q = quotes[r.code] || {};
+        const price = q.price != null ? Number(q.price) : null;
+        const pnl = price && r.buyPrice ? (price / r.buyPrice - 1) * 100 : null;
+        const ad = trackAdvise(r, price);
+        return `<tr>
+          <td><b>${stratEsc(r.name)}</b> <em>${stratEsc(r.code)}</em></td>
+          <td>${r.buyPrice == null ? '待开盘价' : Number(r.buyPrice).toFixed(2)}</td>
+          <td>${r.qty || '—'}</td>
+          <td>${price == null ? '—' : price.toFixed(2)}</td>
+          <td class="${pnl == null ? '' : (pnl > 0 ? 'up' : 'dn')}">${pnl == null ? '—' : (pnl > 0 ? '+' : '') + pnl.toFixed(1) + '%'}</td>
+          <td>${r.planStop == null ? '—' : Number(r.planStop).toFixed(2)}</td>
+          <td>${stratEsc(r.planSellDay || '—')}</td>
+          <td class="track-adv ${ad.tone}">${stratEsc(ad.text)}</td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table>` : '<div class="track-empty">今天这套战法没有主买（空仓）。</div>';
+
+  const closedBox = closed.length ? `
+    <details class="track-hist" open>
+      <summary>已结算（${closed.length} 笔）</summary>
+      <table class="track-table">
+        <thead><tr><th>日期</th><th>名称</th><th>买价</th><th>卖价</th><th>盈亏</th></tr></thead>
+        <tbody>${closed.map(r => `<tr>
+          <td>${String(r.date || '').slice(4, 6)}-${String(r.date || '').slice(6, 8)}</td>
+          <td><b>${stratEsc(r.name)}</b> <em>${stratEsc(r.code)}</em></td>
+          <td>${r.buyPrice == null ? '—' : Number(r.buyPrice).toFixed(2)}</td>
+          <td>${r.closePrice == null ? '—' : Number(r.closePrice).toFixed(2)}</td>
+          <td class="${(r.pnlPct || 0) > 0 ? 'up' : 'dn'}">${r.pnlPct == null ? '—' : (r.pnlPct > 0 ? '+' : '') + Number(r.pnlPct).toFixed(1) + '%'}</td>
+        </tr>`).join('')}</tbody>
+      </table>
+    </details>` : '';
+
+  host.innerHTML = `
+    <div class="fa-box">
+      <div class="fa-head"><b>四个人的账户</b><em>每人 10 万虚拟本金 · 按各自战法仓位下单 · 收盘自动结算 · 只看选股与执行，不接真实下单</em></div>
+      <div class="fa-tabs">${tabs}</div>
+      <div class="fa-body">
+        <div class="fa-stats">
+          <div class="fa-stat"><span>本金</span><b>100,000</b></div>
+          <div class="fa-stat"><span>当前权益</span><b class="${p.total > 0 ? 'up' : (p.total < 0 ? 'dn' : '')}">${equity.toFixed(0)}</b></div>
+          <div class="fa-stat"><span>累计盈亏</span><b class="${p.total >= 0 ? 'up' : 'dn'}">${p.total >= 0 ? '+' : ''}${p.total.toFixed(0)}（${((p.total / 100000) * 100).toFixed(2)}%）</b></div>
+          <div class="fa-stat"><span>已结算</span><b>${a.closed} 笔 · 胜 ${a.wins} 笔</b></div>
+          <div class="fa-stat"><span>胜率</span><b>${a.winRate == null ? '—' : a.winRate + '%'}</b></div>
+          <div class="fa-stat"><span>在场</span><b>${rows.length} 笔（${FOUR.rules[tab]}）</b></div>
+        </div>
+        ${holdings}
+        ${closedBox}
+        <div class="track-note">口径：推荐即视为按开盘价买入；每人 10 万、按该战法仓位折算股数（最小 1 手）；D2 收盘卖出并结算。胜率＝盈利笔数/已结算笔数。</div>
+      </div>
+    </div>`;
+  host.querySelectorAll('.fa-tab').forEach(b => b.onclick = () => {
+    state.fourTab = b.getAttribute('data-fa');
+    renderFourAccounts();
+  });
+}
+
 function renderPapersim() {
+  renderFourAccounts();
   const host = document.getElementById('papersimBody');
   if (!host) return;
   if (typeof PS === 'undefined') {
