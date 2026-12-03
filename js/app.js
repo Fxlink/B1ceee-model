@@ -1503,16 +1503,25 @@ function trackAdvise(h, priceIn) {
     return { tone: 'bad', text: '现价 ' + price.toFixed(2) + ' 已跌破止损 ' + stop.toFixed(2) + '：按铁律离场，不补仓' };
   }
   if (st === 'zqnvwang') {
+    if (h.buyDayLow != null) {
+      if (price < Number(h.buyDayLow) - 1e-6) return { tone: 'bad', text: '现价 ' + price.toFixed(2) + ' 已跌破买入日最低价 ' + Number(h.buyDayLow).toFixed(2) + '：示弱即走，不等收盘' };
+      return { tone: '', text: '盘中未破买入日最低价 ' + Number(h.buyDayLow).toFixed(2) + '：跌破即示弱走，否则 D2 收盘卖' };
+    }
     return { tone: 'warn', text: '周期女王只吃一波：T+1 冲高不封板就卖，不补仓' + sellTxt };
   }
   if (st === 'lxs') {
+    if (stop != null) return { tone: '', text: '龙行刺：' + stop.toFixed(2) + ' 是 4% 止损线，盘中触发即走；不触发次日开盘无条件走' };
     return { tone: 'warn', text: '龙行刺：次日必须强开/连板，不连板即走，不补仓' + sellTxt };
   }
   if (st === 'zhuangzhu') {
-    if (pnl != null && pnl <= -3) {
-      return { tone: 'warn', text: '已回踩 ' + pnl.toFixed(1) + '%、未破止损 ' + (stop == null ? '—' : stop.toFixed(2)) + '：可小仓补（≤原仓一半），破止损就不补' + sellTxt };
+    if (h.buyDayLow != null) {
+      if (price < Number(h.buyDayLow) - 1e-6) return { tone: 'bad', text: '现价 ' + price.toFixed(2) + ' 已跌破买入日最低价 ' + Number(h.buyDayLow).toFixed(2) + '：收盘确认后次日开盘走，不补' };
+      return { tone: '', text: '盘中未破买入日最低价 ' + Number(h.buyDayLow).toFixed(2) + '：收盘再确认，破了次日开盘走；不破 D2 收盘卖' };
     }
-    return { tone: '', text: '庄主做趋势：不破 5 日线可持有；冲高不封板减半，D2 收盘走' + sellTxt };
+    if (pnl != null && pnl <= -3) {
+      return { tone: 'warn', text: '已回踩 ' + pnl.toFixed(1) + '%、未破买入日最低价：收盘确认前可小仓补（≤原仓一半），破位就不补' + sellTxt };
+    }
+    return { tone: '', text: '庄主做趋势：不破买入日最低价可持有；冲高不封板减半，D2 收盘走' + sellTxt };
   }
   if (st === 'xiaobing') {
     if (pnl != null && pnl <= -2) {

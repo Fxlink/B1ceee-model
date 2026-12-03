@@ -2,8 +2,8 @@
   "product": "小冰模型",
   "version": "1.14.28",
   "package": "xiaobing-v1.14.28.zip",
-  "package_sha256": "1e2ebee811803b249118e8b6db30fad337851847f77cdd5913feff10532ecb88",
-  "built_at": "2026-12-03T15:31:59",
+  "package_sha256": "feafb63aa37da18e0daacfc4ef2af528f7022b94a2d844acab0ef1d2aa2b2f5f",
+  "built_at": "2026-12-03T15:33:07",
   "file_count": 528,
   "files": {
     ".github/workflows/release.yml": {
@@ -280,7 +280,7 @@
     },
     "data/pool-cache.json": {
       "size": 236933,
-      "sha256": "7fd58cd26d134db8a5f718afd7f30210fd403a14dbbdf3a126349e735b4d971e"
+      "sha256": "c0252b5a0a677d25a9bd98536b715de8700f0b48162d990a7f7d3623a921e2d9"
     },
     "data/sentiment-history.json": {
       "size": 12738,
@@ -1287,8 +1287,8 @@
       "sha256": "fd760ee9325501affb7ef11d73186bb49abb7d0310dea07a98f125b03c3c5778"
     },
     "js/app.js": {
-      "size": 271928,
-      "sha256": "371eb8a8efafe6b99142878c4a28030e6afe37ca46c1564cd77df512b89f3e90"
+      "size": 272904,
+      "sha256": "248567b15a54b3db37bbd94f250e20f8fdbc854afde1d668f4a65ba1e24f2c56"
     },
     "js/auction.js": {
       "size": 54077,
