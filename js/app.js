@@ -1537,7 +1537,7 @@ function trackAdvise(h, priceIn) {
  * 前端只读展示，不需要点任何按钮。成本=当日开盘价，到期(D2 收盘)自动结算归档。
  */
 const AUTO = {
-  rows: [], history: [], accounts: {}, at: 0, loading: false, err: null, updatedAt: null,
+  rows: [], history: [], accounts: {}, entry: null, at: 0, loading: false, err: null, updatedAt: null,
   date() {
     const d = (state.today && state.today.data && state.today.data.auctionDate) || '';
     return String(d).replace(/-/g, '');
@@ -1553,6 +1553,7 @@ const AUTO = {
         AUTO.rows = j.data.records || [];
         AUTO.history = j.data.history || [];
         AUTO.accounts = j.data.accounts || {};
+        AUTO.entry = j.data.entry || null;
         AUTO.updatedAt = j.data.updatedAt || null;
         AUTO.err = null;
       } else throw new Error(j.error || '读取失败');
@@ -1588,12 +1589,12 @@ function renderTrackPanel() {
     const p = n => (n < 10 ? '0' : '') + n;
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
   })() : '等待服务端 9:24 自动抓取';
-  const head = `<div class="track-head"><b>自动跟踪</b><em>推荐即视为已买 · 四套分开记 · 每人 10 万按战法仓位 · 成本=当日开盘价 · 卖出各按本人教材盘中触发</em></div>
+  const head = `<div class="track-head"><b>自动跟踪</b><em>推荐即视为已买 · 四套分开记 · 每人 10 万按战法仓位 · 成本=触发那一刻的现价（小冰按开盘价） · 卖出各按本人教材盘中触发</em></div>
     <div class="track-sub">无需任何操作。服务端 9:24 起自己抓竞价，9:25 后第一份即锁定；前端只展示。更新时间：${stratEsc(time)}</div>`;
   const empty = `<div class="track-empty">今天还没有自动记录（9:25 前为空）。到点后服务端会自动抓取，刷新即可看到。</div>`;
   const table = rows.length ? `
     <table class="track-table">
-      <thead><tr><th>名称</th><th>战法</th><th>成本</th><th>现价</th><th>浮动</th><th>止损</th><th>计划卖出</th><th>处置建议</th></tr></thead>
+      <thead><tr><th>名称</th><th>战法</th><th>推荐时间</th><th>成本</th><th>现价</th><th>浮动</th><th>止损</th><th>计划卖出</th><th>处置建议</th></tr></thead>
       <tbody>
       ${rows.map(h => {
         const q = (state.today.quotes || {})[h.code] || (state.realtimeQuotes || {})[h.code] || {};
@@ -1605,7 +1606,8 @@ function renderTrackPanel() {
         return `<tr>
           <td><b>${stratEsc(h.name)}</b> <em>${stratEsc(h.code)}</em>${res.length > 1 ? `<span class="track-res">共振 ×${res.length}</span>` : ''}</td>
           <td>${stratEsc(STRAT_NAME[h.strategy] || h.strategy)}</td>
-          <td>${cost == null ? '待开盘价' : cost.toFixed(2)}</td>
+          <td><b>${stratEsc(h.recTime || '—')}</b></td>
+          <td>${cost == null ? '待触发' : cost.toFixed(2)}</td>
           <td>${price == null ? '—' : price.toFixed(2)}</td>
           <td class="${pnl == null ? '' : (pnl > 0 ? 'up' : 'dn')}">${pnl == null ? '—' : (pnl > 0 ? '+' : '') + pnl.toFixed(1) + '%'}</td>
           <td>${h.planStop == null ? '—' : Number(h.planStop).toFixed(2)}</td>
@@ -4998,7 +5000,7 @@ function renderFourAccounts() {
 
   const holdings = rows.length ? `
     <table class="track-table">
-      <thead><tr><th>名称</th><th>成本</th><th>股数</th><th>现价</th><th>浮动</th><th>止损</th><th>计划卖</th><th>处置建议</th></tr></thead>
+      <thead><tr><th>名称</th><th>推荐时间</th><th>成本</th><th>股数</th><th>现价</th><th>浮动</th><th>止损</th><th>计划卖</th><th>处置建议</th></tr></thead>
       <tbody>${rows.map(r => {
         const q = quotes[r.code] || {};
         const price = q.price != null ? Number(q.price) : null;
@@ -5006,7 +5008,8 @@ function renderFourAccounts() {
         const ad = trackAdvise(r, price);
         return `<tr>
           <td><b>${stratEsc(r.name)}</b> <em>${stratEsc(r.code)}</em></td>
-          <td>${r.buyPrice == null ? '待开盘价' : Number(r.buyPrice).toFixed(2)}</td>
+          <td><b>${stratEsc(r.recTime || '—')}</b></td>
+          <td>${r.buyPrice == null ? '待触发' : Number(r.buyPrice).toFixed(2)}</td>
           <td>${r.qty || '—'}</td>
           <td>${price == null ? '—' : price.toFixed(2)}</td>
           <td class="${pnl == null ? '' : (pnl > 0 ? 'up' : 'dn')}">${pnl == null ? '—' : (pnl > 0 ? '+' : '') + pnl.toFixed(1) + '%'}</td>
@@ -5021,10 +5024,11 @@ function renderFourAccounts() {
     <details class="track-hist" open>
       <summary>已结算（${closed.length} 笔）</summary>
       <table class="track-table">
-        <thead><tr><th>日期</th><th>名称</th><th>买价</th><th>卖价</th><th>盈亏</th><th>卖出原因</th></tr></thead>
+        <thead><tr><th>日期</th><th>名称</th><th>推荐时间</th><th>买价</th><th>卖价</th><th>盈亏</th><th>卖出原因</th></tr></thead>
         <tbody>${closed.map(r => `<tr>
           <td>${String(r.date || '').slice(4, 6)}-${String(r.date || '').slice(6, 8)}</td>
           <td><b>${stratEsc(r.name)}</b> <em>${stratEsc(r.code)}</em></td>
+          <td><b>${stratEsc(r.recTime || '—')}</b></td>
           <td>${r.buyPrice == null ? '—' : Number(r.buyPrice).toFixed(2)}</td>
           <td>${r.closePrice == null ? '—' : Number(r.closePrice).toFixed(2)}</td>
           <td class="${(r.pnlPct || 0) > 0 ? 'up' : 'dn'}">${r.pnlPct == null ? '—' : (r.pnlPct > 0 ? '+' : '') + Number(r.pnlPct).toFixed(1) + '%'}</td>
@@ -5044,11 +5048,12 @@ function renderFourAccounts() {
           <div class="fa-stat"><span>累计盈亏</span><b class="${p.total >= 0 ? 'up' : 'dn'}">${p.total >= 0 ? '+' : ''}${p.total.toFixed(0)}（${((p.total / 100000) * 100).toFixed(2)}%）</b></div>
           <div class="fa-stat"><span>已结算</span><b>${a.closed} 笔 · 胜 ${a.wins} 笔</b></div>
           <div class="fa-stat"><span>胜率</span><b>${a.winRate == null ? '—' : a.winRate + '%'}</b></div>
+          ${tab === 'xiaobing' && AUTO.entry ? `<div class="fa-stat fa-entry"><span>小冰买点</span><b>${stratEsc((AUTO.entry.config && AUTO.entry.config.mode) === 'open' ? '开盘价' : ((AUTO.entry.config && AUTO.entry.config.note) || AUTO.entry.config.mode))}</b><i>分时样本 ${AUTO.entry.sampleDays || 0} 天，够 10 天后自动重估</i></div>` : ''}
           <div class="fa-stat"><span>在场</span><b>${rows.length} 笔（${FOUR.rules[tab]}）</b></div>
         </div>
         ${holdings}
         ${closedBox}
-        <div class="track-note">口径：推荐即视为按开盘价买入；每人 10 万、按该战法仓位折算股数（最小 1 手）。卖出各按本人教材：龙行刺 4% 止损、次日开盘无条件走；庄主收盘确认破买入日最低价、次日开盘走；周期女王盘中跌破买入日最低价即走；小冰 D2 收盘。触发即结算，胜率＝盈利笔数/已结算笔数。</div>
+        <div class="track-note">口径：推荐即按触发那一刻的现价买入（小冰按其最优买点，当前为开盘价，样本够后自动重估）；每人 10 万、同战法当天触发几只就平均分仓位（最小 1 手）。卖出各按本人教材：龙行刺 4% 止损、次日开盘无条件走；庄主收盘确认破买入日最低价、次日开盘走；周期女王盘中跌破买入日最低价即走；小冰 D2 收盘。触发即结算，胜率＝盈利笔数/已结算笔数。</div>
       </div>
     </div>`;
   host.querySelectorAll('.fa-tab').forEach(b => b.onclick = () => {

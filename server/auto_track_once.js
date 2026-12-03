@@ -76,6 +76,96 @@ function numOf(txt) {
   return m ? Number(m[1]) : null;
 }
 
+function httpsJSON(url) {
+  return new Promise((resolve, reject) => {
+    const req = require('https').get(url, { timeout: 20000, headers: { 'User-Agent': 'Mozilla/5.0' } }, r => {
+      let d = '';
+      r.setEncoding('utf8');
+      r.on('data', c => { d += c; });
+      r.on('end', () => { try { resolve(JSON.parse(d)); } catch (e) { reject(e); } });
+    });
+    req.on('timeout', () => { req.destroy(); reject(new Error('https timeout')); });
+    req.on('error', reject);
+  });
+}
+
+function round2(x) { return Math.round(x * 100) / 100; }
+
+/** 当日 1 分钟 K（东财 klt=1），带本地缓存：data/live/minute/<date>/<code>.json */
+async function minuteBars(code, date) {
+  const dir = path.join(ROOT, 'data', 'live', 'minute', date);
+  fs.mkdirSync(dir, { recursive: true });
+  const f = path.join(dir, String(code) + '.json');
+  const now = new Date();
+  const todayYmd = '' + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate());
+  const isTodayLive = date === todayYmd && (now.getHours() * 100 + now.getMinutes()) < 1505;
+  if (!isTodayLive) {
+    try {
+      const cached = JSON.parse(fs.readFileSync(f, 'utf8'));
+      if (Array.isArray(cached.bars) && cached.bars.length) return cached.bars;
+    } catch (e) { }
+  }
+  try {
+    // 由本地 Python 服务去取东财 1 分钟 K（Node 直连会被拦），并落缓存
+    const j = await getJSON('/api/minute?code=' + code + '&date=' + date);
+    const bars = (j && j.ok && j.data && j.data.bars) || [];
+    if (bars.length) return bars;
+    return [];
+  } catch (e) { return []; }
+}
+
+/** 庄主买点：现价回到昨收 +3%~+6% 区间；用分钟高低价判触价，成交价取区间边界 */
+function hitZhuangzhu(bars, preClose, openPx) {
+  if (!preClose) return null;
+  const lo = preClose * 1.03, hi = preClose * 1.06;
+  let prev = openPx && openPx > 0 ? openPx : null;
+  for (let i = 0; i < bars.length; i++) {
+    const b = bars[i];
+    if (b.l <= hi + 1e-6 && b.h >= lo - 1e-6) {
+      let px;
+      if (prev != null && prev < lo) px = lo;
+      else if (prev != null && prev > hi) px = hi;
+      else px = Math.min(Math.max(b.o, lo), hi);
+      return { t: b.t, px: round2(px) };
+    }
+    prev = b.c;
+  }
+  return null;
+}
+
+function fmtHM(d) {
+  const p = n => (n < 10 ? '0' : '') + n;
+  return p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
+/** 小冰买点（可配置，等分时样本够了由 optimize_xiaobing_entry.js 写入最优）
+ *  open：9:30 开盘价；delay：开盘后 N 分钟的价；pullback_avg：回踩分时均价即买 */
+function hitXiaobing(bars, cfg, openPx) {
+  const mode = (cfg && cfg.mode) || 'open';
+  if (mode === 'open') return openPx ? { t: '0930', px: round2(openPx) } : null;
+  if (!bars || !bars.length) return null;
+  if (mode === 'delay') {
+    const target = 930 + Number(cfg.delayMin || 5);
+    for (let i = 0; i < bars.length; i++) {
+      if (Number(bars[i].t) >= target) return { t: bars[i].t, px: round2(bars[i].o) };
+    }
+    return null;
+  }
+  if (mode === 'pullback_avg') {
+    let pv = 0, vv = 0;
+    for (let i = 0; i < bars.length; i++) {
+      const b = bars[i];
+      pv += b.c * b.v; vv += b.v;
+      if (vv > 0 && Number(b.t) >= 935) {
+        const avg = pv / vv;
+        if (b.l <= avg) return { t: b.t, px: round2(avg) };
+      }
+    }
+    return null;
+  }
+  return openPx ? { t: '0930', px: round2(openPx) } : null;
+}
+
 async function main() {
   const au = await getJSON('/api/auction');
   if (!au.ok || !au.data || !(au.data.items || []).length) { console.log('skip: auction empty'); return; }
@@ -99,13 +189,42 @@ async function main() {
   // 三人按各自教材从「当日全池」自己挑，不沿用我这边的筛后池
   const pool = (result && result.all && result.all.length) ? result.all : picks;
 
-  const mains = [];
-  try { (AO.build(result, { capital: 100000, maxOrders: 2 }).chosen || []).forEach(o => mains.push({ strategy: 'xiaobing', code: o.code, name: o.name, stop: o.stop, pct: 20, planText: '9:30 开盘价买入，T+1 次日收盘卖' })); } catch (e) { }
-  try { const r = ZZ.pick(pool, ctx); if (r.main) mains.push({ strategy: 'zhuangzhu', code: r.main.code, name: r.main.name, stop: numOf(r.main.plan && r.main.plan.stop), pct: 30, planText: (r.main.plan && r.main.plan.stop) || '' }); } catch (e) { }
-  try { const r = ZQ.pick(pool, ctx); if (r.main) mains.push({ strategy: 'zqnvwang', code: r.main.code, name: r.main.name, stop: null, pct: Number((r.main.plan && r.main.plan.positionPct) || 30), planText: '示弱即走，D2 收盘卖' }); } catch (e) { }
+  const cands = [];
+  try {
+    (AO.build(result, { capital: 100000, maxOrders: 2 }).chosen || []).forEach(o => cands.push({
+      strategy: 'xiaobing', code: o.code, name: o.name, stop: o.stop, pct: 20, basePct: 20,
+      mode: 'xb', planText: '9:30 后按小冰买点触发，T+1 次日收盘卖'
+    }));
+  } catch (e) { }
+  try {
+    const r = ZZ.pick(pool, ctx);
+    (r.main ? [r.main] : []).concat(r.alts || []).forEach(v => cands.push({
+      strategy: 'zhuangzhu', code: v.code, name: v.name, stop: numOf(v.plan && v.plan.stop),
+      pct: 30, basePct: 30, mode: 'range', planText: (v.plan && v.plan.stop) || ''
+    }));
+  } catch (e) { }
+  try {
+    const r = ZQ.pick(pool, ctx);
+    if (r.main) cands.push({
+      strategy: 'zqnvwang', code: r.main.code, name: r.main.name, stop: null,
+      pct: Number((r.main.plan && r.main.plan.positionPct) || 30), basePct: 30,
+      mode: 'open', planText: '领涨确认即买，示弱即走，D2 收盘卖'
+    });
+  } catch (e) { }
   try {
     const r = LXS_ENG.pick(pool, ctx);
-    if (r.main) mains.push({ strategy: 'lxs', code: r.main.code, name: r.main.name, stopPct: 4, pct: Number((r.main.plan && r.main.plan.positionPct) || 30), planText: '固定 4% 止损，次日开盘无条件走' });
+    if (r.main) cands.push({
+      strategy: 'lxs', code: r.main.code, name: r.main.name, stopPct: 4,
+      pct: Number((r.main.plan && r.main.plan.positionPct) || 30), basePct: 30,
+      mode: 'open', planText: '开盘价买，固定 4% 止损，次日开盘无条件走'
+    });
+  } catch (e) { }
+
+  // 小冰买点：默认开盘价；等分时样本够了由 optimize_xiaobing_entry.js 写入更优买点
+  let XB_ENTRY = { mode: 'open', note: '开盘价（基准，待分时样本优化）' };
+  try {
+    const c = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'live', 'xiaobing-entry.json'), 'utf8'));
+    if (c && c.mode) XB_ENTRY = c;
   } catch (e) { }
 
   fs.mkdirSync(DIR, { recursive: true });
@@ -119,23 +238,56 @@ async function main() {
   const sellDay = nextTradeDay(date);
   const sellDayTxt = sellDay.slice(4, 6) + '-' + sellDay.slice(6, 8);
 
-  mains.forEach(m => {
-    if (!m.code) return;
-    const id = date + '|' + m.strategy + '|' + m.code;
-    if (byId[id]) return;
-    byId[id] = {
-      id: id, date: date, strategy: m.strategy, code: String(m.code), name: m.name || m.code,
-      buyPrice: null, qty: 0, positionPct: m.pct || 30, initial: 100000,
-      planStop: m.stop != null ? Number(m.stop) : null,
-      stopPct: m.stopPct != null ? Number(m.stopPct) : null,
-      planSellDay: sellDayTxt, sellDate: sellDay,
-      planText: m.planText || '',
-      status: 'holding', source: 'auto',
-      buyDate: date, buyDayLow: null, weakDate: null, closeReason: null,
-      createdAt: new Date().toISOString(), updatedAt: null,
-      closePrice: null, closedAt: null, pnlPct: null, pnlAmount: null
-    };
-  });
+  // 候选批量报价（买入触发与后续结算共用）
+  let quotes = {};
+  const uniq = Array.from(new Set(cands.map(c => String(c.code)).filter(Boolean)));
+  if (uniq.length) {
+    try {
+      const q = await getJSON('/api/quotes?codes=' + uniq.join(','));
+      if (q.ok && q.data) quotes = q.data;
+    } catch (e) { }
+  }
+
+  for (const c of cands) {
+    if (!c.code) continue;
+    const x = quotes[String(c.code)] || {};
+    const preClose = Number(x.preClose) > 0 ? Number(x.preClose) : null;
+    const openPx = Number(x.open) > 0 ? Number(x.open) : null;
+    let trig = null;
+    if (c.strategy === 'xiaobing') {
+      trig = hitXiaobing(await minuteBars(c.code, date), XB_ENTRY, openPx);
+    } else if (c.mode === 'range') {
+      trig = hitZhuangzhu(await minuteBars(c.code, date), preClose, openPx);
+    } else if (openPx) {
+      trig = { t: '0930', px: round2(openPx) };
+    }
+    if (!trig || !trig.px) continue;
+
+    const id = date + '|' + c.strategy + '|' + c.code;
+    const recTime = String(trig.t).slice(0, 2) + ':' + String(trig.t).slice(2, 4);
+    if (!byId[id]) {
+      byId[id] = {
+        id: id, date: date, strategy: c.strategy, code: String(c.code), name: c.name || c.code,
+        buyPrice: round2(trig.px), qty: 0, positionPct: c.pct || 30, basePct: c.basePct || c.pct || 30, initial: 100000,
+        recTime: recTime, recTs: date + ' ' + recTime,
+        planStop: c.stop != null ? Number(c.stop) : null,
+        stopPct: c.stopPct != null ? Number(c.stopPct) : null,
+        planSellDay: sellDayTxt, sellDate: sellDay,
+        planText: c.planText || '',
+        status: 'holding', source: 'auto', buyMode: c.mode,
+        buyDate: date, buyDayLow: null, weakDate: null, closeReason: null,
+        createdAt: new Date().toISOString(), updatedAt: null,
+        closePrice: null, closedAt: null, pnlPct: null, pnlAmount: null
+      };
+    } else {
+      const r = byId[id];
+      // 同日重跑：首触时间与价格固定，不随后续行情漂移
+      if (!r.recTime) { r.recTime = recTime; r.recTs = date + ' ' + recTime; }
+      if (r.buyPrice == null) r.buyPrice = round2(trig.px);
+      if (r.basePct == null) r.basePct = c.basePct || c.pct || 30;
+      if (r.buyMode == null) r.buyMode = c.mode;
+    }
+  }
 
   const active = Object.keys(byId).map(k => byId[k]).filter(r => r.status !== 'closed');
 
@@ -143,30 +295,33 @@ async function main() {
   const todayYmd = '' + today.getFullYear() + pad(today.getMonth() + 1) + pad(today.getDate());
   const todayHm = Number(pad(today.getHours()) + pad(today.getMinutes()));
 
-  // 报价：成本、最低价、以及按各自教材触发的卖出，都靠这一份
-  let quotes = {};
+  // 当日最低价（止损依据）与同战法仓位平均分
   if (active.length) {
+    const need = Array.from(new Set(active.map(r => String(r.code))));
     try {
-      const q = await getJSON('/api/quotes?codes=' + active.map(r => r.code).join(','));
-      if (q.ok && q.data) quotes = q.data;
+      const q = await getJSON('/api/quotes?codes=' + need.join(','));
+      if (q.ok && q.data) quotes = Object.assign(quotes, q.data);
     } catch (e) { }
-    active.forEach(r => {
-      const x = quotes[r.code] || {};
-      const openPx = Number(x.open) > 0 ? Number(x.open) : null;
-      const lowPx = Number(x.low) > 0 ? Number(x.low) : null;
-      if (!r.buyDate) r.buyDate = date;
-      if (r.buyDayLow == null && lowPx) r.buyDayLow = lowPx;
-      if (openPx && !r.buyPrice && todayHm >= 930) r.buyPrice = openPx;
-      if (r.buyPrice && (!r.sized || !r.positionPct)) {
-        // 每人 10 万本金，按战法仓位下单（最小 1 手）
-        const DEF = { xiaobing: 20, zhuangzhu: 30, zqnvwang: 30, lxs: 30 };
-        const pct = Number(r.positionPct || DEF[r.strategy] || 30);
-        r.positionPct = pct;
-        r.qty = Math.max(100, Math.floor((Number(r.initial || 100000) * pct / 100) / r.buyPrice / 100) * 100);
-        r.amount = +(r.qty * r.buyPrice).toFixed(2);
-        r.sized = true;
-      }
-      if (r.strategy === 'lxs' && r.stopPct != null && r.buyPrice) r.planStop = +(r.buyPrice * (1 - r.stopPct / 100)).toFixed(2);
+    const groups = {};
+    active.forEach(r => { (groups[r.strategy] = groups[r.strategy] || []).push(r); });
+    Object.keys(groups).forEach(k => {
+      const list = groups[k];
+      const base = Number(list[0].basePct || list[0].positionPct || 30);
+      const n = list.length || 1;
+      list.forEach(r => {
+        const x = quotes[r.code] || {};
+        const lowPx = Number(x.low) > 0 ? Number(x.low) : null;
+        if (!r.buyDate) r.buyDate = date;
+        if (lowPx && (r.buyDayLow == null || lowPx < r.buyDayLow)) r.buyDayLow = lowPx;
+        if (r.buyPrice && (!r.sized || r.positionPct !== +(base / n).toFixed(2))) {
+          // 每人 10 万本金，按战法仓位平均分给当天触发的几只（最小 1 手）
+          r.positionPct = +(base / n).toFixed(2);
+          r.qty = Math.max(100, Math.floor((Number(r.initial || 100000) * (base / n) / 100) / r.buyPrice / 100) * 100);
+          r.amount = +(r.qty * r.buyPrice).toFixed(2);
+          r.sized = true;
+        }
+        if (r.strategy === 'lxs' && r.stopPct != null && r.buyPrice) r.planStop = +(r.buyPrice * (1 - r.stopPct / 100)).toFixed(2);
+      });
     });
   }
 

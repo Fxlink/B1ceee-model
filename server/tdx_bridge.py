@@ -1382,6 +1382,83 @@ HOLDINGS_FILE = os.path.join(LIVE_DIR, 'holdings.json')
 AUTO_TRACK_DIR = os.path.join(LIVE_DIR, 'auto-track')
 
 
+MINUTE_DIR = os.path.join(ROOT, 'data', 'live', 'minute')
+
+
+def minute_bars(code, date=None):
+    """当日/指定日 1 分钟 K（东财 klt=1）。交易时段内实时重取，收盘后走本地缓存。"""
+    code = str(code or '').strip()
+    date = (date or time.strftime('%Y%m%d')).replace('-', '')
+    if len(code) != 6 or not code.isdigit():
+        return {'code': code, 'date': date, 'bars': []}
+    d = os.path.join(MINUTE_DIR, date)
+    f = os.path.join(d, code + '.json')
+    now = time.localtime()
+    today = time.strftime('%Y%m%d')
+    hm = now.tm_hour * 100 + now.tm_min
+    live = (date == today and 915 <= hm < 1505 and now.tm_wday < 5)
+    if not live and os.path.exists(f):
+        try:
+            with open(f, 'r', encoding='utf-8') as fh:
+                cached = json.load(fh)
+            # 收盘后缓存不完整（盘中只取到一半）则重取一次，保证回放/优化有全天分时
+            bars_c = cached.get('bars') or []
+            need_full = (date == today and 1505 <= hm <= 1900 and len(bars_c) < 235)
+            if not need_full:
+                return cached
+        except Exception:
+            pass
+    secid = ('1.' if code.startswith('6') else '0.') + code
+    url = ('https://push2his.eastmoney.com/api/qt/stock/kline/get?'
+           'secid=%s&fields1=f1,f3&fields2=f51,f52,f53,f54,f55,f56'
+           '&klt=1&fqt=1&lmt=300&end=%s' % (secid, date))
+    bars = []
+    try:
+        req = Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+        j = json.loads(urlopen(req, timeout=10).read().decode('utf-8'))
+        rows = ((j.get('data') or {}).get('klines') or [])
+        for s in rows:
+            a = str(s).split(',')
+            if len(a) < 6:
+                continue
+            bars.append({
+                't': a[0][11:13] + a[0][14:16],
+                'o': float(a[1]), 'c': float(a[2]), 'h': float(a[3]),
+                'l': float(a[4]), 'v': float(a[5]),
+            })
+    except Exception:
+        bars = []
+    if not bars:
+        # 东财分时偶发断连：退回腾讯 1 分钟 K（近两个交易日）
+        try:
+            sym = tencent_symbol(code)
+            u2 = 'https://ifzq.gtimg.cn/appstock/app/kline/mkline?param=%s,m1,,320' % sym
+            req2 = Request(u2, headers={'User-Agent': 'Mozilla/5.0'})
+            j2 = json.loads(urlopen(req2, timeout=10).read().decode('utf-8'))
+            node = (j2.get('data') or {}).get(sym) or {}
+            rows2 = node.get('m1') or []
+            for r in rows2:
+                if not isinstance(r, list) or len(r) < 6:
+                    continue
+                t = str(r[0])
+                if not t.startswith(date):
+                    continue
+                bars.append({
+                    't': t[8:10] + t[10:12],
+                    'o': float(r[1]), 'c': float(r[2]), 'h': float(r[3]),
+                    'l': float(r[4]), 'v': float(r[5]),
+                })
+        except Exception:
+            bars = []
+    try:
+        os.makedirs(d, exist_ok=True)
+        with open(f, 'w', encoding='utf-8') as fh:
+            json.dump({'code': code, 'date': date, 'bars': bars}, fh, ensure_ascii=False)
+    except Exception:
+        pass
+    return {'code': code, 'date': date, 'bars': bars}
+
+
 def auto_track_accounts():
     """四个人的模拟账户（每人 10 万，按战法仓位）：已结算笔数/胜率/累计盈亏/在场笔数。"""
     names = ('xiaobing', 'zhuangzhu', 'zqnvwang', 'lxs')
@@ -1451,6 +1528,18 @@ def auto_track_load(date=None):
         pass
     base['history'] = hist
     base['accounts'] = auto_track_accounts()
+    # 小冰买点配置与已积累的分时样本天数
+    try:
+        entry = None
+        f = os.path.join(ROOT, 'data', 'live', 'xiaobing-entry.json')
+        if os.path.exists(f):
+            with open(f, 'r', encoding='utf-8') as fh:
+                entry = json.load(fh)
+        mdir = os.path.join(ROOT, 'data', 'live', 'minute')
+        days = len([x for x in os.listdir(mdir) if os.path.isdir(os.path.join(mdir, x))]) if os.path.isdir(mdir) else 0
+        base['entry'] = {'config': entry or {'mode': 'open', 'note': '开盘价（基准）'}, 'sampleDays': days}
+    except Exception:
+        base['entry'] = {'config': {'mode': 'open'}, 'sampleDays': 0}
     return base
 _HOLDING_FIELDS = ('code', 'name', 'quantity', 'cost', 'stop', 'grade', 'addedAt', 'note',
                    'strategy', 'buyPrice', 'buyAt', 'planStop', 'planSellDay', 'planNote',
@@ -1911,6 +2000,23 @@ def auto_track_loop():
                                        timeout=180, **no_window_kwargs())
                     except Exception as e:
                         print('自动跟踪脚本失败：%s' % e)
+            # 收盘后一天跑一次小冰买点优化（样本按天累积，够 10 天才换点）
+            if t.tm_wday < 5 and 1505 <= hm <= 1559:
+                date = time.strftime('%Y%m%d')
+                flag = os.path.join(ROOT, 'data', 'live', 'minute', date, '.optimized')
+                if not os.path.exists(flag):
+                    node = _node_bin()
+                    if node:
+                        try:
+                            subprocess.run([node, os.path.join(ROOT, 'server', 'optimize_xiaobing_entry.js')],
+                                           timeout=300, **no_window_kwargs())
+                        except Exception as e:
+                            print('小冰买点优化失败：%s' % e)
+                        try:
+                            os.makedirs(os.path.dirname(flag), exist_ok=True)
+                            open(flag, 'w').close()
+                        except Exception:
+                            pass
         except Exception as e:
             print('自动跟踪调度异常：%s' % e)
         time.sleep(20 if 924 <= int(time.strftime('%H%M')) < 935 else 180)
@@ -2431,6 +2537,17 @@ class Handler(BaseHTTPRequestHandler):
                 self._send({'ok': True, 'data': auto_track_load(d or None)})
             except Exception as e:
                 self._send({'ok': False, 'error': '自动跟踪读取失败：%s' % e})
+
+        elif path == '/api/minute':
+            # ?code=000716&date=YYYYMMDD  当日/历史 1 分钟 K（带缓存）
+            code = (q.get('code', [''])[0] or '').strip()
+            d = (q.get('date', [''])[0] or '').strip().replace('-', '') or None
+            try:
+                data = minute_bars(code, d)
+                self._send({'ok': len(data.get('bars') or []) > 0, 'data': data,
+                            'time': time.strftime('%H:%M:%S')})
+            except Exception as e:
+                self._send({'ok': False, 'error': '分钟数据读取失败：%s' % e})
 
         elif path == '/api/quotes':
             # ?codes=300308,300502  或  不传=快照全部
