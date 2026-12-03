@@ -2221,12 +2221,13 @@ body.float-mode{font-size:12px;min-width:520px;min-height:420px}
 .fa-tab em{font-size:12px;font-style:normal;margin-left:auto}
 .fa-tab small{font-size:11px;color:#8a93a6}
 .fa-body{padding:14px 16px}
-.fa-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:#edf0f6;border:1px solid #edf0f6;border-radius:8px;overflow:hidden;margin-bottom:12px}
+.fa-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:1px;background:#edf0f6;border:1px solid #edf0f6;border-radius:8px;overflow:hidden;margin-bottom:12px}
 .fa-stat{background:#fff;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
 .fa-stat span{font-size:11px;color:#7b8499}
 .fa-stat b{font-size:14px;color:#1b2333}
 .fa-stat b.up{color:#d4380d}
 .fa-stat b.dn{color:#0a8f4e}
+.fa-entry i{font-style:normal;font-size:11px;color:#7b8499}
 .ps-old{margin-top:6px}
 .ps-old summary{cursor:pointer;font-size:12px;color:#7b8499;padding:6px 2px}
 @media(max-width:1100px){.fa-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.fa-tabs{flex-wrap:wrap}.fa-tab{flex:1 1 50%}}

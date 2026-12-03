@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "1.14.28",
-  "package": "xiaobing-v1.14.28.zip",
-  "package_sha256": "feafb63aa37da18e0daacfc4ef2af528f7022b94a2d844acab0ef1d2aa2b2f5f",
-  "published_at": "2026-12-03T15:33:07",
-  "note": "三人选票回归教材口径；卖出按各自纪律盘中触发；处置建议按本人规则"
+  "version": "1.14.29",
+  "package": "xiaobing-v1.14.29.zip",
+  "package_sha256": "867a96b2c326824f9720e3b1d7e55224053aa307917881d3417609b15e4c5fca",
+  "published_at": "2026-12-03T16:44:36",
+  "note": "v1.14.29 盘中按各自教材买点实时触发，记录推荐时间与买入价；小冰买点数据化"
 }
