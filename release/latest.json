@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "1.14.31",
-  "package": "xiaobing-v1.14.31.zip",
-  "package_sha256": "082716646e647bb84fda5bee6cdf2eb4b0dde5b3b751ba3d59f164014dfcfeb5",
-  "published_at": "2026-12-03T18:04:14",
-  "note": "v1.14.31 持仓操作解析只服务真实持仓"
+  "version": "1.14.32",
+  "package": "xiaobing-v1.14.32.zip",
+  "package_sha256": "7d8ff11a72f0391f4ad37d0d5d56e5e1bb51e0847070e1e6dca403b8159c0126",
+  "published_at": "2026-12-03T18:19:42",
+  "note": "v1.14.32 持仓分析移入小冰实盘，盘中30秒实时跟进补仓做T卖出，已清仓需确认"
 }

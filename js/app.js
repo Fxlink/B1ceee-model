@@ -109,7 +109,9 @@ const state = {
     error: null,
     lastLoad: 0,
     timer: null
-  }
+  },
+  // 我的持仓·盘中实时监控定时器（30 秒一轮，只在小冰实盘页跑）
+  holdTimer: null
 };
 
 // URL 参数决定运行模式
@@ -127,6 +129,7 @@ function applyViewParam() {
   const el = document.querySelector('.nav-item[data-view="' + v + '"]');
   if (!el) return;
   state.activeView = v;
+  if (v !== 'papersim') stopHoldingTick();
   const more = el.closest('.nav-more');
   if (more) more.open = true;
   document.querySelectorAll('.nav-item').forEach(x => x.classList.toggle('active', x === el));
@@ -540,6 +543,7 @@ function bindEvents() {
   document.querySelectorAll('.nav-item').forEach(el => {
     el.addEventListener('click', () => {
       state.activeView = el.dataset.view;
+      if (state.activeView !== 'papersim') stopHoldingTick();
       document.querySelectorAll('.nav-item').forEach(x => x.classList.toggle('active', x === el));
       // 从「更多功能」进去就自动收起抽屉，界面保持干净
       const more = el.closest('.nav-more');
@@ -4393,18 +4397,90 @@ function money(v) {
   return '¥' + Number(v).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+function startHoldingTick() {
+  if (state.holdTimer) return;
+  const tick = async () => {
+    if (state.activeView !== 'papersim') return;
+    const codes = (state.holdings || []).map(h => String(h.code)).filter(Boolean);
+    if (!codes.length) return;
+    try {
+      const r = await fetch('api/quotes?codes=' + codes.join(',') + '&t=' + Date.now());
+      const j = await r.json();
+      if (!j.ok || !j.data) return;
+      state.realtimeQuotes = Object.assign({}, state.realtimeQuotes || {}, j.data);
+      runPortfolio();
+      renderPortfolio();
+      const t = document.getElementById('myHoldTime');
+      if (t) t.textContent = '实时 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    } catch (e) { /* 行情取不到就保持上一帧，不弹错 */ }
+  };
+  state.holdTimer = setInterval(tick, 30000);
+  tick();
+}
+
+function stopHoldingTick() {
+  if (state.holdTimer) { clearInterval(state.holdTimer); state.holdTimer = null; }
+}
+
+/** 从字符串里取第一个价格数字（"13.91~13.69" 取 13.91） */
+function pickNum(s) {
+  const clean = String(s == null ? '' : s).replace(/\d{1,2}:\d{2}(:\d{2})?/g, ' ');
+  const m = clean.match(/\d+(\.\d+)?/);
+  return m ? Number(m[0]) : null;
+}
+
+/**
+ * 盘中实时监控条：把执行单的条件单逐条对照现价，盘中每 30 秒重算一次。
+ * 只做"到价 / 还差几个点"的客观提示，不预判方向。
+ */
+function renderLiveBoard(x) {
+  const ep = x && x.executionPlan;
+  if (!ep || !ep.orders || !ep.orders.length) return '';
+  const p = x.price;
+  const rows = ep.orders.map(o => {
+    const px = pickNum(o.price);
+    const t = String(o.trigger || '');
+    const down = /跌破|低开|跌到|下行|破位|低于/.test(t);
+    const up = /上涨|冲高|涨到|高开|涨破|封板|回封|高于/.test(t);
+    const hit = (px != null && p != null)
+      ? (down ? p <= px : (up ? p >= px : false))
+      : false;
+    const diff = (px != null && p != null) ? (p / px - 1) * 100 : null;
+    const st = hit ? '<span class="lv-hit">已到价</span>'
+      : (diff != null ? '<span class="lv-wait">' + (down ? '高于 ' : '还差 ') + Math.abs(diff).toFixed(1) + '%</span>'
+        : '<span class="lv-wait">按时点执行</span>');
+    return '<div class="lv-row"><span class="lv-id">' + o.id + '</span>'
+      + '<span class="lv-tr">' + o.trigger + '</span>'
+      + '<span class="lv-px">' + o.price + '</span>'
+      + '<span class="lv-sh">' + o.shares + '</span>' + st + '</div>';
+  }).join('');
+  return '<div class="live-board"><div class="lv-head">盘中实时监控'
+    + '<small>现价 ' + (p != null ? p : '待行情') + '｜每 30 秒刷新，到价就该动手</small></div>'
+    + rows
+    + (x.cost != null ? '<div class="lv-foot">补仓：只回踩 ' + (Math.round(x.cost * 0.965 * 100) / 100)
+      + ' 附近且不破止损时补 ≤1/4 仓；做T：按下方「做T价位」先卖后买、当日接回；破止损不补、不摊薄。</div>' : '')
+    + '</div>';
+}
+
 function renderPortfolio() {
   const r = state.portfolioResult;
   const sumEl = document.getElementById('portfolioSummary');
   const listEl = document.getElementById('portfolioList');
+  if (!listEl) return;
   if (!r) { listEl.innerHTML = '<div class="empty-portfolio">持仓分析数据未就绪</div>'; return; }
 
   const tip = document.getElementById('stageHoldTip');
   if (tip) {
     const n = r.rows.length;
     tip.innerHTML = n
-      ? '<b>已录入 ' + n + ' 只。</b>每张卡下面就是「今天怎么做」：继续持有 / 今天卖点 / 止损线。T+1 下今天新买的票明天才能卖。'
-      : '<b>还没录入昨天买入的票。</b>点右上「+ 录入昨天买入」，填代码和成本价，这里直接给今天怎么操作。';
+      ? '<b>已录入 ' + n + ' 只真实持仓。</b>盘中每 30 秒对照一次现价：条件单到价就提示「已到价」，补仓 / 做T / 减半 / 清仓都在卡片里；卖光后点「已清仓」才移除。T+1 下今天新买的票明天才能卖。'
+      : '<b>还没录入你自己的持仓。</b>点右上「+ 录入我的持仓」，填代码、股数、成本价，盘中就按这只票实时给动作。';
+  }
+
+  if (!sumEl) return;
+  const timeEl = document.getElementById('myHoldTime');
+  if (timeEl && (!timeEl.textContent || timeEl.textContent === '—')) {
+    timeEl.textContent = '实时 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
   }
 
   const s = r.summary;
@@ -4443,8 +4519,9 @@ function renderPortfolio() {
           <h4>${x.name} <span class="code">${x.code} · ${x.note ? x.note : '持仓'}</span></h4>
           <div class="code">现价 ${x.price != null ? x.price + ' 元' : '—'} ${chgHtml}</div>
         </div>
-        <div class="hc-actions"><button data-edit="${x.code}">编辑</button></div>
+        <div class="hc-actions"><button data-edit="${x.code}">编辑</button><button class="hc-clear" data-clear="${x.code}">已清仓</button></div>
       </div>
+      ${renderLiveBoard(x)}
       <div class="hc-metrics">
         <div class="hm"><span class="lbl">持仓数量</span><span class="val">${x.quantity != null ? x.quantity.toLocaleString('zh-CN') + ' 股' : '未录入'}</span></div>
         <div class="hm"><span class="lbl">成本价 / 现价</span><span class="val small">${x.cost != null ? x.cost : '—'} / ${x.price != null ? x.price : '—'}</span></div>
@@ -4468,6 +4545,9 @@ function renderPortfolio() {
 
   listEl.querySelectorAll('[data-edit]').forEach(btn => {
     btn.addEventListener('click', () => openHoldingModal(btn.dataset.edit));
+  });
+  listEl.querySelectorAll('[data-clear]').forEach(btn => {
+    btn.addEventListener('click', () => clearHolding(btn.dataset.clear));
   });
   listEl.querySelectorAll('[data-eptoggle]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -4711,7 +4791,7 @@ function setupPortfolioEvents() {
 function openHoldingModal(code) {
   const h = code ? state.holdings.find(x => x.code === code) : null;
   state.editingHoldingCode = code;
-  document.getElementById('holdingModalTitle').textContent = h ? '编辑昨天买入' : '录入昨天买入';
+  document.getElementById('holdingModalTitle').textContent = h ? '编辑我的持仓' : '录入我的持仓';
   document.getElementById('hfCode').value = h ? h.code : '';
   document.getElementById('hfName').value = h ? (h.name || '') : '';
   document.getElementById('hfQty').value = h && h.quantity != null ? h.quantity : '';
@@ -4755,6 +4835,18 @@ function saveHoldingFromModal() {
   runPortfolio();
   render();
   showToast('持仓已保存');
+}
+
+function clearHolding(code) {
+  const h = (state.holdings || []).find(x => String(x.code) === String(code));
+  if (!h) return;
+  const ok = window.confirm('确认「' + (h.name || code) + '」已经全部卖出（清仓）？\n确认后这只票才从持仓表移除，盘中不再提示补仓 / 做T / 卖出。');
+  if (!ok) return;
+  state.holdings = state.holdings.filter(x => String(x.code) !== String(code));
+  PORTFOLIO.saveHoldings(state.holdings);
+  runPortfolio();
+  render();
+  showToast((h.name || code) + ' 已按清仓移除');
 }
 
 function deleteCurrentHolding() {
@@ -5066,6 +5158,8 @@ function renderFourAccounts() {
 
 function renderPapersim() {
   renderFourAccounts();
+  renderPortfolio();
+  startHoldingTick();
   const host = document.getElementById('papersimBody');
   if (!host) return;
   if (typeof PS === 'undefined') {
