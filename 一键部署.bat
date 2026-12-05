@@ -30,8 +30,8 @@ if "%NEED_ENV%"=="1" (
   echo   检测到运行环境不完整，自动安装中…
   echo ============================================
   echo.
-  if exist "环境配置.bat" (
-    call "环境配置.bat"
+  if exist "工具\环境配置.bat" (
+    call "工具\环境配置.bat"
   ) else (
     echo   [!] 未找到「环境配置.bat」，请手动安装 Python 和 Node.js：
     echo        Python：https://www.python.org/downloads/  ^(勾选 Add to PATH^)

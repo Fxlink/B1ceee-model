@@ -1,10 +1,10 @@
 {
   "product": "小冰模型",
-  "version": "2.0.0",
-  "package": "xiaobing-v2.0.0.zip",
-  "package_sha256": "e63ca6c57cf70e397b2e51543c14cf2846113771ad9757b8f24d86212834e16a",
-  "built_at": "2026-12-05T11:59:33",
-  "file_count": 553,
+  "version": "2.0.1",
+  "package": "xiaobing-v2.0.1.zip",
+  "package_sha256": "af838223516b3b897f7bac1d46b7b1627e17587a4e2e66de28c860bf40d95889",
+  "built_at": "2026-12-05T12:21:21",
+  "file_count": 521,
   "files": {
     ".github/workflows/release.yml": {
       "size": 2505,
@@ -14,49 +14,9 @@
       "size": 1225,
       "sha256": "02483e32c61efcf1150a9064d829aa3381002da42e8ed72e309dde4df87adb04"
     },
-    "README-部署.md": {
-      "size": 8206,
-      "sha256": "d6ac3d050fc80c11cb63ff2c3bc422f5072f079bcf8504e035e3be8f3546894d"
-    },
     "VERSION": {
       "size": 6,
-      "sha256": "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624"
-    },
-    "_fix_env_bat.py": {
-      "size": 3360,
-      "sha256": "0dd6bba377310f164e2e1217a14e1b4e2ddff0bd4af0f92f8651ef1c231d0b5d"
-    },
-    "_tmp_cyc.json": {
-      "size": 12825,
-      "sha256": "5099495f8cd9a1e45a0ed8b734db384bb3f2a03e58c0a3e75e5e6ba9b6b5bb8d"
-    },
-    "_tmp_k.json": {
-      "size": 6419,
-      "sha256": "9d0291623f5efeeea106268e084741cc3736ca77b8ec050b9ce2fc3b27adb818"
-    },
-    "_tp.py": {
-      "size": 969,
-      "sha256": "131ddfbac57df86df3ad981f183633220c070f6284abd0d63740ab7528a1195e"
-    },
-    "_tp2.py": {
-      "size": 1098,
-      "sha256": "bcf107a43d1215ae5d9eeec4bb1787b621a1467039f08f259cfd900f85697dc7"
-    },
-    "_tp3.py": {
-      "size": 669,
-      "sha256": "2d571eef804daaa2bbf24932003b3339af7310d209617f18d952ef3fcde50b95"
-    },
-    "_tp4.py": {
-      "size": 273,
-      "sha256": "e7d7749efe036f740e6485fef9a2c56f1da9f4aeac7c38eaf52c78a4855b39e2"
-    },
-    "backup_pg.bat": {
-      "size": 825,
-      "sha256": "3051d5fbaa487f0ffbd9a2eb37f1a2154f1725c64ac88dfb1972bda1d393faa2"
-    },
-    "check_access.py": {
-      "size": 4269,
-      "sha256": "f4e4f356eee5481ff3eb8c62665548d3975afa42c973051c26bfcb122ff0a250"
+      "sha256": "fe840f52fb5578d3f77eb497115eb02c6036601c3a53e60df7995c7276baa77a"
     },
     "css/style.css": {
       "size": 160364,
@@ -1454,46 +1414,6 @@
       "size": 6012,
       "sha256": "a365c3baedf1391865170de34fe52c1cb6f1a2a18c6764891424def543302b06"
     },
-    "migrate_pg.bat": {
-      "size": 336,
-      "sha256": "19e1251e1611cd37646edcc46cff5ad11f3139255e0bbdba1d8e9b2333383b86"
-    },
-    "myhold.png": {
-      "size": 371447,
-      "sha256": "c30311eb5640bd5114646c9211e0e7788d98d004ee0e7104fe3889fccca3f2af"
-    },
-    "myhold2.png": {
-      "size": 242745,
-      "sha256": "02de159881d2cda59f960bc59905b861689a5260d419e1ca66d937dba4d9c084"
-    },
-    "myhold3.png": {
-      "size": 188921,
-      "sha256": "f74d43272ba62e5f3e5655ce09582acc74184a271bfd3a644e519a72e1fff24c"
-    },
-    "nav134.png": {
-      "size": 145992,
-      "sha256": "9f80d4e3713ea45156e1c845b5806232acd2b0654480dfb2899d4206cc4f399d"
-    },
-    "pf132.png": {
-      "size": 237627,
-      "sha256": "e26d521e39a55d50682a558ae7edea0588e9def5c67dfa7a09ea149d4bbba8cd"
-    },
-    "pf133.png": {
-      "size": 170833,
-      "sha256": "48692090b96e2eea4c7d06be2973d8ff85ac1dd0cbccad40a47c2d674ee1cc63"
-    },
-    "pg_install.bat": {
-      "size": 527,
-      "sha256": "500ce416c353b6e6ecae4c6ad641a9ac17c9d783161be252045300a226a5b5e5"
-    },
-    "pg_start.bat": {
-      "size": 1983,
-      "sha256": "dc8a792e1a0a95776e70b689331716b2ef06dfce2e9d60ea881ea4b13d95521d"
-    },
-    "replay_today.bat": {
-      "size": 702,
-      "sha256": "19a7a0e2a07c7ff5b598297d28202fdcda3d6610eb53fdd6975c62494599a6fc"
-    },
     "server/auto_track_once.js": {
       "size": 16465,
       "sha256": "235327aa5d23ac8400ef0b6af4212e675bc7ba0dfc8e45b9bfea142463abaafa"
@@ -1798,10 +1718,6 @@
       "size": 219041,
       "sha256": "d2d7d04a1ce6dab4f5b27316bea3b52585cafa2f2d631e5b09dd69823f5c26f6"
     },
-    "一键升级.bat": {
-      "size": 1420,
-      "sha256": "ace71637fb5e56766df2919976714414532b09348c1e4341900177dffa010250"
-    },
     "一键卸载.bat": {
       "size": 2966,
       "sha256": "e8c43fde43a1f7152b407c530bbeddc9558028730dbed38631fffa9718ce8083"
@@ -1811,28 +1727,12 @@
       "sha256": "6c2a2fb547a023b854727abe5205314f80d397ee93356b2aa8fb6f994439011d"
     },
     "一键部署.bat": {
-      "size": 4294,
-      "sha256": "5b119e39f8c0090ffb5a337e6d3605ca126eb855b9f3066dcc8dc1dd7c0618bd"
-    },
-    "卸载开机自启.bat": {
-      "size": 300,
-      "sha256": "964edc06eb013778c18e713f0fcf3c69c28bc1b5150ca1ddbcbd8f067d5f7958"
-    },
-    "启动器.py": {
-      "size": 1092,
-      "sha256": "639abdf4df317fb796ac9895779be55b7f077d2fa7cb8bf043a27c64b9e1ad70"
+      "size": 4304,
+      "sha256": "afd3bad7f2e7b9ae23a2f33b4bd891ff18036870993c952aafad818de881f7ba"
     },
     "启动工作台.bat": {
-      "size": 2694,
-      "sha256": "74e472c9990b3a456e7e1ef7cf95bb6dfa7ab9f1bf5277e3e81d622703a0f394"
-    },
-    "安装开机自启_服务看门狗.bat": {
-      "size": 2335,
-      "sha256": "99b1f8767caca7609ac450ca55453077d1be83fb9d282bf891712c5d6e82a9e5"
-    },
-    "工具/_fix_env_bat.py": {
-      "size": 3360,
-      "sha256": "0dd6bba377310f164e2e1217a14e1b4e2ddff0bd4af0f92f8651ef1c231d0b5d"
+      "size": 2718,
+      "sha256": "8a765968d729d45d3f692aa10f5c3ebc9ea932583c6459ae3d64a177c71a3ccb"
     },
     "工具/卸载后台采集.bat": {
       "size": 1454,
@@ -1854,10 +1754,6 @@
       "size": 6212,
       "sha256": "301bbd847145930dbba53d2ec3add8ffdda59cc6cb6e39de4c025afd3126f451"
     },
-    "工具/启动工作台.bat": {
-      "size": 2429,
-      "sha256": "b1a5d5a882b7e91bf20c5b85c487cb16ae855be0d0f74ec24a2d425d9d209d04"
-    },
     "工具/启动工作台_高级.bat": {
       "size": 4290,
       "sha256": "f2ef79d9094cc2b750f02f49df3a3e9c528e0dc6b90c460f549e79ab2aac0065"
@@ -1874,37 +1770,41 @@
       "size": 2335,
       "sha256": "99b1f8767caca7609ac450ca55453077d1be83fb9d282bf891712c5d6e82a9e5"
     },
-    "工具/旧版_一键卸载.bat": {
-      "size": 2966,
-      "sha256": "e8c43fde43a1f7152b407c530bbeddc9558028730dbed38631fffa9718ce8083"
+    "工具/数据库/backup_pg.bat": {
+      "size": 910,
+      "sha256": "46ff57a121afe23bf930e92d3c8d8d4c4bbb5679e34e9c925fe1b0977239632f"
     },
-    "工具/旧版_一键更新.bat": {
-      "size": 1864,
-      "sha256": "6c2a2fb547a023b854727abe5205314f80d397ee93356b2aa8fb6f994439011d"
+    "工具/数据库/migrate_pg.bat": {
+      "size": 410,
+      "sha256": "977f30dd6cf75be0804bfa940072d26d47297ebe50a1068d68f2acfd5ea535d6"
     },
-    "工具/旧版_一键部署.bat": {
-      "size": 4294,
-      "sha256": "5b119e39f8c0090ffb5a337e6d3605ca126eb855b9f3066dcc8dc1dd7c0618bd"
+    "工具/数据库/pg_install.bat": {
+      "size": 602,
+      "sha256": "8fbd89e01f1a0a1f4211af74d2547d8a45ef43eac2abe980470370d3acae524c"
+    },
+    "工具/数据库/pg_start.bat": {
+      "size": 2064,
+      "sha256": "ea3fcc76675a8d6bed2432deecc38d7a344b060d829a26df98692b80fe1a9fce"
     },
     "工具/环境配置.bat": {
       "size": 5997,
       "sha256": "aa169c5c969a97d810f37ff0bc8f19168996e32acb19c16ee0bb55ce11373193"
     },
     "文档/CHANGELOG.md": {
-      "size": 98172,
-      "sha256": "6d0206e3445a5ce2e23b735b0da6181e53581740c76469ba34f9c7b547141796"
+      "size": 99260,
+      "sha256": "b79a4d463bfbc5691fc684b901ed1b103729290764a50f27f04ccd79fe7c793f"
     },
     "文档/PostgreSQL迁移说明.md": {
-      "size": 6272,
-      "sha256": "cd17871da9ebb7ad53bf368f682a31f0fc1a1ef67db7fa88c8b191caab1d8a08"
+      "size": 6459,
+      "sha256": "559be60da3d2e0a5e8a67c419fe2bbf789d8047b9f12f14804c1d94b3ff11caf"
     },
     "文档/R35卖点体系本机验证.md": {
       "size": 5538,
       "sha256": "9bc18a22eb3eee8dec99ae0854343eafafc3ff989fbf265a0319b85c40f87826"
     },
     "文档/README-部署.md": {
-      "size": 7234,
-      "sha256": "d3993ce724fc0c614d27b49ae68f03d22ad4c793abd83dd96d139da6dc75fbb2"
+      "size": 8206,
+      "sha256": "d6ac3d050fc80c11cb63ff2c3bc422f5072f079bcf8504e035e3be8f3546894d"
     },
     "文档/README.md": {
       "size": 11155,
@@ -1999,8 +1899,8 @@
       "sha256": "989be2b2feb8b60602c95ce8384e796ad3a65b6e160517f16a3948563bd28aba"
     },
     "文档/服务器部署手册.md": {
-      "size": 6887,
-      "sha256": "00259e122275d6c4c8183c242e713990ec6a4d7566382f7210c1a834599bd6b5"
+      "size": 6908,
+      "sha256": "b29d54720dd8e5f388c7874169f456257cf7fdd115d16d2445a40367cae09603"
     },
     "文档/服务器部署改造方案.md": {
       "size": 10457,
@@ -2077,22 +1977,6 @@
     "文档/龙轩龙战法.md": {
       "size": 26376,
       "sha256": "798b3506cf4a3f3e5b90178a1bff18f815f068440eef25a9f9ab8b039163d92a"
-    },
-    "服务器部署手册.md": {
-      "size": 6887,
-      "sha256": "00259e122275d6c4c8183c242e713990ec6a4d7566382f7210c1a834599bd6b5"
-    },
-    "服务器部署改造方案.md": {
-      "size": 10457,
-      "sha256": "f949c4c6716739ae34954c7f31b675c8a6e3d95535a6cd6771854f8318a30a23"
-    },
-    "本地部署.bat": {
-      "size": 2188,
-      "sha256": "31c8a64b58d00a33d9965e7d2877782c48697f931e204abebcc135a08f586710"
-    },
-    "环境配置.bat": {
-      "size": 5997,
-      "sha256": "aa169c5c969a97d810f37ff0bc8f19168996e32acb19c16ee0bb55ce11373193"
     },
     "研究/fetch_kb_pools.py": {
       "size": 2972,
@@ -2194,14 +2078,6 @@
       "size": 2682,
       "sha256": "4aa2573aee20ff5b235d91ff2a6a0dff9a47ef63b0714cbf8ca73a939ca17ae4"
     },
-    "网上部署.bat": {
-      "size": 1711,
-      "sha256": "894bbff75021495921e025ad3767aa4b8bc58d19a8cb1568db05f23dd36d4728"
-    },
-    "诊断修复访问.bat": {
-      "size": 873,
-      "sha256": "b2520492b6d68c1c7b461047b2595e348ea172cd0b24f6c51d7af79cbc896f27"
-    },
     "部署/卸载服务器服务.bat": {
       "size": 1016,
       "sha256": "c325086e668c98ceaa770448bc2acbb4e6e9a607961a626f420c8fd6460712b9"
@@ -2213,10 +2089,6 @@
     "部署/防火墙放行.ps1": {
       "size": 1455,
       "sha256": "ca99e07de14b63e636eadbf15a25c3bc626c7010f9ae1ce5d1c0f38e14e4f03e"
-    },
-    "项目交接文档.md": {
-      "size": 28881,
-      "sha256": "bed3ff7e6a8c4771906b50b4b296ed8323a1aaf216c9216cc50e368b6f52ef8a"
     }
   }
 }

@@ -35,22 +35,22 @@
 - `sql/schema.sql`：建表 + 分区 + 索引，可重复执行。
 - `server/pg_store.py`：存取层。`holdings_get/set`、`minute_get/put`、`auto_track_get/set`、`stats`；分区不存在时自动建当月分区；自动把 `pg/pgsql/bin` 加进 DLL 搜索路径。
 - `server/migrate_to_pg.py`：JSON → PG 幂等迁移，`--dry-run` 只看不写，原 JSON 不动。
-- `pg_start.bat`：启动 PG（已在跑就跳过）→ 没有库就建库 → 没有表就建表。找不到 `pg` 目录会直接退出，不影响 JSON 模式。
-- `pg_install.bat`：从 `vendor/` 离线装 psycopg，装不上再走联网。
-- `migrate_pg.bat`：双击 = 起库 + 迁移（可反复执行）。
-- `backup_pg.bat`：导出 `backup\xiaobing_年月日_时分.dump`。
+- `工具\数据库\pg_start.bat`：启动 PG（已在跑就跳过）→ 没有库就建库 → 没有表就建表。找不到 `pg` 目录会直接退出，不影响 JSON 模式。
+- `工具\数据库\pg_install.bat`：从 `vendor/` 离线装 psycopg，装不上再走联网。
+- `工具\数据库\migrate_pg.bat`：双击 = 起库 + 迁移（可反复执行）。
+- `工具\数据库\backup_pg.bat`：导出 `backup\xiaobing_年月日_时分.dump`。
 - `vendor/psycopg-3.3.9-py3-none-any.whl`：离线驱动。
 
-`启动工作台.bat` 已在 `cd /d "%~dp0"` 后插入一段：如果存在 `pg_start.bat` 就先调它，失败只打印警告并继续，所以 JSON 模式不受影响。
+`启动工作台.bat` 已在 `cd /d "%~dp0"` 后插入一段：如果存在 `工具\数据库\pg_start.bat` 就先调它，失败只打印警告并继续，所以 JSON 模式不受影响。
 
 ## 开发机日常用法
 
 1. 双击 `启动工作台.bat`（会自动拉起 PG）。
 2. 验证：`http://127.0.0.1:8765/api/health` 看到 `"storage": "postgres", "pg": true`。
 3. 看库内计数：`http://127.0.0.1:8765/api/db/status`。
-4. 收盘后双击 `backup_pg.bat`。
+4. 收盘后双击 `工具\数据库\backup_pg.bat`。
 
-> PG 不是 Windows 服务，重启电脑后需要 `pg_start.bat` 或 `启动工作台.bat` 拉一次。想开机自启，把 `pg_start.bat` 的快捷方式丢进「启动」文件夹即可（不需要管理员）。
+> PG 不是 Windows 服务，重启电脑后需要 `工具\数据库\pg_start.bat` 或 `启动工作台.bat` 拉一次。想开机自启，把 `工具\数据库\pg_start.bat` 的快捷方式丢进「启动」文件夹即可（不需要管理员）。
 
 ## 迁到 60.98（那台跑 8765 的机器）
 
@@ -63,8 +63,8 @@
    ```
    D:\B1ceee\pg\pgsql\bin\initdb.exe -D D:\B1ceee\pg\data -U postgres -A trust -E UTF8 --locale=C
    ```
-3. **装驱动**：双击 `pg_install.bat`（走 `vendor` 离线装；失败再联网 `pip install psycopg`）。
-4. **建库建表 + 迁数据**：双击 `migrate_pg.bat`。它会起库、建 `xiaobing`、执行 `schema.sql`、把 `data/live` 下的 JSON 全量搬进去。可重复执行，不会重复计数。
+3. **装驱动**：双击 `工具\数据库\pg_install.bat`（走 `vendor` 离线装；失败再联网 `pip install psycopg`）。
+4. **建库建表 + 迁数据**：双击 `工具\数据库\migrate_pg.bat`。它会起库、建 `xiaobing`、执行 `schema.sql`、把 `data/live` 下的 JSON 全量搬进去。可重复执行，不会重复计数。
 5. **切存储**：编辑 `server/server.conf`，加一行 `WORKBENCH_STORAGE=postgres`，重启服务。
 6. **验收**：`/api/health` 的 `storage` 为 postgres、`pg` 为 true；`/api/db/status` 计数与 JSON 对得上；打开页面看持仓、分时、做T 三块是否正常。
 
@@ -89,7 +89,7 @@ D:\B1ceee\pg\pgsql\bin\pg_restore.exe -p 5433 -U postgres -h 127.0.0.1 -d xiaobi
 ## 注意
 
 - 只监听 `127.0.0.1`，别改成 `0.0.0.0`；`trust` 认证下谁都能进。
-- 端口 5433 是刻意避开 5432；要改就同时改 `pg_start.bat` 的 `-p` 和 `server.conf` 的 `PG_PORT`。
+- 端口 5433 是刻意避开 5432；要改就同时改 `工具\数据库\pg_start.bat` 的 `-p` 和 `server.conf` 的 `PG_PORT`。
 - 分时表按月分区，跨月第一次写入会自动建下个月分区，不用手工维护；单月分区名 `minute_bars_YYYYMM`。
 - 迁移脚本只做“插入或更新”，不会删除库里已有的行；要清空重来先 `dropdb` 再 `createdb`。
 - 开发机当前 `server.conf` 已是 `postgres`；打包出去的 `server.conf` 不覆盖目标机配置，所以 60.98 上要手动加那一行。

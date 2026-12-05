@@ -1,10 +1,12 @@
 @echo off
 rem Migrate existing JSON data into PostgreSQL (idempotent, safe to re-run).
-cd /d "%~dp0"
+set "ROOT=%~dp0..\.."
+for %%I in ("%ROOT%") do set "ROOT=%%~fI"
+cd /d "%ROOT%"
 call "%~dp0pg_start.bat"
 if errorlevel 1 goto :fail
 echo.
-python server\migrate_to_pg.py %*
+python "%ROOT%\server\migrate_to_pg.py" %*
 if errorlevel 1 goto :fail
 echo.
 echo [pg] done.

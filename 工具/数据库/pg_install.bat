@@ -1,8 +1,10 @@
 @echo off
-rem Install psycopg offline from .\vendor (no internet needed on the server).
-cd /d "%~dp0"
+rem Install psycopg offline from <project>\vendor (no internet needed on the server).
+set "ROOT=%~dp0..\.."
+for %%I in ("%ROOT%") do set "ROOT=%%~fI"
+cd /d "%ROOT%"
 echo [pg] installing psycopg from vendor ...
-python -m pip install --no-index --find-links "%~dp0vendor" "psycopg==3.3.9"
+python -m pip install --no-index --find-links "%ROOT%\vendor" "psycopg==3.3.9"
 if errorlevel 1 (
   echo [pg] offline install failed, trying online ...
   python -m pip install "psycopg>=3.1,<3.4"
