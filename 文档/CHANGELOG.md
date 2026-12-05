@@ -2,6 +2,17 @@
 
 版本号规则：`主版本.次版本.修订号`。改功能升次版本，修 bug 升修订号，改数据结构升主版本。
 
+## v2.0.1 · 2026-12-05
+**主题：目录收纳，根目录只留「启动 + 部署/更新/卸载」**
+
+- 工程根目录只保留 `启动工作台.bat`、`一键部署.bat`、`一键更新.bat`、`一键卸载.bat`；`一键升级`、`本地部署`、`网上部署`、`诊断修复访问`、`安装/卸载开机自启`、旧版一键脚本等移入 `D:\B1ceee\_归档\20261205`。
+- 环境配置与启动器并入 `工具\`，`一键部署.bat` 改为调用 `工具\环境配置.bat`。
+- PostgreSQL 四个脚本收进 `工具\数据库\`（`pg_start/pg_install/migrate_pg/backup_pg`），脚本按自身位置反推项目根，兼容 `项目根\pg\pgsql` 与 `D:\B1ceee\pg\pgsql` 两种放置；`启动工作台.bat` 的调用路径同步更新。
+- 旧版本包（v1.14.21–23、v1.14.30–34、原始版 v1.14.9）、截图、临时 py/json、`deploy_in`/`dist` 旧包全部移出根目录归档。
+- 根目录重复的部署手册、改造方案、项目交接文档与 `文档\` 合并，`README-部署.md` 采用较新的一份。
+- 功能与接口无改动。
+
+
 ## v2.0.0 · 2026-12-05
 **主题：存储层换成 PostgreSQL，JSON 全量迁移，可一键回退**
 
@@ -9,7 +20,7 @@
 - 新增 `server/pg_store.py`：psycopg3 存取层，自动建当月分区，自动把便携版 `libpq.dll` 加进 DLL 搜索路径；驱动缺失或连不上时不抛到页面，由调用方回退 JSON。
 - 新增 `server/migrate_to_pg.py`：JSON → PG 幂等迁移，`--dry-run` 预览，不删原文件。
 - `server/tdx_bridge.py` 接入存储开关 `WORKBENCH_STORAGE=json|postgres`：持仓读库优先、写库 + JSON 双写；分时读库优先、抓取后写库 + JSON；自动跟踪仍由 node 采集器写 JSON，每轮采集后自动镜像到 `auto_track`（jsonb）留档；`/api/health` 增加 `storage`、`pg`；新增 `/api/db/status` 看库内计数与大小。
-- 新增 `pg_start.bat`（起库/建库/建表，找不到 PG 就跳过）、`pg_install.bat`（离线装 psycopg）、`migrate_pg.bat`（双击迁移）、`backup_pg.bat`（pg_dump 导出）。`启动工作台.bat` 启动前自动拉起数据库。
+- 新增 `工具\数据库\pg_start.bat`（起库/建库/建表，找不到 PG 就跳过）、`pg_install.bat`（离线装 psycopg）、`migrate_pg.bat`（双击迁移）、`backup_pg.bat`（pg_dump 导出）。`启动工作台.bat` 启动前自动拉起数据库。
 - 随包带 `vendor/psycopg-3.3.9-py3-none-any.whl`，服务器离线也能装驱动；驱动走纯 Python 版 + 便携版自带 libpq，不需要编译。
 - 默认仍是 JSON：新机器不写 `WORKBENCH_STORAGE` 就不碰数据库；升级保留 `server.conf` 与 `data/`。
 - 开发机实测：PG 17.6 / 端口 5433 / 库 xiaobing，迁入持仓 2 条、账本 1 天、分时 964 根；`/api/holdings` 读写、`/api/minute`、`/api/tstats` 全部走库通过；回退 JSON 路径保留。

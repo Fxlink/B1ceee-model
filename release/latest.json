@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "2.0.0",
-  "package": "xiaobing-v2.0.0.zip",
-  "package_sha256": "e63ca6c57cf70e397b2e51543c14cf2846113771ad9757b8f24d86212834e16a",
-  "published_at": "2026-12-05T11:59:33",
-  "note": "存储层升级为 PostgreSQL：新增 schema/pg_store/迁移与启动备份脚本，JSON 全量迁移，默认仍走 JSON 可回退"
+  "version": "2.0.1",
+  "package": "xiaobing-v2.0.1.zip",
+  "package_sha256": "af838223516b3b897f7bac1d46b7b1627e17587a4e2e66de28c860bf40d95889",
+  "published_at": "2026-12-05T12:21:21",
+  "note": "目录收纳：根目录只留启动与部署/更新/卸载，PG 脚本收进工具\\数据库，旧包归档"
 }
