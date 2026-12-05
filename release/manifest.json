@@ -1,10 +1,10 @@
 {
   "product": "小冰模型",
-  "version": "1.14.34",
-  "package": "xiaobing-v1.14.34.zip",
-  "package_sha256": "750dbb80f610db8daec80debff1f97e90e19f97bebdd92584d5c53cdb775f284",
-  "built_at": "2026-12-03T19:02:08",
-  "file_count": 543,
+  "version": "2.0.0",
+  "package": "xiaobing-v2.0.0.zip",
+  "package_sha256": "e63ca6c57cf70e397b2e51543c14cf2846113771ad9757b8f24d86212834e16a",
+  "built_at": "2026-12-05T11:59:33",
+  "file_count": 553,
   "files": {
     ".github/workflows/release.yml": {
       "size": 2505,
@@ -19,8 +19,8 @@
       "sha256": "d6ac3d050fc80c11cb63ff2c3bc422f5072f079bcf8504e035e3be8f3546894d"
     },
     "VERSION": {
-      "size": 7,
-      "sha256": "7e3ee5bf90eb0caf42a931e9684c2a95623965687426fe454027ceb2e3cedc8b"
+      "size": 6,
+      "sha256": "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624"
     },
     "_fix_env_bat.py": {
       "size": 3360,
@@ -49,6 +49,10 @@
     "_tp4.py": {
       "size": 273,
       "sha256": "e7d7749efe036f740e6485fef9a2c56f1da9f4aeac7c38eaf52c78a4855b39e2"
+    },
+    "backup_pg.bat": {
+      "size": 825,
+      "sha256": "3051d5fbaa487f0ffbd9a2eb37f1a2154f1725c64ac88dfb1972bda1d393faa2"
     },
     "check_access.py": {
       "size": 4269,
@@ -239,8 +243,8 @@
       "sha256": "4a1f5818789741b8dcd10f8e5bbb75e84dc73f11da43f0412978944ce88aa1c9"
     },
     "data/live/holdings.json": {
-      "size": 557,
-      "sha256": "5a51a723ee98d85024066937f2fd4073cf7313dd0e4317509cb098828ce29dec"
+      "size": 650,
+      "sha256": "1349141c38088485b06693dd256fa52c4a2700b7262c027422f0c414f5afe0ab"
     },
     "data/live/minute/20261203/000525.json": {
       "size": 16395,
@@ -257,6 +261,10 @@
     "data/live/minute/20261203/002642.json": {
       "size": 17186,
       "sha256": "628ad34fae7bdbd6f4c70bcfecc423056ebc3e01cdd216d7ed894c8a42e98471"
+    },
+    "data/live/minute/20261205/000716.json": {
+      "size": 50,
+      "sha256": "79dd3d340bbe2ec03b78704b2081795f305a18103c986096b53fa27f128d7f7c"
     },
     "data/live/morning.jsonl": {
       "size": 2796,
@@ -1446,6 +1454,10 @@
       "size": 6012,
       "sha256": "a365c3baedf1391865170de34fe52c1cb6f1a2a18c6764891424def543302b06"
     },
+    "migrate_pg.bat": {
+      "size": 336,
+      "sha256": "19e1251e1611cd37646edcc46cff5ad11f3139255e0bbdba1d8e9b2333383b86"
+    },
     "myhold.png": {
       "size": 371447,
       "sha256": "c30311eb5640bd5114646c9211e0e7788d98d004ee0e7104fe3889fccca3f2af"
@@ -1469,6 +1481,14 @@
     "pf133.png": {
       "size": 170833,
       "sha256": "48692090b96e2eea4c7d06be2973d8ff85ac1dd0cbccad40a47c2d674ee1cc63"
+    },
+    "pg_install.bat": {
+      "size": 527,
+      "sha256": "500ce416c353b6e6ecae4c6ad641a9ac17c9d783161be252045300a226a5b5e5"
+    },
+    "pg_start.bat": {
+      "size": 1983,
+      "sha256": "dc8a792e1a0a95776e70b689331716b2ef06dfce2e9d60ea881ea4b13d95521d"
     },
     "replay_today.bat": {
       "size": 702,
@@ -1570,9 +1590,17 @@
       "size": 13720,
       "sha256": "69053b6beaefa189b507be72c9969e5a2aa702e6b8b7d47abf32031ec848d7ab"
     },
+    "server/migrate_to_pg.py": {
+      "size": 3596,
+      "sha256": "14a9a19affa9de05543945c5940e0979081a4a8016161b44f7cce55861edc6d5"
+    },
     "server/optimize_xiaobing_entry.js": {
       "size": 7691,
       "sha256": "0ce15399430c1e2067600755bf144e510d61f233a38354025c31a68157137bc7"
+    },
+    "server/pg_store.py": {
+      "size": 11278,
+      "sha256": "441acb5338342d5ade80a93b15bb6f32541e34503031333137addf7b6e810e03"
     },
     "server/probe_history.py": {
       "size": 1974,
@@ -1583,8 +1611,8 @@
       "sha256": "0d4edad7d8270a824e0b9aeafd9df9d5f7975450f86e373f0c4a1f4c193adead"
     },
     "server/server.conf": {
-      "size": 1004,
-      "sha256": "68a793b606234ec0fd5b16a573a27c7e7166c706533a127665d1fc11a65651cd"
+      "size": 1062,
+      "sha256": "6e18c67b272cd85cca9d6e656271ecbceb308ce1e12b9e583ae618b823cc5259"
     },
     "server/server.conf.example": {
       "size": 1004,
@@ -1599,8 +1627,8 @@
       "sha256": "8399a64dac5e023a61f54789c11623f523aa91e80739bf88780d1c51b263fd88"
     },
     "server/tdx_bridge.py": {
-      "size": 131119,
-      "sha256": "4d0a81063ae8bdde55a875b283106587034b62a1d1f2f0655deb53150460b75a"
+      "size": 134496,
+      "sha256": "489833f70af57535fa726f19fe72cf2a63e5b56dc8626b4290c70e24c4fa7c67"
     },
     "server/test_auction.js": {
       "size": 7513,
@@ -1758,9 +1786,17 @@
       "size": 2970,
       "sha256": "79bee771e578ff93643d2b244f9d0997a548db6fe5c1df353e2cb16ba4f76ac8"
     },
+    "sql/schema.sql": {
+      "size": 2269,
+      "sha256": "e7530d69e1f89c7fa87564cc1d83a7cfe391ef5c92cea5f10e5125d5ec2dcf2e"
+    },
     "vendor/chart.umd.min.js": {
       "size": 205139,
       "sha256": "9d6d0813ffe092ead5602c0d50f3f6c362f72dea70661d51efd72854aed76a5c"
+    },
+    "vendor/psycopg-3.3.9-py3-none-any.whl": {
+      "size": 219041,
+      "sha256": "d2d7d04a1ce6dab4f5b27316bea3b52585cafa2f2d631e5b09dd69823f5c26f6"
     },
     "一键升级.bat": {
       "size": 1420,
@@ -1787,8 +1823,8 @@
       "sha256": "639abdf4df317fb796ac9895779be55b7f077d2fa7cb8bf043a27c64b9e1ad70"
     },
     "启动工作台.bat": {
-      "size": 2429,
-      "sha256": "b1a5d5a882b7e91bf20c5b85c487cb16ae855be0d0f74ec24a2d425d9d209d04"
+      "size": 2694,
+      "sha256": "74e472c9990b3a456e7e1ef7cf95bb6dfa7ab9f1bf5277e3e81d622703a0f394"
     },
     "安装开机自启_服务看门狗.bat": {
       "size": 2335,
@@ -1855,8 +1891,12 @@
       "sha256": "aa169c5c969a97d810f37ff0bc8f19168996e32acb19c16ee0bb55ce11373193"
     },
     "文档/CHANGELOG.md": {
-      "size": 96496,
-      "sha256": "9d94ad7b66402c08b83eb5dc0a4a2bcc313db47ff6c11dcbc35dfb0267229cf4"
+      "size": 98172,
+      "sha256": "6d0206e3445a5ce2e23b735b0da6181e53581740c76469ba34f9c7b547141796"
+    },
+    "文档/PostgreSQL迁移说明.md": {
+      "size": 6272,
+      "sha256": "cd17871da9ebb7ad53bf368f682a31f0fc1a1ef67db7fa88c8b191caab1d8a08"
     },
     "文档/R35卖点体系本机验证.md": {
       "size": 5538,
@@ -2019,8 +2059,8 @@
       "sha256": "c4d543778fa6a874d8d91d7d8d5d88ff619d019cdc9401568b651cff2f7a1362"
     },
     "文档/项目交接文档.md": {
-      "size": 36249,
-      "sha256": "2dc66a437c270d0df9294d3d99be44fcdab5a9dc018638a683560092ac505c81"
+      "size": 37758,
+      "sha256": "cc6f2f63aaefd3726aa6458ec6232a8388188e357af7c2a1c00241cc752e3f78"
     },
     "文档/龙行刺体系学习总纲.md": {
       "size": 31443,
