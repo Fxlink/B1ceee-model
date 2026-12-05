@@ -3,6 +3,13 @@ chcp 936 >nul
 title 小冰第一步
 cd /d "%~dp0"
 
+rem 启用 PostgreSQL 时先拉起数据库（未安装则静默跳过，退回 JSON）
+if exist "%~dp0pg_start.bat" (
+  call "%~dp0pg_start.bat" >nul 2>&1
+  if errorlevel 1 echo [warn] PostgreSQL not started, falling back to JSON storage if configured so.
+  timeout /t 1 >nul
+)
+
 rem 端口与 server.conf 保持一致（本地默认 8765）
 set "PORT=8765"
 if exist "server\server.conf" (

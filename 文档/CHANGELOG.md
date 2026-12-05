@@ -2,6 +2,19 @@
 
 版本号规则：`主版本.次版本.修订号`。改功能升次版本，修 bug 升修订号，改数据结构升主版本。
 
+## v2.0.0 · 2026-12-05
+**主题：存储层换成 PostgreSQL，JSON 全量迁移，可一键回退**
+
+- 新增 `sql/schema.sql`：`holdings`、`minute_bars`（按月分区，`date`/`code` 索引）、`auto_track`（jsonb）、`trades`、`app_meta`。
+- 新增 `server/pg_store.py`：psycopg3 存取层，自动建当月分区，自动把便携版 `libpq.dll` 加进 DLL 搜索路径；驱动缺失或连不上时不抛到页面，由调用方回退 JSON。
+- 新增 `server/migrate_to_pg.py`：JSON → PG 幂等迁移，`--dry-run` 预览，不删原文件。
+- `server/tdx_bridge.py` 接入存储开关 `WORKBENCH_STORAGE=json|postgres`：持仓读库优先、写库 + JSON 双写；分时读库优先、抓取后写库 + JSON；自动跟踪仍由 node 采集器写 JSON，每轮采集后自动镜像到 `auto_track`（jsonb）留档；`/api/health` 增加 `storage`、`pg`；新增 `/api/db/status` 看库内计数与大小。
+- 新增 `pg_start.bat`（起库/建库/建表，找不到 PG 就跳过）、`pg_install.bat`（离线装 psycopg）、`migrate_pg.bat`（双击迁移）、`backup_pg.bat`（pg_dump 导出）。`启动工作台.bat` 启动前自动拉起数据库。
+- 随包带 `vendor/psycopg-3.3.9-py3-none-any.whl`，服务器离线也能装驱动；驱动走纯 Python 版 + 便携版自带 libpq，不需要编译。
+- 默认仍是 JSON：新机器不写 `WORKBENCH_STORAGE` 就不碰数据库；升级保留 `server.conf` 与 `data/`。
+- 开发机实测：PG 17.6 / 端口 5433 / 库 xiaobing，迁入持仓 2 条、账本 1 天、分时 964 根；`/api/holdings` 读写、`/api/minute`、`/api/tstats` 全部走库通过；回退 JSON 路径保留。
+
+
 ## v1.14.34 · 2026-12-03
 **主题：左侧导航全部展开，不再折叠进「更多」**
 

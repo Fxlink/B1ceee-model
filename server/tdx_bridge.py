@@ -22,6 +22,28 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TDX_ZXG = conf('WORKBENCH_TDX_ZXG') or r'D:\tdx\T0002\blocknew\zxg.blk'
 CACHE_FILE = os.path.join(ROOT, 'data', 'market-snapshot.json')
 
+# ------------------------------------------------------------
+# 存储开关：WORKBENCH_STORAGE=postgres 时走 PostgreSQL（psycopg 3）
+# 默认 json，保证数据库没起来时旧行为完全不受影响；迁移验证通过后再切。
+# ------------------------------------------------------------
+STORAGE = (conf('WORKBENCH_STORAGE', 'json') or 'json').strip().lower()
+PG_STORE = None
+PG_ON = False
+if STORAGE == 'postgres':
+    try:
+        import pg_store as PG_STORE  # noqa: E402
+        PG_ON = PG_STORE.available()
+        if PG_ON:
+            PG_STORE.ensure_schema()
+        else:
+            print('[pg] 数据库未就绪，本次退回 JSON 文件存储（起库后重启即可切回）')
+    except Exception as e:
+        PG_ON = False
+        print('[pg] 载入 pg_store 失败，回退 JSON：%s' % e)
+    if not PG_ON:
+        STORAGE = 'json'
+
+
 # 服务器部署参数：默认监听 0.0.0.0（供内网/VPN 访问）。
 # 若只想本机独占访问，在 server/server.conf 里设 WORKBENCH_HOST=127.0.0.1 即可。
 HOST = conf('WORKBENCH_HOST', '0.0.0.0') or '0.0.0.0'
@@ -1393,6 +1415,14 @@ def minute_bars(code, date=None):
         return {'code': code, 'date': date, 'bars': []}
     d = os.path.join(MINUTE_DIR, date)
     f = os.path.join(d, code + '.json')
+    # 数据库优先：有库就先读库，避免每次开页面都扫 JSON 目录
+    if PG_ON:
+        try:
+            got = PG_STORE.minute_get(code, date)
+            if got and got.get('bars'):
+                return got
+        except Exception as e:
+            print('[pg] 读分时失败，回退缓存：%s' % e)
     now = time.localtime()
     today = time.strftime('%Y%m%d')
     hm = now.tm_hour * 100 + now.tm_min
@@ -1456,11 +1486,24 @@ def minute_bars(code, date=None):
             json.dump({'code': code, 'date': date, 'bars': bars}, fh, ensure_ascii=False)
     except Exception:
         pass
+    if PG_ON and bars:
+        try:
+            PG_STORE.minute_put(code, date, bars)
+        except Exception as e:
+            print('[pg] 写分时失败（JSON 已写）：%s' % e)
     return {'code': code, 'date': date, 'bars': bars}
 
 
 # ==================== 做T胜率统计（按历史分时回放） ====================
 def _t_bars(code, day):
+    if PG_ON:
+        try:
+            got = PG_STORE.minute_get(code, day)
+            b = (got or {}).get('bars') or []
+            if len(b) >= 100:
+                return b
+        except Exception:
+            pass
     f = os.path.join(MINUTE_DIR, day, str(code) + '.json')
     try:
         with open(f, 'r', encoding='utf-8') as fh:
@@ -1610,6 +1653,20 @@ def auto_track_accounts():
     return out
 
 
+def auto_track_mirror(date=None):
+    """采集器（node）写的是 JSON，这里把当天文件镜像到 PG 留档；失败只打印，不影响页面。"""
+    if not PG_ON:
+        return
+    d = str(date or time.strftime('%Y%m%d')).replace('-', '')
+    p = os.path.join(AUTO_TRACK_DIR, d + '.json')
+    try:
+        with open(p, 'r', encoding='utf-8') as fh:
+            obj = json.load(fh)
+        PG_STORE.auto_track_set(d, obj)
+    except Exception as e:
+        print('[pg] 自动跟踪镜像失败：%s' % e)
+
+
 def auto_track_load(date=None):
     d = str(date or time.strftime('%Y%m%d')).replace('-', '')
     path = os.path.join(AUTO_TRACK_DIR, d + '.json')
@@ -1662,8 +1719,15 @@ _CODE_RE = re.compile(r'^\d{6}$')
 
 
 def holdings_load():
-    """读取真实持仓；文件不存在或损坏时返回空表，不抛错。"""
+    """读取真实持仓；数据库优先，失败回退文件，都没有就返回空表。"""
     empty = {'v': 1, 'updatedAt': None, 'holdings': []}
+    if PG_ON:
+        try:
+            d = PG_STORE.holdings_get()
+            if d is not None:
+                return d
+        except Exception as e:
+            print('[pg] 读持仓失败，回退 JSON：%s' % e)
     if not os.path.exists(HOLDINGS_FILE):
         return empty
     try:
@@ -1699,6 +1763,12 @@ def holdings_save(payload):
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(d, f, ensure_ascii=False, indent=2)
     os.replace(tmp, HOLDINGS_FILE)
+    # 双写：JSON 保留一份，数据库挂了页面不至于空仓
+    if PG_ON:
+        try:
+            PG_STORE.holdings_set(d)
+        except Exception as e:
+            print('[pg] 写持仓失败（JSON 已保存）：%s' % e)
     return True, '已保存 %d 只持仓' % len(clean), d
 
 
@@ -2114,6 +2184,7 @@ def auto_track_loop():
                                        timeout=180, **no_window_kwargs())
                     except Exception as e:
                         print('自动跟踪脚本失败：%s' % e)
+                    auto_track_mirror()
             # 收盘后一天跑一次小冰买点优化（样本按天累积，够 10 天才换点）
             if t.tm_wday < 5 and 1505 <= hm <= 1559:
                 date = time.strftime('%Y%m%d')
@@ -2610,7 +2681,18 @@ class Handler(BaseHTTPRequestHandler):
             # health 必须毫秒级返回：前端靠它判断在线，卡住会导致误判「服务离线」回退旧快照。
             # tdxRunning 只取最近一次缓存值（由后台/其它接口刷新），绝不在 health 内做同步子进程检测。
             self._send({'ok': True, 'time': time.strftime('%Y-%m-%d %H:%M:%S'),
-                        'tdxRunning': _TDX_RUN_CACHE.get('value', False)})
+                        'tdxRunning': _TDX_RUN_CACHE.get('value', False),
+                        'storage': STORAGE, 'pg': PG_ON})
+
+        elif path == '/api/db/status':
+            if not PG_ON:
+                self._send({'ok': False, 'storage': STORAGE, 'error': '当前未启用 PostgreSQL（WORKBENCH_STORAGE=postgres 才生效）'})
+            else:
+                try:
+                    self._send({'ok': True, 'storage': STORAGE, 'dsn': PG_STORE.dsn().replace('password=', 'pwd='),
+                                'stats': PG_STORE.stats(), 'time': time.strftime('%H:%M:%S')})
+                except Exception as e:
+                    self._send({'ok': False, 'storage': STORAGE, 'error': '数据库不可用：%s' % e})
 
         elif path == '/api/tdx/watchlist':
             r = read_tdx_watchlist_ex()
