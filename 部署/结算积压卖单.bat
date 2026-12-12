@@ -4,7 +4,7 @@ title XiaoBing - settle overdue positions
 cd /d "%~dp0.."
 
 set "V="
-for /f "usebackq delims=" %%v in ("VERSION") do set "V=%%v"
+for /f "delims=" %%v in (VERSION) do set "V=%%v"
 
 echo ============================================
 echo   XiaoBing - settle overdue positions
