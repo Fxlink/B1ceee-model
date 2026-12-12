@@ -66,3 +66,60 @@ CREATE TABLE IF NOT EXISTS app_meta (
   v  jsonb,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- ---------- 历史行情：股票基础信息 ----------
+CREATE TABLE IF NOT EXISTS stock_basic (
+  code       text PRIMARY KEY,          -- sh.600000 / sz.000001
+  symbol     text,                      -- 600000
+  name       text,
+  market     text,                      -- sh / sz / bj
+  board      text,                      -- main / gem / star / bj
+  ipo_date   date,
+  out_date   date,
+  status     integer,                   -- 1 上市 0 退市
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS stock_basic_symbol_idx ON stock_basic (symbol);
+
+-- ---------- 历史行情：日线（不复权 + 涨跌幅 + ST/停牌标记） ----------
+CREATE TABLE IF NOT EXISTS daily_bars (
+  code        text NOT NULL,
+  trade_date  date NOT NULL,
+  o           numeric(12, 3),
+  h           numeric(12, 3),
+  l           numeric(12, 3),
+  c           numeric(12, 3),
+  volume      bigint,
+  amount      numeric(18, 2),
+  pct_chg     numeric(10, 4),
+  turn        numeric(10, 4),
+  is_st       boolean,
+  trade_status integer,
+  PRIMARY KEY (code, trade_date)
+);
+CREATE INDEX IF NOT EXISTS daily_bars_date_idx ON daily_bars (trade_date, code);
+
+-- ---------- 历史行情：5 分钟线（按月分区；hhmm 为 K 线结束时间） ----------
+CREATE TABLE IF NOT EXISTS minute_bars_5m (
+  code        text NOT NULL,
+  trade_date  date NOT NULL,
+  hhmm        smallint NOT NULL,
+  o           numeric(12, 3),
+  h           numeric(12, 3),
+  l           numeric(12, 3),
+  c           numeric(12, 3),
+  v           bigint,
+  amount      numeric(18, 2),
+  PRIMARY KEY (code, trade_date, hhmm)
+) PARTITION BY RANGE (trade_date);
+CREATE INDEX IF NOT EXISTS minute_bars_5m_date_idx ON minute_bars_5m (trade_date, code);
+
+-- ---------- 历史导入进度（断点续跑） ----------
+CREATE TABLE IF NOT EXISTS hist_import_log (
+  code        text NOT NULL,
+  kind        text NOT NULL,            -- daily / min5
+  done_to     date,
+  rows        bigint DEFAULT 0,
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (code, kind)
+);

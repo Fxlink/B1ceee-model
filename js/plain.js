@@ -247,8 +247,8 @@ function plainItem(p, cap) {
   const zone = pZone(plan.buyZone) || { low: px, high: px, mid: px };
   const stop = pN((String(plan.stopLoss || '').match(/(\d+(?:\.\d+)?)/) || [])[1], null);
   const target = pN((String(plan.target || '').match(/(\d+(?:\.\d+)?)/) || [])[1], null);
-  const isTop = grade === 'S' || grade === 'A';
-  const pct = pPctOf(plan.position, isTop ? 10 : 8);
+  const isTop = grade === 'S';       // 2026-12-07 闸门：只有 S 算可执行，A 只观察
+  const pct = pPctOf(plan.position, isTop ? 20 : 8);
   const sz = pSizing(zone, stop, target, pct, cap, p.code);
 
   const why = [];
@@ -302,14 +302,13 @@ function plainItem(p, cap) {
     head = '今天最该买的就是它（' + pN(p.lbc, 0) + ' 板 + 竞价评分 ' + pN(p.score, 0) + ' 分）。教材依据见下方「教材原文」（周期女王《确认攻击的识别与把握》）。' + (sz.ok
       ? '9:30 开盘后按 ' + zone.low.toFixed(2) + ' 到 ' + zone.high.toFixed(2) + ' 买，' + pMoney(cap) + '本金买 ' + pMoney(sz.cost) + '（' + pHands(sz.shares) + '）。'
       : head);
-    warn = '昨天已经 ' + pN(p.lbc, 0) + ' 板，位置偏高，仓位别加满。回测里这类票胜率 50%、平均每笔 +2.22%，而且滑点大时仍然赚钱；但一半的交易还是亏的，别当成稳赚。';
+    warn = '昨天已经 ' + pN(p.lbc, 0) + ' 板，位置偏高，仓位别加满（S 级基准 20%）。T+1 回测：S 级 64 笔，开盘卖 +0.68%、胜率 54.7%（尾盘卖 +1.23%），是唯一正期望档位——但一半的交易还是亏的，别当成稳赚。';
   } else if (grade === 'A') {
-    can = 'buy';
-    canText = '能买';
-    head = '可以买。教材依据见下方「教材原文」（周期女王《确认攻击的识别与把握》）；高开 4~7% 是 T+1 回测参数，不是教材原文。' + (sz.ok
-      ? '9:30 开盘后按 ' + zone.low.toFixed(2) + ' 到 ' + zone.high.toFixed(2) + ' 买，' + pMoney(cap) + '本金买 ' + pMoney(sz.cost) + '（' + pHands(sz.shares) + '）。'
-      : head);
-    warn = '这是首板票。回测里首板胜率 42.1%、平均每笔 +0.77%，2 板以上的强中强是 50%、+2.22%——差一倍多。仓位建议减半，或者等它走出 2 板再说。';
+    can = 'watch';
+    canText = '只看不做';
+    head = '今天不下单。它是 A 级（高分首板），但 T+1 回测里 A 级开盘卖 -0.20%、胜率 41.5%，扣掉成本不是正期望。'
+      + '规则只有一条：只有 S 级（≥82 分且昨日 ≥2 板）才买，A 级再漂亮也只看。';
+    warn = '今天它若封住涨停，明天就是 ' + (pN(p.lbc, 0) + 1) + ' 板，才够格进「可挂单」。今天不给挂单价、不给仓位——这是纪律，不是保守。';
   } else {
     can = 'wait';
     canText = '等确认';
@@ -337,12 +336,16 @@ function plainItem(p, cap) {
     steps.push({ k: '涨了怎么卖', v: target
       ? '冲到 ' + tgtTxt + '（涨停）封住就留到次日开盘；封不住今天也卖不了，别在盘中去赌回封'
       : '封住涨停留到次日开盘，封不住同样等次日，今天不能卖' });
-    steps.push({ k: '拿几天', v: '账户 T+1，买入当天不能卖。T+1 回测 240 天：S 级 +1.19%（样本外 +1.71%）、A 级 -0.08%、B 级以下为负，所以只做 S 级' });
+    steps.push({ k: '拿几天', v: '账户 T+1，买入当天不能卖。T+1 回测 240 天：S 级 64 笔 +0.68%（尾盘卖 +1.23%、样本外 +0.58%），A 级 -0.20%、B 级以下为负——所以只做 S 级' });
     steps.push({ k: '教材原文', v: pBasisText(TEACH.attack) });
     steps.push({ k: '依据边界', v: TEACH.attack.limit + ' 退潮 / 余温期按教材直接空仓，本条结论作废。' });
   } else if (can === 'chase') {
     steps.push({ k: '今天动作', v: '不下单。只在自选里加个标记，收盘看它到底怎么走' });
     steps.push({ k: '什么时候能碰', v: '等它回落、第二天不再一字，或者放量砸开后能快速收回，再重新评估' });
+  } else if (can === 'watch') {
+    steps.push({ k: '今天动作', v: '不挂单、不买。A 级只进「只看不做」区，仓位 0' });
+    steps.push({ k: '什么时候能碰', v: '今天封住涨停 → 明天就是 ' + (pN(p.lbc, 0) + 1) + ' 板，明天若仍是 S 级（评分 ≥82）才进「可挂单」' });
+    steps.push({ k: '盯什么', v: '只看它能不能封住、封单有多厚；封不住就当没看见，别去接' });
   } else {
     steps.push({ k: '今天动作', v: '不买。如果手上有，反弹到均线附近减掉' });
   }
@@ -597,7 +600,7 @@ function plainDay(r, cyc, cap) {
     title = '今天没有能买的票';
     sub = blocked.length
       ? '竞价看起来强的 ' + blocked.slice(0, 3).map(x => x.name).join('、') + ' 要么一字板排不进去、要么高开太多，买不到就不追。空仓等明天。'
-      : '竞价没给出任何能下手的信号。空仓不是错过，是把子弹留给下一天。';
+      : '今天没有 S 级（≥82 分且昨日 ≥2 板）。A 级只观察、不下单——空仓不是错过，是把子弹留给下一天。';
   } else {
     can = true;
     const first = buyable[0];

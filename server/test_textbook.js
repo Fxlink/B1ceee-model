@@ -29,7 +29,7 @@ function loadEngines(files) {
 }
 
 // 同沙箱加载：textbook → auction（auction 依赖 window.TEXTBOOK）
-const SB = loadEngines(['textbook.js', 'textbook_lxs.js', 'board.js', 'auction.js', 'cycle.js']);
+const SB = loadEngines(['textbook.js', 'textbook_lxs.js', 'board.js', 'policy230.js', 'auction.js', 'cycle.js']);
 const TB = SB.TEXTBOOK;
 const AUCTION = SB.AUCTION;
 const CYCLE = SB.CYCLE;

@@ -90,8 +90,10 @@
     var sum = SB.summarize(list, TITLE);
     sum.module = MODULE;
     sum.quotes = QUOTES;
+    // 休市日/竞价未出时 ctx.dayWord＝「上一交易日 12-11 」，文案里不能再写「今天」
+    var dayw = (ctx && ctx.dayWord) || '今天';
     sum.conclusion = sum.empty
-      ? { text: '今天庄主口径没有可买的票', reason: (function () {
+      ? { text: dayw + '庄主口径没有可买的票', reason: (function () {
           var mine = ['gap', 'lbc'];
           var hit = null;
           (sum.rejected || []).forEach(function (v) {
@@ -101,7 +103,7 @@
           });
           return (hit && hit.reason) || '全部未过门槛';
         })() }
-      : { text: '庄主口径今天出 ' + (sum.main.name || sum.main.code) + ' 一只主买', reason: '竞价高开落在 3–5%、昨日涨停且非高位板' };
+      : { text: '庄主口径' + dayw + '出 ' + (sum.main.name || sum.main.code) + ' 一只主买', reason: '竞价高开落在 3–5%、昨日涨停且非高位板' };
     return sum;
   }
 

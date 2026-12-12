@@ -1,41 +1,18 @@
 @echo off
 chcp 936 >nul
-title 小冰第一步 - 卸载服务器服务
+title 卸载后台服务（取消计划任务）
 cd /d "%~dp0.."
 
-net session >nul 2>&1
+echo ============================================
+echo  停止并卸载小冰量化后台服务计划任务（含遗留旧任务）
+echo ============================================
+python server\install_autostart.py --uninstall
 if errorlevel 1 (
-  echo [!] 请用管理员身份运行本脚本
+  echo.
+  echo [失败] 卸载未完成，请到任务计划程序手动删除残留任务。
   pause
   exit /b 1
 )
-
-set "PY="
-for %%P in (
-  "%ProgramFiles%\Python313\python.exe"
-  "%ProgramFiles%\Python312\python.exe"
-  "%ProgramFiles%\Python311\python.exe"
-  "%ProgramFiles%\Python310\python.exe"
-) do (
-  if exist %%P if not defined PY set "PY=%%~P"
-)
-if not defined PY (
-  where python >nul 2>nul && set "PY=python"
-)
-
-echo ============================================
-echo   小冰第一步 · 卸载服务器服务
-echo ============================================
-
-if defined PY (
-  echo 停止服务与采集器...
-  "%PY%" server\start_daemon.py --stop
-)
-
-echo 删除计划任务...
-schtasks /delete /tn "XiaobingService_Boot" /f >nul 2>&1 && echo   [OK] XiaobingService_Boot
-schtasks /delete /tn "XiaobingService_Watchdog" /f >nul 2>&1 && echo   [OK] XiaobingService_Watchdog
-
 echo.
-echo 完成。data\live 下的历史记录不会删除。
+echo [完成] 服务计划任务已卸载。数据库（PG）与数据文件保留。
 pause

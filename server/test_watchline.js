@@ -47,11 +47,13 @@ const result = {
   drops: []
 };
 const o = WL.observe(result, {}, { now: at(9, 22, 0) });
-ok(o.orders.length === 2, '达标 A 级 + S 级连板都进「可买入票」', o.orders.map(x => x.code));
+ok(o.orders.length === 1, '只有 S 级连板进「可买入票」（A 级不进）', o.orders.map(x => x.code));
 ok(o.orders[0].code === '600003' && o.orders[0].grade === 'S', 'S 级连板强中强排第一（优先提醒）', o.orders.map(x => x.code + ':' + x.grade));
-ok(o.orders[1].code === '002086' && o.orders[1].grade === 'A', 'A 级首板第二', o.orders.map(x => x.code + ':' + x.grade));
+ok(!o.orders.some(x => x.code === '002086'), 'A 级首板不进可买入票（只观察）', o.orders.map(x => x.code + ':' + x.grade));
 ok(!o.watch.some(x => x.code === '600003'), 'S 级连板不再进观察票');
-ok(o.watch.some(x => x.code === '600006') && o.watch.some(x => x.code === '600008'), 'B/C 级进观察票');
+ok(o.watch.some(x => x.code === '002086') && o.watch.find(x => x.code === '002086').grade === 'A', 'A 级首板进「观察票」（只观察）', o.watch.map(x => x.code));
+ok(!o.watch.some(x => x.code === '600008'), 'C 级不进观察票（闸门：C 及以下不进列表）', o.watch.map(x => x.code));
+ok(o.excluded.some(x => x.code === '600006') && o.excluded.some(x => x.code === '600008'), 'B/C 级直接进「不看」');
 ok(/连板|强中强/.test(o.orders.find(x => x.code === '600003').reason), 'S 级可买入票写明连板强中强');
 ok(o.excluded.some(x => x.code === '300999'), '非主板进「不看」');
 ok(o.excluded.some(x => x.code === '600007'), 'D 级进「不看」');
@@ -59,13 +61,14 @@ ok(o.excluded.some(x => x.code === '600007'), 'D 级进「不看」');
 console.log('\n[3] 实时覆盖：现价 / 实时高开幅度 / 挂单价');
 const q = { '002086': { price: 10.15, time: '092216' }, '600006': { price: 0, time: null } };
 const o2 = WL.observe(result, q, { now: at(9, 22, 16) });
-const hit = o2.orders.find(x => x.code === '002086');
-ok(hit.price === 10.15, '有实时价用实时价', hit.price);
-ok(hit.gapLive === 7.64, '实时高开幅度按昨收算', hit.gapLive);
-ok(hit.quoteTime === '092216', '带报价时间戳');
-ok(hit.orderPrice != null, '可买入票带挂单价');
-const miss = o2.watch.find(x => x.code === '600006');
-ok(miss.price === null && miss.gapLive === 6.04, '没实时价退回竞价参考价', miss.gapLive);
+const hit = o2.watch.find(x => x.code === '002086');
+ok(hit && hit.price === 10.15, '有实时价用实时价', hit && hit.price);
+ok(hit && hit.gapLive === 7.64, '实时高开幅度按昨收算', hit && hit.gapLive);
+ok(hit && hit.quoteTime === '092216', '带报价时间戳');
+ok(hit && hit.orderPrice == null, 'A 级观察票不给挂单价（闸门）', hit && hit.orderPrice);
+ok(o2.orders.every(x => x.price == null || x.price > 0), '可买入票也带实时价');
+const miss = o2.excluded.find(x => x.code === '600006');
+ok(miss && miss.price === null && miss.gapLive === 6.04, '没实时价退回竞价参考价', miss && miss.gapLive);
 
 console.log('\n[4] 锁单快照：字段可序列化、 chosen 保留执行要素');
 const AO = require(path.join(__dirname, '..', 'js', 'auction_order.js'));

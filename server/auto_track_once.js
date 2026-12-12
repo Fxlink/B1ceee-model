@@ -264,7 +264,11 @@ function settleLedger(led, quotes, date, hm, opts) {
           return;
         }
         const res0 = LED.closePosition(led, k, p.id, closePx, '到期未结算，补按卖出日收盘价平仓（' +
-          p.sellDate + ' 收盘 ' + closePx + '）');
+          p.sellDate + ' 收盘 ' + closePx + '）', { date: date });
+        if (res0 && res0.blocked) {
+          out.push({ account: k, code: p.code, name: p.name, t1Hold: date });
+          return;
+        }
         if (res0) {
           closeRecordInFile(p, res0);
           out.push(Object.assign({ account: k, code: p.code, name: p.name }, res0));
@@ -309,7 +313,20 @@ function settleLedger(led, quotes, date, hm, opts) {
       }
 
       if (act) {
-        const res = LED.closePosition(led, k, p.id, act[0], act[1]);
+        // T+1 硬门槛：今天买的今天卖不掉（A 股散户实情）。
+        // 不论哪套战法的卖点提前触发（尤其龙行刺 4% 止损），当日一律只提示、不成交。
+        if (!isLaterDay) {
+          out.push({
+            account: k, code: p.code, name: p.name, t1Hold: date,
+            note: act[1] + '｜T+1：今日买入当日不能卖，次日开盘再执行'
+          });
+          return;
+        }
+        const res = LED.closePosition(led, k, p.id, act[0], act[1], { date: date });
+        if (res && res.blocked) {
+          out.push({ account: k, code: p.code, name: p.name, t1Hold: date });
+          return;
+        }
         if (res) {
           closeRecordInFile(p, res);
           out.push(Object.assign({ account: k, code: p.code, name: p.name }, res));
@@ -646,6 +663,8 @@ async function main() {
   settled.forEach(s => {
     if (s.markedWeak) {
       console.log('  标记弱势 ' + s.name + '（' + s.code + '）收盘破买入日低点，次日开盘走');
+    } else if (s.t1Hold) {
+      console.log('  T+1 锁定 ' + s.name + '（' + s.code + '）：' + (s.note || '今日买入当日不能卖，次日再执行'));
     } else if (s.closePrice) {
       console.log('  卖出 ' + s.name + '（' + s.code + '）@' + s.closePrice +
         '  净' + (s.netPnl >= 0 ? '+' : '') + s.netPnl + ' 元 · ' + s.reason);
@@ -939,6 +958,7 @@ async function settleOnly() {
   const out = overdueOut.concat(todayOut);
   out.forEach(s => {
     if (s.markedWeak) console.log('  标记弱势 ' + s.name + '（' + s.code + '）');
+    else if (s.t1Hold) console.log('  T+1 锁定 ' + s.name + '（' + s.code + '）：' + (s.note || '今日买入当日不能卖'));
     else if (s.pendingClose) console.log('  暂缺卖出日收盘价，保持挂单 ' + s.name + '（' + s.code + '）' + s.pendingClose);
     else if (s.closePrice) console.log('  卖出 ' + s.name + '（' + s.code + '）@' + s.closePrice +
       ' 净' + (s.netPnl >= 0 ? '+' : '') + s.netPnl + ' · ' + s.reason);

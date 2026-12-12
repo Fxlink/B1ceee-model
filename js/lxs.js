@@ -106,7 +106,7 @@
     sum.strong = strong;
 
     sum.conclusion = sum.empty
-      ? { text: '今天龙行刺口径没有 1 进 2 的票', reason: (function () {
+      ? { text: ((ctx && ctx.dayWord) || '今天') + '龙行刺口径没有 1 进 2 的票', reason: (function () {
           var mine = ['lbc', 'amountLow', 'amountHigh', 'amountUnknown', 'floatMv', 'strongBranch'];
           var hit = null;
           (sum.rejected || []).forEach(function (v) {
@@ -116,7 +116,7 @@
           });
           return (hit && hit.reason) || '全部未过板阶与量能门槛';
         })() }
-      : { text: '龙行刺口径今天打 ' + (sum.main.name || sum.main.code) + '（首板进 1 进 2）', reason: '昨日首板 + 成交额 5–20 亿 + 市值 >35 亿' };
+      : { text: '龙行刺口径' + ((ctx && ctx.dayWord) || '今天') + '打 ' + (sum.main.name || sum.main.code) + '（首板进 1 进 2）', reason: '昨日首板 + 成交额 5–20 亿 + 市值 >35 亿' };
     return sum;
   }
 

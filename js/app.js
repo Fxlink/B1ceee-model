@@ -1274,7 +1274,7 @@ function renderStrategyTabs() {
   const mods = [
     { k: 'zhuangzhu', eng: window.ZHUANGZHU, name: '庄主', rules: ['竞价高开 3–5%', '昨日涨停、不做 ≥4 板', '单票 3 成仓', '收盘确认止损', 'T+1 次日收盘卖'] },
     { k: 'zqnvwang', eng: window.ZQNVWANG, name: '周期女王', rules: ['阶段闸：退潮/冰点空仓', '运化 30% · 确认 70%', '只打领涨（连板最高）', '示弱即走'] },
-    { k: 'lxs', eng: window.LXS, name: '龙行刺', rules: ['主轨：首板 1 进 2', '2 板 / 3 板不做', '≥4 板只列强中强', '固定 4% 止损', 'T+1 次日收盘卖'] }
+    { k: 'lxs', eng: window.LXS, name: '龙行刺', rules: ['主轨：首板 1 进 2', '2 板 / 3 板不做', '≥4 板只列强中强', '固定 4% 止损', 'T+1：次日开盘卖'] }
   ];
 
   // 每套战法的选股逻辑与口径（页面底部展开，跟代码里的判定一一对应）
@@ -1301,7 +1301,7 @@ function renderStrategyTabs() {
       { h: '② 强中强支路', p: '≥4 板只列「强中强」支路，只提示、不主买——给的是观察名单，不是买入指令。' },
       { h: '③ 量能与市值（教材原文）', p: '成交额 5–20 亿、流通市值 >35 亿——这两条是龙行刺书里的，保留。换手 ≥30%、梯队空 ≥2 档、2 板这些是我的账户安全线，本门已去掉。' },
       { h: '④ 审美三滤（R34）', p: '辨识度 / 题材级别 / 形态美感没有量化数据项，只提示不拦门槛——满足加分，不满足不否决。' },
-      { h: '⑤ 交易计划', p: '9:30 开盘价买入；固定 4% 止损，次日开盘无条件走（不扛单）；D2 收盘卖出。' },
+      { h: '⑤ 交易计划', p: '9:30 开盘价买入；固定 4% 止损（T+1：当日买当日不能卖，破位次日开盘走）；不破位次日开盘无条件走；D2 收盘卖出。' },
       { h: '⑥ 出处', p: '《1期05课 龙头的本质》《1期07课 如何选股做好次日推演》《1期09课 正确的大局观推演》《2期01课 体系的总结》《龙虎榜游资掘金·佛山低位首板》。' }
     ]
   };
@@ -1557,31 +1557,43 @@ function nextTradeDay(ymd) {
   } catch (e) { return ''; }
 }
 
-/** 处置建议：按战法规则 + 现价 vs 止损/成本 */
-function trackAdvise(h, priceIn) {
+/** 处置建议：按战法规则 + 现价 vs 止损/成本
+ *  T+1 硬门槛：今天买入的票今天卖不掉，所有卖点（含 4% 止损）只能提示、第二天才执行。
+ */
+function trackAdvise(h, priceIn, todayYmd) {
   const q = TRACK.quotes()[h.code] || {};
   const price = (p => isNaN(p) ? null : Number(p))(priceIn != null ? priceIn : q.price);
   const cost = h.buyPrice || (h.cost != null ? Number(h.cost) : null);
   const stop = h.planStop || (h.stop != null ? Number(h.stop) : null);
   const st = h.strategy || 'manual';
   const nameOf = { zhuangzhu: '庄主', zqnvwang: '周期女王', lxs: '龙行刺', xiaobing: '小冰同学', manual: '手工/实盘' }[st] || st;
+  const today = String(todayYmd || AUTO.dataDate || (typeof AUTO.date === 'function' ? AUTO.date() : '') || '');
+  const t1Locked = !!(h.buyDate && today && String(h.buyDate) === today);
   if (price == null) {
     return { tone: '', text: '等实时报价…先按止损 ' + (stop == null ? '—' : stop.toFixed(2)) + ' 盯住' };
   }
   const pnl = cost ? (price / cost - 1) * 100 : null;
   const sellTxt = h.planSellDay ? ('，计划 ' + h.planSellDay + ' 收盘卖出') : '';
+  if (t1Locked) {
+    // 今日买入 → T+1 锁仓，当日卖不掉
+    const broke = stop != null && price <= stop + 1e-6;
+    const tail = broke
+      ? '现价 ' + price.toFixed(2) + ' 已破止损 ' + stop.toFixed(2) + '，但今日买入 T+1 卖不掉：明日开盘走，不补仓'
+      : '明日再按本人卖点执行' + (stop != null ? '（止损 ' + stop.toFixed(2) + '）' : '');
+    return { tone: broke ? 'warn' : '', text: '今日买入，T+1 锁仓当日不能卖：' + tail };
+  }
   if (stop != null && price <= stop + 1e-6) {
     return { tone: 'bad', text: '现价 ' + price.toFixed(2) + ' 已跌破止损 ' + stop.toFixed(2) + '：按铁律离场，不补仓' };
   }
   if (st === 'zqnvwang') {
     if (h.buyDayLow != null) {
-      if (price < Number(h.buyDayLow) - 1e-6) return { tone: 'bad', text: '现价 ' + price.toFixed(2) + ' 已跌破买入日最低价 ' + Number(h.buyDayLow).toFixed(2) + '：示弱即走，不等收盘' };
+      if (price < Number(h.buyDayLow) - 1e-6) return { tone: 'bad', text: '现价 ' + price.toFixed(2) + ' 已跌破买入日最低价 ' + Number(h.buyDayLow).toFixed(2) + '：示弱即走（T+1，次日开盘执行）' };
       return { tone: '', text: '盘中未破买入日最低价 ' + Number(h.buyDayLow).toFixed(2) + '：跌破即示弱走，否则 D2 收盘卖' };
     }
     return { tone: 'warn', text: '周期女王只吃一波：T+1 冲高不封板就卖，不补仓' + sellTxt };
   }
   if (st === 'lxs') {
-    if (stop != null) return { tone: '', text: '龙行刺：' + stop.toFixed(2) + ' 是 4% 止损线，盘中触发即走；不触发次日开盘无条件走' };
+    if (stop != null) return { tone: '', text: '龙行刺：' + stop.toFixed(2) + ' 是 4% 止损线，破了次日开盘走（T+1 当日卖不掉）；不破就等次日开盘无条件走' };
     return { tone: 'warn', text: '龙行刺：次日必须强开/连板，不连板即走，不补仓' + sellTxt };
   }
   if (st === 'zhuangzhu') {
@@ -4613,6 +4625,10 @@ function ensurePubContent(force) {
     state.pubGroup = WX.buildDaily(state.auctionResult, state.cycleResult, { now }).text;
     state.pubGroupEdited = false;
   }
+  if (force || !state.pubArticle) {
+    state.pubArticle = WX.buildArticle(state.auctionResult, state.cycleResult, { now }).text;
+    state.pubArticleEdited = false;
+  }
 }
 
 function switchPubTab(tab) {
@@ -5606,7 +5622,7 @@ function renderFourAccounts() {
         ${planBox}
         ${holdings}
         ${closedBox}
-        <div class="track-note">口径：9:25 出计划买点与区间，<b>盘中现价进入本人区间才确认成交</b>，成交价取确认那一刻的现价快照、时间记到秒（例如 10:07:33），不再统一按 9:30 开盘价。买入从现金扣（成交额 + 佣金万 2.5 最低 5 元 + 过户费 0.001%），卖出回款扣（佣金 + 印花税 0.05% + 过户费），结算的盈亏是扣完双边费用的净额。每人起始 10 万、跨日滚动：亏了本金变少，第二天只能拿剩下的钱下单，买不起 1 手就不做。四人统一不买一字板、不在涨停价买入。各人卖点按教材：小冰同学 D2 收盘、庄主破买入日低点次日开盘走、周期女王跌破买入日最低价即走、龙行刺 4% 止损或次日开盘走。</div>
+        <div class="track-note">口径：9:25 出计划买点与区间，<b>盘中现价进入本人区间才确认成交</b>，成交价取确认那一刻的现价快照、时间记到秒（例如 10:07:33），不再统一按 9:30 开盘价。买入从现金扣（成交额 + 佣金万 2.5 最低 5 元 + 过户费 0.001%），卖出回款扣（佣金 + 印花税 0.05% + 过户费），结算的盈亏是扣完双边费用的净额。每人起始 10 万、跨日滚动：亏了本金变少，第二天只能拿剩下的钱下单，买不起 1 手就不做。四人统一不买一字板、不在涨停价买入。<b>T+1 硬门槛（散户实情）：今天买的票今天一律不卖</b>，任何卖点当日触发都只提示、次日才执行。各人卖点按教材：小冰同学 D2 收盘、庄主破买入日低点次日开盘走、周期女王跌破买入日最低价次日走、龙行刺 4% 止损一破次日开盘走。</div>
       </div>
     </div>`;
   host.querySelectorAll('.fa-tab').forEach(b => b.onclick = () => {

@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-03 15:30:17",
+ "generatedAt": "2026-12-05 16:02:59",
  "source": "ths+em",
  "history": [
   {
@@ -649,6 +649,86 @@
      "lbc": 2,
      "firstTime": "09:32:21",
      "sector": "IT服务Ⅱ"
+    }
+   ],
+   "source": "em"
+  },
+  {
+   "date": "20261205",
+   "limitUp": 37,
+   "broken": 27,
+   "limitDown": 57,
+   "brokenRate": 42.19,
+   "maxBoards": 3,
+   "multiBoards": 10,
+   "highBoard": 3,
+   "firstBoard": 27,
+   "leader": {
+    "code": "600198",
+    "name": "大唐电信",
+    "lbc": 3,
+    "firstTime": "09:25:01",
+    "sector": "通信设备",
+    "sealFund": 58125366,
+    "amount": 716841104,
+    "breakCount": 2
+   },
+   "leaders": [
+    {
+     "code": "600198",
+     "name": "大唐电信",
+     "lbc": 3,
+     "firstTime": "09:25:01",
+     "sector": "通信设备"
+    },
+    {
+     "code": "603232",
+     "name": "格尔软件",
+     "lbc": 3,
+     "firstTime": "09:25:01",
+     "sector": "软件开发"
+    },
+    {
+     "code": "000536",
+     "name": "华映科技",
+     "lbc": 3,
+     "firstTime": "10:15:36",
+     "sector": "光学光电"
+    },
+    {
+     "code": "000555",
+     "name": "神州信息",
+     "lbc": 2,
+     "firstTime": "09:25:00",
+     "sector": "IT服务Ⅱ"
+    },
+    {
+     "code": "002226",
+     "name": "江南化工",
+     "lbc": 2,
+     "firstTime": "09:25:00",
+     "sector": "化学制品"
+    },
+    {
+     "code": "002268",
+     "name": "电科网安",
+     "lbc": 2,
+     "firstTime": "09:25:00",
+     "sector": "计算机设"
+    },
+    {
+     "code": "001255",
+     "name": "博菲电气",
+     "lbc": 2,
+     "firstTime": "09:31:21",
+     "sector": "塑料"
+    },
+    {
+     "code": "688489",
+     "name": "三未信安",
+     "lbc": 2,
+     "firstTime": "09:38:55",
+     "sector": "计算机设"
     }
    ],
    "source": "em"

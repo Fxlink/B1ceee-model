@@ -18,7 +18,11 @@ const realtime = {
     lastAttempt: null,
     error: null,
     countdown: 0,
-    tick: 0
+    tick: 0,
+    quoteSource: null,
+    quoteStale: false,
+    quoteMeta: null,
+    dataHealth: null
   },
   timer: null,
   countdownTimer: null,
@@ -82,7 +86,14 @@ const realtime = {
       try {
         const r = await fetch(API_BASE + '/api/health?t=' + Date.now(),
           { signal: AbortSignal.timeout(TIMEOUT_MS), cache: 'no-store' });
-        if (r.ok) { this._failStreak = 0; return true; }
+        if (r.ok) {
+          this._failStreak = 0;
+          try {
+            const h = await r.json();
+            this.status.dataHealth = h.dataHealth || null;
+          } catch (e) { /* health 1.0 兼容：旧版没有 dataHealth */ }
+          return true;
+        }
       } catch (e) { /* 继续重试 */ }
       this._failStreak = (this._failStreak || 0) + 1;
       if (i + 1 < FAIL_THRESHOLD) await new Promise(res => setTimeout(res, 400));
@@ -125,6 +136,9 @@ const realtime = {
       const prevCount = Object.keys(this.quotes).length;
       // 传了 codes 时服务端只返回这些票，不能整体覆盖掉快照池行情，必须合并
       this.quotes = extra ? Object.assign({}, this.quotes, j.data) : j.data;
+      this.status.quoteMeta = j.quoteMeta || null;
+      this.status.quoteSource = (j.quoteMeta && j.quoteMeta.source) || null;
+      this.status.quoteStale = !!(j.quoteMeta && j.quoteMeta.stale);
       this.status.state = 'ok';
       this.status.lastSuccess = new Date();
       this.status.error = null;

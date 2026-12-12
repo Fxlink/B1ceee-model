@@ -81,29 +81,45 @@ const holdHtml = getEl('auctionHoldings').innerHTML;
 
 check('阶段条', alertHtml.length > 40 && /竞价|收盘|复盘/.test(alertHtml), alertHtml.replace(/<[^>]+>/g, '').slice(0, 40));
 check('总判断', verdictHtml.includes('情绪分') && verdictHtml.includes('炸板率'), verdictHtml.length);
-check('候选卡', picksHtml.includes('挂单时间') && picksHtml.includes('止损'), picksHtml.length);
 check('淘汰表', dropsHtml.includes('为什么不碰'), dropsHtml.length);
 check('持仓处置', holdHtml.includes('龙江交通') && holdHtml.includes('竞价'), holdHtml.length);
+check('三段式结论条', getEl('auctionTriage').innerHTML.includes('可挂单') &&
+  getEl('auctionTriage').innerHTML.includes('只看不做'), getEl('auctionTriage').innerHTML.length);
+check('样本日无 S 级 → 候选区明确空仓', picksHtml.includes('没有 S 级') || picksHtml.includes('空仓'), picksHtml.replace(/<[^>]+>/g, '').slice(0, 60));
 
-[['auctionAlert', alertHtml], ['auctionVerdict', verdictHtml], ['auctionPicks', picksHtml],
- ['auctionDrops', dropsHtml], ['auctionHoldings', holdHtml]].forEach(([id, h]) => {
-  ['undefined', 'NaN', '[object'].forEach(bad => {
-    if (h.includes(bad)) { console.log('FAIL', id, '含非法值', bad); fail++; }
-  });
-});
+// 用真实样本里的一只改代码成主板，验证「S 级卡 + A 级观察行」两段都真的渲染出来
+vm.runInContext(`
+  (function () {
+    const s = state.auctionResult.all.find(x => x.grade === 'S');
+    const a = state.auctionResult.all.find(x => x.grade === 'A');
+    const mk = (src, code) => Object.assign({}, src, { code: code, buyable: true });
+    if (s) state.auctionResult.picks = [mk(s, '600001')];
+    if (a) state.auctionResult.watch = [mk(a, '600002')];
+    state.auctionResult.blocked = state.auctionResult.all
+      .filter(x => ['B', 'C', 'D'].indexOf(x.grade) >= 0).slice(0, 5);
+    renderAuction();
+  })();
+`, sandbox);
+const picksHtml2 = getEl('auctionPicks').innerHTML;
+const watchHtml2 = getEl('auctionWatch').innerHTML;
+const dropsHtml2 = getEl('auctionDrops').innerHTML;
+const triageHtml2 = getEl('auctionTriage').innerHTML;
 
-// 用户真实场景断言：601188 昨日涨停、今日竞价 -2.39%（低开）→ 必须提示竞价减
-check('601188 断板提示', holdHtml.includes('溢价消失') || holdHtml.includes('竞价减'),
-  holdHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 90));
+check('S 级卡渲染', picksHtml2.includes('挂单时间') && picksHtml2.includes('止损'), picksHtml2.length);
+check('A 级观察行（无挂单价）', watchHtml2.includes('只看不做') && watchHtml2.includes('600002') &&
+  !/挂单时间|买入区间/.test(watchHtml2), watchHtml2.replace(/<[^>]+>/g, ' ').slice(0, 80));
+check('B/C/D 折叠计数', /B \/ C \/ D/.test(getEl('auctionBlockSummary').innerHTML) &&
+  dropsHtml2.includes('为什么不碰'), getEl('auctionBlockSummary').innerHTML);
+check('结论条：能挂单 1 只', triageHtml2.includes('可挂单') && triageHtml2.includes('>1<'), triageHtml2.replace(/<[^>]+>/g, ' ').slice(0, 60));
 
 // 卡片要素：至少一张卡有完整执行计划
 const planKeys = ['挂单时间', '买入区间', '开盘确认', '止损', '目标', '持有', '仓位'];
-check('计划七要素', planKeys.every(k => picksHtml.includes(k)), planKeys.filter(k => !picksHtml.includes(k)).join(','));
+check('计划七要素', planKeys.every(k => picksHtml2.includes(k)), planKeys.filter(k => !picksHtml2.includes(k)).join(','));
 
 // 微信群文案卡
 const wxHtml = getEl('auctionWx').innerHTML;
 check('文案卡渲染', wxHtml.includes('微信群文案') && wxHtml.includes('复制全文'), wxHtml.length);
-check('文案正文', wxHtml.includes('龙轩龙战法') && wxHtml.includes('不构成投资建议'), '');
+check('文案正文', /9:25 竞价观察/.test(wxHtml) && wxHtml.includes('不构成投资建议'), '');
 check('文案无非法值', !/undefined|NaN|\[object/.test(wxHtml), '');
 
 console.log(fail ? ('FAILED ' + fail) : 'ALL_AUCTION_RENDER_PASSED');

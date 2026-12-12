@@ -44,7 +44,10 @@
  *   这部分必须自己盯竞价分时图。
  */
 
-const AUCTION_VERSION = '3.3.0';
+const AUCTION_VERSION = '3.4.0';
+// v3.4.0（2026-12-07 用户口径）：评级闸门 GATES —— 只有 S 级进推荐/可挂单，
+//   A 级只进观察（不给挂单价、不给仓位），B/C/D 不进列表只计数。
+//   理由：现行 T+1 引擎下 A 级开盘卖 -0.20%、B 级 -0.42%，只有 S 级是正期望。
 
 /** 教材细则引擎（庄主 + 周期女王）：只提供「能不能做」的边界与可复用细则 */
 const TB = (typeof window !== 'undefined' && window.TEXTBOOK) ? window.TEXTBOOK
@@ -55,6 +58,10 @@ const BOARD = (typeof window !== 'undefined' && window.BOARD) ? window.BOARD
 /** 龙行刺《龙头猎手交易体系》细则引擎：连板高度、量能、漏斗体检、四象限、竞价三步验证 */
 const LXS = (typeof window !== 'undefined' && window.LXS) ? window.LXS
   : (typeof require === 'function' ? require('./textbook_lxs.js') : null);
+/** v2.3.0 教材边界层：竞价换手三档 / 高开分档 / 弱转强三档 / 黑名单 / 日历闸门。
+ *  只做「能不能做」的边界判定，不改评分、不改 S/A/B/C/D 阈值（阈值仍由回测决定）。 */
+const POLICY = (typeof window !== 'undefined' && window.POLICY) ? window.POLICY
+  : (typeof require === 'function' ? require('./policy230.js') : null);
 
 /** 是否主板（沪 600/601/603/605 · 深 000/001/002/003）。取不到判定器时按「不可买」处理，不放行。 */
 function aIsMain(code) {
@@ -138,18 +145,41 @@ function aNum(v, fb = null) {
 function aRound(v, n = 2) { return v == null ? null : +Number(v).toFixed(n); }
 function aYi(v) { return aNum(v, 0) / 1e8; }
 function aClamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
-/** A 级与 S 级都是「值得博弈」，S 是其中昨日已 2 板以上的强中强 */
-function isTopGrade(g) { return g === 'A' || g === 'S'; }
+/* ── 评级闸门（唯一真源，2026-12-07 用户口径）──────────────────────
+ * 只有 S 级进推荐、可挂单、可建仓；A 级只进观察（不给挂单价、不给仓位）；
+ * B/C/D 不进列表，只计数、折叠。
+ * 依据（现行 T+1 引擎，240 日 1239 笔）：
+ *   S 级 64 笔 胜率 54.7%，开盘卖 +0.68% / 尾盘卖 +1.23%（样本外 +0.58%）；
+ *   A 级 171 笔 胜率 41.5%，开盘卖 -0.20% / 尾盘卖 +0.28%；B 级以下为负。
+ * 除 S 以外没有任何一档是「扣掉成本后还能站住」的正期望，所以闸门只开 S。
+ * 改动必须同时覆盖：picks/watch、auction_order.js 的 CRITERIA、papersim 建仓、
+ * app.js 渲染、wxtext 文案、portfolio/plain 纪律、morning/buypoint/topstrategy/live。
+ */
+const GATES = {
+  exec: ['S'],          // 可挂单 / 可建仓 / 可写「可买」
+  watch: ['A'],         // 只观察：不出现挂单价、仓位、可买字样
+  block: ['B', 'C', 'D'] // 不进列表，只计数并折叠
+};
+function isExecGrade(g) { return GATES.exec.indexOf(g) >= 0; }
+function isWatchGrade(g) { return GATES.watch.indexOf(g) >= 0; }
+function isTopGrade(g) { return isExecGrade(g) || isWatchGrade(g); }   // 「顶尖档」= S + A（仅用于展示分层）
+function gradeText(g) {
+  return isExecGrade(g) ? '可挂单' : isWatchGrade(g) ? '只观察' : '回避';
+}
 
 /** 阶段：竞价数据能不能用 */
-function phaseInfo(now, dataPhase) {
+function phaseInfo(now, dataPhase, tradeDay) {
+  const t = now || new Date();
+  const day = t.getDay();
+  // 2026-12-12：休市日即使服务端给的是 replay（上一交易日复盘），也不能算「今天可用」
+  if (tradeDay === false || day === 0 || day === 6) {
+    return { key: 'holiday', label: '周末休市', usable: false,
+      hint: tradeDay === false ? '今天不是交易日，看的是上一交易日的复盘' : '非交易日' };
+  }
   if (dataPhase === 'replay') {
     return { key: 'replay', label: '复盘模式', usable: true,
       hint: '用当日分时 09:30 第一根还原 9:25 撮合价，可用于复盘校验' };
   }
-  const t = now || new Date();
-  const day = t.getDay();
-  if (day === 0 || day === 6) return { key: 'holiday', label: '周末休市', usable: false, hint: '非交易日' };
   const hm = t.getHours() * 100 + t.getMinutes();
   if (hm < 915) return { key: 'pre', label: '盘前', usable: false, hint: '9:15 才开始有竞价数据' };
   if (hm < 920) return { key: 'auction_open', label: '竞价可撤单', usable: false,
@@ -629,11 +659,27 @@ function scoreItem(it, ctx) {
     // 龙行刺《2期第1课》：昨日一字 → 今日竞价不买（要等分歧转一致，盘中动作）
     && !(lxsOneWord && lxsOneWord.blocked);
 
+  // ── v2.3.0 教材边界层审计（只加否决/提示，不改分）──────────────────
+  // 硬否决：竞价换手 >2% 爆量陷阱、一字秒板、次新、低周期弱转强、昨日一字开板
+  // 只提示：竞价换手 <1%、高开不及预期、断魂码、T 字板、5 板以上
+  // 缺数据（回测没有竞价换手/分时）：记 note，不冒充通过也不误杀。
+  const pol = POLICY ? POLICY.audit(it, {
+    oneWord: oneWord,
+    phase: ctx && ctx.cyclePhase,
+    stage: ctx && ctx.stage,
+    supplyRound: ctx && ctx.supplyRound
+  }) : null;
+  if (pol) {
+    pol.vetoes.forEach(function (v) { info.risks.unshift('【教材边界】' + v.text); });
+    pol.tags.forEach(function (t) { info.tags.push('【边界✓】' + t); });
+  }
+  const buyableFinal = buyable && !(pol && pol.block);
+
   const plan = buildPlan(it, info, ctx);
 
   return {
     code: it.code, name: it.name,
-    score, grade, label, buyable,
+    score, grade, label, buyable: buyableFinal,
     gap: aNum(it.gap, 0),
     aucPrice: aNum(it.aucPrice, 0),
     // buy/stop 是 auction_order.js（竞价挂单执行器）的字段别名：
@@ -674,6 +720,8 @@ function scoreItem(it, ctx) {
         : null,
     },
     plan, limitUp: aNum(it.limitUp, 0),
+    // v2.3.0 教材边界层审计结果（vetoes/tags/notes/tiers），页面可直接展示
+    policy: pol,
   };
 }
 
@@ -691,9 +739,11 @@ function judgeDay(data, scored, cycleRes, tbCtx) {
   // 优先用周期女王六阶段判定（如果传入了 cycleResult）
   if (cycleRes && cycleRes.phase) {
     const phase = cycleRes.phase;
-    const aCount = scored.filter(x => isTopGrade(x.grade)).length;
-    const sCount = scored.filter(x => x.grade === 'S' && x.buyable).length;
-    const exec = scored.filter(x => isTopGrade(x.grade) && x.buyable).length;
+    // 闸门口径：只有 S 进推荐/可挂单，A 只进观察
+    const aCount = scored.filter(x => isExecGrade(x.grade)).length;
+    const sCount = scored.filter(x => isExecGrade(x.grade) && x.buyable).length;
+    const watchCount = scored.filter(x => isWatchGrade(x.grade)).length;
+    const exec = scored.filter(x => isExecGrade(x.grade) && x.buyable).length;
 
     let level, title, desc, maxPos;
     switch (phase) {
@@ -742,8 +792,11 @@ function judgeDay(data, scored, cycleRes, tbCtx) {
       emptyHits.forEach(h => notes.push('【' + h.name + '】' + h.text + '　（' + h.cite + '）'));
     }
 
-    if (aCount === 0) { level = 'empty'; title = '没有值得博弈的票'; desc = '今日竞价未出现 A 级信号；T+1 回测 B 级以下负期望，不开新仓'; }
-    else if (exec === 0) { title = '有钱买不到'; desc = 'A 级都是一字/排队板，没有可成交买点，宁可空仓也不追高'; }
+    if (aCount === 0) {
+      level = 'empty';
+      title = '今天没有可挂单的票';
+      desc = '竞价没有 S 级（≥82 分且昨日 ≥2 板）。A 级只观察不下单，B 级以下负期望——今天空仓。';
+    } else if (exec === 0) { title = '有钱买不到'; desc = 'S 级是一字/排队板，没有可成交买点，宁可空仓也不追高'; }
 
     // ── 教材上下文：前交易日领涨 + 进攻方向 ──
     const leader = tbCtx.leader || null;
@@ -777,7 +830,7 @@ function judgeDay(data, scored, cycleRes, tbCtx) {
     }
 
     return {
-      level, title, desc, notes, aCount, sCount, execCount: exec, breadth, maxPos, phase,
+      level, title, desc, notes, aCount, sCount, watchCount, execCount: exec, breadth, maxPos, phase,
       emptyHits, leader, direction,
       // 教材仓位口径（周期女王《仓随势动》：弱势三分、强势七分、永不满仓）
       posText: TB && TB.positionLimit ? TB.positionLimit(phase).text : '',
@@ -810,13 +863,14 @@ function judgeDay(data, scored, cycleRes, tbCtx) {
   }
 
   heat = Math.round(aClamp(heat, 0, 100));
-  const aCount = scored.filter(x => isTopGrade(x.grade)).length;
-  const sCount = scored.filter(x => x.grade === 'S' && x.buyable).length;
-  const exec = scored.filter(x => isTopGrade(x.grade) && x.buyable).length;
+  const aCount = scored.filter(x => isExecGrade(x.grade)).length;
+  const sCount = scored.filter(x => isExecGrade(x.grade) && x.buyable).length;
+  const watchCount = scored.filter(x => isWatchGrade(x.grade)).length;
+  const exec = scored.filter(x => isExecGrade(x.grade) && x.buyable).length;
 
   let level, title, desc;
-  if (heat >= 70) { level = 'go'; title = '可以出手'; desc = '情绪在，挑 A 级标的做接力，仓位可到 ' + (exec >= 3 ? '60-80%' : '40-60%'); }
-  else if (heat >= 55) { level = 'selective'; title = '精选出手'; desc = '只做最强的一两只，仓位 20-30%，没有 A 级就空着'; }
+  if (heat >= 70) { level = 'go'; title = '可以出手'; desc = '情绪在，只做 S 级，仓位可到 ' + (exec >= 3 ? '60-80%' : '40-60%'); }
+  else if (heat >= 55) { level = 'selective'; title = '精选出手'; desc = '只做最强的 S 级，仓位 20-30%，没有 S 级就空着'; }
   else if (heat >= 40) { level = 'defend'; title = '防守为主'; desc = '最多试错仓（≤10%），优先看持仓怎么走'; }
   else { level = 'empty'; title = '今天空仓'; desc = '情绪退潮，竞价再漂亮也容易冲高回落，不参与'; }
 
@@ -828,8 +882,8 @@ function judgeDay(data, scored, cycleRes, tbCtx) {
     emptyHits.forEach(h => notes.push('【' + h.name + '】' + h.text + '　（' + h.cite + '）'));
   }
 
-  if (aCount === 0) { level = 'empty'; title = '没有值得博弈的票'; desc = '今日竞价没有出现 A 级信号；T+1 回测里 B 级以下是负期望，不值得开新仓'; }
-  else if (exec === 0) { title = '有钱买不到'; desc = 'A 级都是一字/排队板，没有可成交的买点，宁可空仓也不追高'; }
+  if (aCount === 0) { level = 'empty'; title = '今天没有可挂单的票'; desc = '竞价没有 S 级（≥82 分且昨日 ≥2 板）；A 级只观察，B 级以下负期望，不开新仓'; }
+  else if (exec === 0) { title = '有钱买不到'; desc = 'S 级是一字/排队板，没有可成交的买点，宁可空仓也不追高'; }
 
   const leader = tbCtx.leader || null;
   const direction = tbCtx.direction || null;
@@ -848,7 +902,7 @@ function judgeDay(data, scored, cycleRes, tbCtx) {
     desc = '龙行刺《1期第3课》指数×题材四象限：' + quadrant.name + ' → ' + quadrant.act;
   }
 
-  return { heat, level, title, desc, notes, aCount, sCount, execCount: exec, breadth,
+  return { heat, level, title, desc, notes, aCount, sCount, watchCount, execCount: exec, breadth,
     emptyHits, leader, direction, posText: '阶段未接入周期机，按回测档位执行' };
 }
 
@@ -861,7 +915,7 @@ function judgeDay(data, scored, cycleRes, tbCtx) {
 function buildAuction(data, ctx, cycleRes) {
   ctx = ctx || {};
   const mode = data.mode || 'live';
-  const info = phaseInfo(new Date(), mode);
+  const info = phaseInfo(new Date(), mode, data.tradeDay);
   const rawItems = (data.items || []).filter(x => x && x.aucPrice > 0);
 
   // ── 教材上下文预计算（庄主 + 周期女王）──────────────────────────
@@ -895,7 +949,9 @@ function buildAuction(data, ctx, cycleRes) {
     : (aNum(senti.maxBoards, 0) <= 2 && aNum(senti.multiBoards, 0) <= 3 ? false : null);
   const quadrant = LXS ? LXS.quadrant(indexUp, themeHot) : null;
 
-  const scoreCtx = { mode, sectorRank: data.sectorRank || [], sectorMaxLbc, leader };
+  const scoreCtx = { mode, sectorRank: data.sectorRank || [], sectorMaxLbc, leader,
+    // 周期阶段交给边界层：低周期（退潮/切割/余温/冰点）禁用弱转强
+    cyclePhase: cycleRes && cycleRes.phase ? cycleRes.phase : null };
   const scored = rawItems.map(x => scoreItem(x, scoreCtx));
 
   scored.sort((a, b) => b.score - a.score);
@@ -906,17 +962,44 @@ function buildAuction(data, ctx, cycleRes) {
   // 之前它们会带着 S/A 级 + buyable=true 出现在 picks，导致页面与微信文案
   // 给出「可买」结论，到执行器才被拦（2026-12-01 修复主板过滤时暴露）。
   const tradable = scored.filter(x => aIsMain(x.code));
-  const picks = tradable.filter(x => (isTopGrade(x.grade) || x.grade === 'B') && !holdingSet.has(x.code));
-  const watch = tradable.filter(x => x.grade === 'C' && !holdingSet.has(x.code));
-  const drops = tradable.filter(x => x.grade === 'D' && !holdingSet.has(x.code));
+  // 闸门（GATES）：picks 只放 S（可挂单）；watch 只放 A（只观察）；
+  // blocked 收 B/C/D（不进列表，只计数+折叠）。drops 保留旧名，等同 blocked，
+  // 免得其它模块（复盘、文案）读 r.drops 时突然变空。
+  const picks = tradable.filter(x => isExecGrade(x.grade) && !holdingSet.has(x.code));
+  const watch = tradable.filter(x => isWatchGrade(x.grade) && !holdingSet.has(x.code));
+  const blocked = tradable.filter(x => GATES.block.indexOf(x.grade) >= 0 && !holdingSet.has(x.code));
+  const drops = blocked;
   const holdings = scored.filter(x => holdingSet.has(x.code));
   const nonMain = scored.filter(x => !aIsMain(x.code));
 
   const verdict = judgeDay(data, scored, cycleRes, { leader, direction, verify, turn, quadrant });
 
+  // ── v2.3.0 日级教材闸门：日历（月末三天停手 / 月中降档）+ 盛极点 + 补涨加速期 ──
+  const dayPol = POLICY ? POLICY.dayGate({
+    date: data.auctionDate || data.baseDate,
+    sentiment: senti,
+    prevMaxBoard: cycleRes && cycleRes.metrics && cycleRes.metrics.prev
+      ? cycleRes.metrics.prev.maxBoards : null,
+    capital: 100000,
+    maxOrders: 2
+  }) : null;
+  if (dayPol) {
+    verdict.policy = dayPol;
+    if (dayPol.stop) {
+      verdict.level = 'empty';
+      verdict.maxPos = 0;
+      verdict.title = '教材日历闸门·今日停手';
+      verdict.desc = '清北：' + (dayPol.calendar.notes.join('；') || '月末最后三个交易日基本不操作');
+    } else if (verdict.maxPos != null && dayPol.maxPos < verdict.maxPos) {
+      verdict.maxPos = dayPol.maxPos;
+    }
+    dayPol.notes.slice(0, 3).forEach(function (n) { verdict.notes.push('【教材边界】' + n); });
+  }
+
   return {
     version: AUCTION_VERSION,
     backtest: BACKTEST_BASE,
+    gates: GATES,
     meta: {
       phase: info,
       mode,
@@ -939,9 +1022,13 @@ function buildAuction(data, ctx, cycleRes) {
       turn: turn || null,            // 情绪转折信号
       quadrant: quadrant || null,    // 指数×题材四象限
       index: idx || null,            // 指数背景（上证指数涨跌幅）
+      // ── v2.3.0 教材边界层（日级：日历/盛极点/补涨加速期/四份法）──
+      policy: dayPol || null,
     },
     verdict,
-    picks, watch, drops, holdings,
+    picks, watch, blocked, drops, holdings,
+    watchCount: watch.length,
+    blockedCount: blocked.length,
     all: scored,
   };
 }
@@ -949,6 +1036,10 @@ function buildAuction(data, ctx, cycleRes) {
 window.AUCTION = {
   AUCTION_VERSION,
   BACKTEST_BASE,
+  GATES,
+  isExecGrade,
+  isWatchGrade,
+  gradeText,
   build: buildAuction,
   scoreItem,
   judgeDay,

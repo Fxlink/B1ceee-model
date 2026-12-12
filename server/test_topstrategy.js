@@ -88,8 +88,8 @@ console.log('\n[6] 今日自动候选只做补充计数');
 const c = TOP.autoCount({ result: { picks: [
   { grade: 'S', buyable: true }, { grade: 'A', buyable: true },
   { grade: 'A', buyable: false }, { grade: 'B', buyable: true }
-] } });
-ok(c.s === 1 && c.a === 1 && c.total === 2, '只数可成交的 S/A，B 级不计', c);
+], watch: [{ grade: 'A', buyable: true }] } });
+ok(c.s === 1 && c.a === 2 && c.total === 1, 'total 只算可成交的 S；A 级单独计数不进 total', c);
 
 console.log('\n结果：' + pass + ' 通过 / ' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

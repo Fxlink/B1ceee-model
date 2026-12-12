@@ -120,9 +120,16 @@
         excluded.push(item);
         return;
       }
+      // 2026-12-07 闸门：C 及以下不进列表，只留 A 级观察（S 级已在上面的可买分支）。
+      if (g === 'B' || g === 'C') {
+        item.kind = 'excluded';
+        item.reason = g + ' 级不进列表（只有 S 级可挂单、A 级只观察）';
+        excluded.push(item);
+        return;
+      }
       item.kind = 'watch';
       item.reason = judge && judge.why ? judge.why
-        : (g === 'C' ? '观察确认档：条件不够硬，开盘走势好再升级' : '未达挂单口径');
+        : (g === 'A' ? 'A 级只观察：不下单、不给仓位，封板才谈明天' : '未达挂单口径');
       watch.push(item);
     });
 

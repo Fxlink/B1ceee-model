@@ -72,25 +72,22 @@ python deploy.py deploy --from x:\path\xxx.zip
 
 ### 3.3 后续升级
 
-**方式一（推荐）：上传升级包 → 一条命令更新，无需卸载旧程序（v1.14.22 起）**
+**方式一（推荐）：上传升级包 → 双击本地更新，无需卸载旧程序**
 
-1. 把新版本包 `xiaobing-v<版本>.zip` 上传到服务器（放 `deploy_in\`，或任意目录均可）。
-2. 双击 **`一键升级.bat`**；有多个包时会自动选 `deploy_in\` 里最新的一个。
-   也可以直接指定包路径：`一键升级.bat x:\path\xiaobing-v1.14.22.zip`，
-   或命令行 `python deploy.py update --from <zip路径>`。
-3. 自动完成：版本比对（防止降级）→ SHA256 校验 → **就地覆盖安装** → 启动服务 → 健康检查（失败自动回滚）。
-   旧程序**全程无需卸载**：`data/` 数据、`server/server.conf` 配置、备份目录全部保留，
-   与首次部署是同一条非破坏式安装链路。
+1. 把新版本包 `xiaobing-v<版本>.zip` 上传到服务器程序目录下的 `deploy_in\`（根目录直接放也能识别）。
+2. 双击 **`一键更新-本地.bat`**（或入口 `一键更新.bat` 选 `2`）。
+   有多个包时按包内 `VERSION` 自动挑最高的那个，并在日志里打印「选中 / 跳过 了哪些包」。
+   也可指定包：`一键更新-本地.bat` 对应命令行 `python deploy.py local --from <zip路径>`。
+3. 自动完成：读包内版本（低于当前拒绝，同版本允许重装）→ 整包 SHA256 校验 → 备份当前代码 → **就地覆盖安装**（`data/`、`server/server.conf` 原样保留）→ 启动 → 健康检查，失败自动回滚。
+   旧程序**全程无需卸载**，与首次部署是同一条非破坏式安装链路。
 
-**方式二：在线一键更新（服务器能访问 GitHub / jsDelivr 时）**
+**方式二：在线更新（服务器能上外网时）**
 
-```bat
-python deploy.py update --repo <owner>/<repo>
-python deploy.py update --repo <owner>/<repo> --version 1.14.22   :: 指定版本
-```
+双击 `一键更新-在线.bat`，或命令行 `python deploy.py update`（可加 `--repo <owner>/<repo>`、`--version <v>`、`--force`）。
 
-`update` 会：读 `release/latest.json` → 下载安装包 → 校验 SHA256 → 走与 `deploy` 相同的部署流程。
-在线源全部不可达时，自动降级为 `deploy_in\` 里的本地包，流程与方式一一致。
+`update` 会读 `release/latest.json` → 有更新才下载包 → 校验 SHA256 → 走与 `deploy` 相同的部署流程。
+**线上版本不高于本地时不下载、不安装，返回码 `2`**，只提示「没有可装的新版本」，不会再冒充更新成功。
+内网服务器请直接用方式一。
 
 **前提**：方式二需要服务器能访问 `https://raw.githubusercontent.com`（或 jsDelivr CDN）。
 隔离内网服务器请用方式一。更新失败可随时 `python deploy.py rollback` 回滚到上一备份。

@@ -180,13 +180,13 @@ ok(/11-21/.test(v.sub), '但仍要说清现在看的是哪天的记录', v.sub);
 v = BP.verdict(mkR([pick('1', 'A')]), {}, at('09:10:00'));
 eq(v.key, 'pending', '盘前 → 等 9:25');
 
-// 4d 没有 A 级以上
+// 4d 没有 S 级
 v = BP.verdict(mkR([pick('1', 'B'), pick('2', 'C')], { verdict: { heat: 38, title: '今天空仓', desc: '退潮', aCount: 0 } }), {}, NOW);
 eq(v.key, 'empty', '全是 B/C 级 → 空仓');
 ok(v.why.length >= 2, '空仓必须给至少两条理由', v.why);
 
-// 4e 有 A 级且都在买点里
-v = BP.verdict(mkR([pick('002164', 'S'), pick('603990', 'A')]),
+// 4e 有两只 S 级且都在买点里
+v = BP.verdict(mkR([pick('002164', 'S'), pick('603990', 'S')]),
   { '002164': { price: 10.00 }, '603990': { price: 10.00 } }, NOW);
 eq(v.key, 'buy', '两只都在买点 → buy');
 eq(v.count, 2, '能买 2 只');
@@ -202,11 +202,11 @@ v = BP.verdict(mkR([pick('002164', 'S')]), { '002164': { price: 11 } }, NOW);
 eq(v.key, 'over', '都封板 → over');
 ok(v.why.some(w => /封涨停|排队/.test(w)), '要说清是买不到', v.why);
 
-// 4h 一只在买点、一只冲高 → 买 1 只
+// 4h 一只 S 在买点、一只 A 级（不进买点列） → 只算 1 只
 v = BP.verdict(mkR([pick('002164', 'S'), pick('603990', 'A')]),
   { '002164': { price: 10.0 }, '603990': { price: 10.6 } }, NOW);
-eq(v.count, 1, '一只在买点一只冲高 → 只算 1 只');
-eq(v.rows.length, 2, '但两只都要列出来（冲高的那只也要显示原因）');
+eq(v.count, 1, '一只在买点一只 A 级 → 只算 1 只');
+eq(v.rows.length, 1, 'A 级不进买点明细（只观察，不给挂单价）');
 
 // 4i buyable=false 的票不算买点
 v = BP.verdict(mkR([pick('002164', 'S', { buyable: false })]), { '002164': { price: 10 } }, NOW);
@@ -221,8 +221,14 @@ v = BP.verdict(mkR([pick('002164', 'S')]), {}, NOW);
 eq(v.key, 'noquote', '一只报价都没有 → noquote，不是 over');
 ok(!/错过/.test(v.title), '标题不能说"错过"', v.title);
 
-// 4l 部分取不到、部分冲高 → over，但理由里要提到取不到的那几只
+// 4l 一只冲高、另一只 A 级不参与 → over，只统计 S 级
 v = BP.verdict(mkR([pick('002164', 'S'), pick('603990', 'A')]),
+  { '002164': { price: 10.6 } }, NOW);
+eq(v.key, 'over', 'S 级冲高 → over（A 级不参与判定）');
+ok(v.why.some(w => /冲过买点|最后一棒/.test(w)), '要说清是冲高不是别的', v.why);
+
+// 4l2 两只 S：一只冲高、一只取不到价 → over，理由里点名取不到的
+v = BP.verdict(mkR([pick('002164', 'S'), pick('603990', 'S')]),
   { '002164': { price: 10.6 } }, NOW);
 eq(v.key, 'over', '一只冲高一只无报价 → over');
 ok(v.why.some(w => /取不到现价/.test(w)), '理由要点明有票取不到价', v.why);
