@@ -1,0 +1,104 @@
+/**
+ * test_settle_overdue.js —— 结算补跑通道单测
+ * 背景：四人账本的卖点大多是「D2 收盘卖」，只有 hm>=1500 才成立。
+ * 线上采集器只在早盘跑，收盘那段漏了，于是小冰 8 笔、庄主 12 笔从 12-03 一直挂着。
+ * 口径（用户 2026-12-12 拍板）：到期未结算的仓位，按【卖出日收盘价】补平；
+ * 拿不到卖出日收盘价就保持挂单，绝不编价、绝不拿今天的现价顶替。
+ */
+const path = require('path');
+const { settleLedger } = require(path.join(__dirname, 'auto_track_once.js'));
+
+let pass = 0, fail = 0;
+function ok(name, cond, extra) {
+  if (cond) { pass++; console.log('  ✓ ' + name); }
+  else { fail++; console.log('  ✗ ' + name + (extra ? '  → ' + extra : '')); }
+}
+
+function mkLedger(positions) {
+  return {
+    startDate: '20261203',
+    feeModel: 'default',
+    accounts: {
+      zhuangzhu: {
+        initial: 100000, cash: 1000, realized: 0, fees: 0, closed: 0, wins: 0,
+        positions: positions.slice()
+      }
+    }
+  };
+}
+const pos = (o) => Object.assign({
+  id: 'p1', strategy: 'zhuangzhu', code: '000001', name: '测试股',
+  buyDate: '20261203', sellDate: '20261204', buyPrice: 10, qty: 100,
+  buyFee: 5, buyDayLow: 9.5, weakDate: null
+}, o || {});
+
+console.log('== 1. 到期未结算的仓位按卖出日收盘价补平 ==');
+{
+  const led = mkLedger([pos()]);
+  const cp = { '000001|20261204': 10.8 };
+  const out = settleLedger(led, { '000001': { price: 11, open: 10.5 } }, '20261211', 930,
+    { overdueOnly: true, closePrices: cp });
+  const a = led.accounts.zhuangzhu;
+  ok('平掉 1 笔', out.filter(x => x.closePrice).length === 1, JSON.stringify(out));
+  ok('持仓清空', a.positions.length === 0);
+  ok('已平计数 +1', a.closed === 1);
+  ok('现金回补（>1000）', a.cash > 1000, String(a.cash));
+  ok('成交价取卖出日收盘价 10.8', out[0] && out[0].closePrice === 10.8, String(out[0] && out[0].closePrice));
+  ok('不再用开盘价 10.5', out[0] && out[0].closePrice !== 10.5);
+  ok('原因里写明按卖出日收盘价', out[0] && /卖出日收盘价/.test(out[0].reason || ''), out[0] && out[0].reason);
+}
+
+console.log('== 2. 缺收盘价时不编价，仓位继续挂着 ==');
+{
+  const led = mkLedger([pos()]);
+  const out = settleLedger(led, { '000001': { price: 11, open: 10.5 } }, '20261211', 930,
+    { overdueOnly: true, closePrices: {} });
+  ok('不平仓', out.filter(x => x.closePrice).length === 0);
+  ok('标记待补收盘价', out.length === 1 && out[0].pendingClose === '000001|20261204', JSON.stringify(out));
+  ok('持仓仍在', led.accounts.zhuangzhu.positions.length === 1);
+}
+
+console.log('== 3. 未到卖出日的不动 ==');
+{
+  const led = mkLedger([pos({ sellDate: '20261211' })]);
+  const out = settleLedger(led, { '000001': { price: 11, open: 10.5 } }, '20261211', 930,
+    { overdueOnly: true, closePrices: { '000001|20261211': 10.9 } });
+  ok('不平仓', out.filter(x => x.closePrice).length === 0);
+  ok('持仓仍在', led.accounts.zhuangzhu.positions.length === 1);
+}
+
+console.log('== 4. 正常通道不受影响（买入当日不平） ==');
+{
+  const led = mkLedger([pos({ buyDate: '20261211', sellDate: '20261212' })]);
+  const out = settleLedger(led, { '000001': { price: 11, open: 10.5 } }, '20261211', 1501);
+  ok('当日买入不平仓', out.filter(x => x.closePrice).length === 0);
+}
+
+console.log('== 5. 正常通道在 15:00 后按 D2 收盘卖（用当日现价） ==');
+{
+  const led = mkLedger([pos({ buyDate: '20261210', sellDate: '20261211' })]);
+  const out = settleLedger(led, { '000001': { price: 11, open: 10.5 } }, '20261211', 1501);
+  ok('平掉 1 笔', out.filter(x => x.closePrice).length === 1, JSON.stringify(out));
+  ok('成交价取现价', out[0] && out[0].closePrice === 11, String(out[0] && out[0].closePrice));
+}
+
+console.log('== 6. 每日补跑通道（sameDayOnly）不碰陈旧仓位 ==');
+{
+  const led = mkLedger([pos()]);
+  const out = settleLedger(led, { '000001': { price: 11, open: 10.5 } }, '20261211', 1501,
+    { sameDayOnly: true });
+  ok('卖出日 ≠ 今天时不平仓', out.filter(x => x.closePrice).length === 0, JSON.stringify(out));
+  ok('持仓仍在', led.accounts.zhuangzhu.positions.length === 1);
+}
+
+console.log('== 7. 每日补跑通道照常结掉"今天到期"的仓位 ==');
+{
+  const led = mkLedger([pos({ buyDate: '20261210', sellDate: '20261211' })]);
+  const out = settleLedger(led, { '000001': { price: 11, open: 10.5 } }, '20261211', 1501,
+    { sameDayOnly: true });
+  ok('平掉 1 笔', out.filter(x => x.closePrice).length === 1, JSON.stringify(out));
+  ok('成交价取当日现价 11', out[0] && out[0].closePrice === 11);
+}
+
+console.log('\n===== ' + pass + ' 通过 / ' + fail + ' 失败 =====');
+process.exitCode = fail ? 1 : 0;

@@ -51,7 +51,13 @@ PERSIST_FILES = ('server/server.conf',)
 EXCLUDE_DIRS = {
     '__pycache__', '.git', '.idea', '.vscode', '.workbuddy',
     'dist', 'release', 'deploy_in', 'backup', '_bt_cache',
+    # 抓数时用的无头浏览器配置，属于开发机临时目录，几十 MB，绝不能进包
+    'auction-backfill-cache', 'auction-backfill-tdx',
+    # 开发机上的临时调试 dump（代理列表、抓数日志、河马截图），不进包
+    '_归档_临时调试',
 }
+# 目录名前缀排除（当前只有 _edge_profile / _edge_profile2 / _edge_profile3 这类临时配置）
+EXCLUDE_DIR_PREFIX = ('_edge_profile',)
 EXCLUDE_EXT = {'.log', '.pyc', '.tmp', '.downloading', '.p.downloading'}
 EXCLUDE_FILES = {
     'server/_bridge.lock', 'data/live/status.json',
@@ -61,7 +67,19 @@ EXCLUDE_FILES = {
     # 6.8MB 的逐笔明细：kb_build_samples.js 随手可重建，结论文件
     # data/kb-rule-validation.json 才是页面要读的那份，别把中间产物打进包。
     'data/kb-samples.json',
+    # 研究层语料：几十 MB 到上百 MB，只有 server/eval_*.js 这类离线脚本读，
+    # 线上页面和选股都不读。若要完整拷贝开发机数据，用 data-资产备份，不走发布包。
+    'data/xiaobing-learning-input.json',
+    'data/xiaobing-learning-input-480.json',
+    'data/xiaobing-learning-input-oos.json',
+    'data/xiaobing-learning-input-week.json',
+    'data/xiaobing-learning-t1-rows.json',
+    'data/xiaobing-learning-t1-rows-480.json',
+    'data/xiaobing-learning-t1-rows-oos.json',
+    'data/index-480.json',
 }
+# 根目录下划线开头的临时文件（抓数脚本 dump、代理列表、无头浏览器日志）不进包
+EXCLUDE_ROOT_PREFIX = ('_',)
 
 
 def root_dir():
@@ -92,6 +110,10 @@ def version_ge(a, b):
     return _version_key(a) >= _version_key(b)
 
 
+def version_lt(a, b):
+    return _version_key(a) < _version_key(b)
+
+
 def sha256_of(path):
     h = hashlib.sha256()
     with open(path, 'rb') as f:
@@ -116,11 +138,15 @@ def collect_files(root):
         dirnames[:] = sorted(
             d for d in dirnames
             if d not in EXCLUDE_DIRS and not (rel_dir == '.' and d == 'deploy_in')
+            and not d.startswith(EXCLUDE_DIR_PREFIX)
         )
         for fn in filenames:
             ext = os.path.splitext(fn)[1].lower()
             full = os.path.join(dirpath, fn)
             rel = os.path.relpath(full, root).replace('\\', '/')
+            # 根目录下划线开头的临时脏文件一律不进包
+            if rel_dir == '.' and fn.startswith(EXCLUDE_ROOT_PREFIX):
+                continue
             # EXCLUDE_FILES 同时支持「文件名」与「相对路径」两种写法
             if ext in EXCLUDE_EXT or fn in EXCLUDE_FILES or rel in EXCLUDE_FILES:
                 continue
@@ -249,15 +275,52 @@ def cmd_build(args):
 
 # ---------- 服务器部署 ----------
 
-def find_inbox_zip(root):
+def _zip_version(pkg_path):
+    """读 zip 内 VERSION（兼容顶层 xiaobing/ 前缀），读不到返回 None。"""
+    return _version_in_zip(pkg_path)
+
+
+def find_inbox_zip(root, verbose=False):
+    """挑选 deploy_in/ 里要装的包：先比包内版本号，版本相同再看修改时间（新的优先）。
+
+    旧逻辑按文件名排序取第一个，导致 xiaobing-v2.1.1.zip 与 xiaobing-v2.2.0.zip
+    同时存在时永远装 2.1.1（字符序 '1' < '2'），表现为「更新了却没变化」。
+    """
     inbox = os.path.join(root, 'deploy_in')
-    if not os.path.isdir(inbox):
+    cands = []
+    if os.path.isdir(inbox):
+        for f in os.listdir(inbox):
+            if f.lower().endswith('.zip'):
+                cands.append(os.path.join(inbox, f))
+    if not cands:
+        # 兜底：程序根目录下直接丢的 zip（老用户习惯）
+        for f in os.listdir(root):
+            p = os.path.join(root, f)
+            if os.path.isfile(p) and f.lower().endswith('.zip'):
+                cands.append(p)
+    if not cands:
         return None
-    zips = sorted(
-        f for f in os.listdir(inbox)
-        if f.lower().endswith('.zip')
+
+    scored = []
+    for p in cands:
+        try:
+            mtime = os.path.getmtime(p)
+        except OSError:
+            mtime = 0
+        ver = _zip_version(p)
+        scored.append((ver, mtime, p))
+    # 有版本号的优先；版本高者胜；再按修改时间
+    scored.sort(
+        key=lambda x: (x[0] is not None, _version_key(x[0]) if x[0] else (0,), x[1]),
+        reverse=True,
     )
-    return os.path.join(inbox, zips[0]) if zips else None
+    best = scored[0][2]
+    if verbose:
+        print(f'  [i] 共 {len(scored)} 个安装包，选中：{os.path.basename(best)}'
+              f'（包内版本 v{_zip_version(best) or "未知"}）')
+        for ver, _m, p in scored[1:]:
+            print(f'      · 跳过 {os.path.basename(p)}（包内版本 v{ver or "未知"}）')
+    return best
 
 
 def run(cmd, **kw):
@@ -546,7 +609,7 @@ def cmd_deploy(args):
     root = root_dir()
     ensure_dirs(root)
 
-    pkg = args.__dict__.get('_from') or find_inbox_zip(root)
+    pkg = args.__dict__.get('_from') or find_inbox_zip(root, verbose=True)
     if not pkg or not os.path.exists(pkg):
         print('[!] 未找到安装包。请把发布包 zip 放到 deploy_in/ 目录，或加 --from <zip>')
         return 1
@@ -830,6 +893,53 @@ def _version_in_zip(pkg_path):
     return None
 
 
+def cmd_local(args):
+    """本地更新：只用 deploy_in/ 里的安装包，不联网、不查版本指针。
+
+    流程：挑包（版本最高/最新）→ 读包内 VERSION → 低于当前版本则拒绝（--force 可强装）
+    → 整包校验 SHA256 → 备份 → 保留 data/ 与 server.conf → 覆盖安装 → 健康检查 → 失败回滚。
+    与在线 update 走的是同一条 cmd_deploy 链路，区别只在于「包从哪来」。
+    """
+    root = root_dir()
+    inbox = os.path.join(root, 'deploy_in')
+    pkg = getattr(args, '_from', None)
+    if pkg:
+        pkg = os.path.abspath(pkg)
+        if not os.path.exists(pkg):
+            print('[!] 指定的安装包不存在：' + pkg)
+            return 1
+    else:
+        pkg = find_inbox_zip(root, verbose=True)
+    if not pkg:
+        print('=' * 58)
+        print(f'  {PRODUCT} · 本地更新')
+        print('=' * 58)
+        print(f'  当前版本 v{read_version(root)}')
+        print()
+        print('[!] 没有找到安装包，请先把 zip 放进：')
+        print('      ' + inbox)
+        print('    然后再双击本文件（或执行 python deploy.py local）。')
+        return 1
+
+    cur = read_version(root)
+    new_ver = _version_in_zip(pkg)
+    print('=' * 58)
+    print(f'  {PRODUCT} · 本地更新（不联网）')
+    print('=' * 58)
+    print(f'  安装包   {os.path.basename(pkg)}')
+    print(f'  包内版本 v{new_ver or "未知"}')
+    print(f'  当前版本 v{cur}')
+    print()
+    if new_ver and version_lt(new_ver, cur) and not getattr(args, 'force', False):
+        print(f'[!] 安装包 v{new_ver} 低于当前 v{cur}，已停止（防止降级）。')
+        print('    确认要降级请加 --force。')
+        return 1
+    if new_ver and version_ge(cur, new_ver) and not getattr(args, 'force', False):
+        print(f'[i] 版本相同（都是 v{cur}），按你的要求直接重装一遍。')
+        print()
+    return cmd_deploy(argparse.Namespace(_from=pkg))
+
+
 def cmd_update(args):
     root = root_dir()
 
@@ -895,8 +1005,11 @@ def cmd_update(args):
     cur = read_version(root)
     # 数值比较：本地版本 >= 线上版本就不动，防止 v1.14.11 被 v1.14.10 反向覆盖
     if not args.force and version_ge(cur, new_ver):
-        print(f'当前已是最新版本 v{cur}（线上 v{new_ver}），无需更新（加 --force 可强制重装）')
-        return 0
+        print()
+        print(f'[i] 在线源最新只到 v{new_ver}，当前已是 v{cur}，本次没有可装的新版本。')
+        print('    未做任何改动（服务保持原样）。')
+        print('    如果你想装手上的本地包，请用「一键更新-本地.bat」或 python deploy.py local。')
+        return 2
     print(f'发现新版本 v{new_ver}（当前 v{cur}），开始下载……')
 
     pkg_name = latest.get('package') or f'xiaobing-v{new_ver}.zip'
@@ -966,8 +1079,12 @@ def main():
     r.add_argument('--version', help='版本号')
     r.add_argument('--note', default='', help='发布说明')
 
-    d = sub.add_parser('deploy', help='从 deploy_in/ 或 --from 一键部署')
+    d = sub.add_parser('deploy', help='从 deploy_in/ 或 --from 一键部署（首次安装/重装）')
     d.add_argument('--from', dest='_from', help='安装包路径')
+
+    lo = sub.add_parser('local', aliases=['update-local'], help='本地更新：只用 deploy_in/ 的包，不联网')
+    lo.add_argument('--from', dest='_from', help='指定安装包路径（默认挑 deploy_in/ 里版本最高的）')
+    lo.add_argument('--force', action='store_true', help='同版本重装 / 允许降级')
 
     u = sub.add_parser('update', help='在线拉取最新并部署；--from 可指定本地升级包直接更新（无需卸载）')
     u.add_argument('--repo', help='GitHub 仓库 owner/name')
@@ -983,6 +1100,8 @@ def main():
         return cmd_build(args)
     if args.cmd == 'deploy':
         return cmd_deploy(args)
+    if args.cmd in ('local', 'update-local'):
+        return cmd_local(args)
     if args.cmd == 'update':
         return cmd_update(args)
     if args.cmd == 'rollback':

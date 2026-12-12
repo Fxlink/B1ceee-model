@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "2.0.1",
-  "package": "xiaobing-v2.0.1.zip",
-  "package_sha256": "af838223516b3b897f7bac1d46b7b1627e17587a4e2e66de28c860bf40d95889",
-  "published_at": "2026-12-05T12:21:21",
-  "note": "目录收纳：根目录只留启动与部署/更新/卸载，PG 脚本收进工具\\数据库，旧包归档"
+  "version": "2.3.9",
+  "package": "xiaobing-v2.3.9.zip",
+  "package_sha256": "b8821a58238aa1507a5f5c2b871e797c5752d5bac7fd80f556641bce833f0516",
+  "published_at": "2026-12-12T14:28:56",
+  "note": ""
 }

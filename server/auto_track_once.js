@@ -16,8 +16,14 @@ const http = require('http');
 const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '..');
-const BASE = 'http://127.0.0.1:8765';
+const BASE = process.env.XB_API || 'http://127.0.0.1:8765';
 const DIR = path.join(ROOT, 'data', 'live', 'auto-track');
+const LED = require(path.join(__dirname, 'live_ledger.js'));
+// v2.3.0 教材边界层：回封买点判定（纯函数，可单测）
+const POLICY = require(path.join(ROOT, 'js', 'policy230.js'));
+
+/** 教材统一时间闸门：10:30 后不再开新仓（庄主/龙行刺多篇一致） */
+const CUTOFF_HM = 1030;
 
 function getJSON(p, timeout) {
   return new Promise((resolve, reject) => {
@@ -46,6 +52,7 @@ function loadEngines() {
   global.TEXTBOOK = require(path.join(ROOT, 'js', 'textbook.js'));
   global.BOARD = require(path.join(ROOT, 'js', 'board.js'));
   global.LXS = require(path.join(ROOT, 'js', 'textbook_lxs.js'));
+  global.POLICY = POLICY;   // auction.js 里的边界层审计要用（浏览器端由 index.html 先加载）
   vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'js', 'auction.js'), 'utf8'), { filename: 'auction.js' });
   const CYCLE = require(path.join(ROOT, 'js', 'cycle.js'));
   return {
@@ -54,7 +61,8 @@ function loadEngines() {
     ZZ: require(path.join(ROOT, 'js', 'zhuangzhu.js')),
     ZQ: require(path.join(ROOT, 'js', 'zqnvwang.js')),
     LXS_ENG: require(path.join(ROOT, 'js', 'lxs.js')),
-    CYCLE: CYCLE
+    CYCLE: CYCLE,
+    STYLE: require(path.join(ROOT, 'js', 'market_style.js'))
   };
 }
 
@@ -90,6 +98,255 @@ function httpsJSON(url) {
 }
 
 function round2(x) { return Math.round(x * 100) / 100; }
+
+/* ---------------- 资金账本：跨日结算 + 真实下单时间 ---------------- */
+
+function hms(d) {
+  const p = n => (n < 10 ? '0' : '') + n;
+  return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
+
+/** 把结论写回「买入那天的账本文件」，让历史页与资金账本对得上 */
+function closeRecordInFile(pos, res) {
+  if (!pos || !pos.sourceDate) return;
+  const f = path.join(DIR, pos.sourceDate + '.json');
+  let doc = null;
+  try { doc = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return; }
+  const r = (doc.records || []).find(x => x.id === pos.id);
+  if (!r) return;
+  r.status = 'closed';
+  r.closePrice = res.closePrice;
+  r.closeReason = res.reason;
+  r.pnlAmount = res.netPnl;          // 已扣双边费用
+  r.pnlPct = res.netPct;
+  r.pnlGross = res.grossPnl;
+  r.sellFee = res.sellFee;
+  r.closedAt = new Date().toISOString();
+  try { fs.writeFileSync(f, JSON.stringify(doc, null, 1), 'utf8'); } catch (e) { }
+}
+
+const CLOSE_JSON = path.join(ROOT, 'data', 'close_prices.json');
+
+/** 卖出日收盘价缓存（"code|YYYYMMDD" -> 收盘价），由 export_close_prices.py 生成 */
+function loadClosePrices() {
+  try { return JSON.parse(fs.readFileSync(CLOSE_JSON, 'utf8')) || {}; } catch (e) { return {}; }
+}
+
+/** 账本里所有"已过卖出日还挂着"的 (code|卖出日) */
+function overduePairs(led, date) {
+  const set = new Set();
+  Object.keys(led.accounts || {}).forEach(k => ((led.accounts[k] || {}).positions || []).forEach(p => {
+    if (p && p.code && p.sellDate && String(date) > String(p.sellDate)) set.add(String(p.code) + '|' + p.sellDate);
+  }));
+  return Array.from(set);
+}
+
+/** 缺哪个就补哪个：缓存 → 本地服务 /api/kline（通达信日线，服务器必有）→ psql 直查 daily_bars；
+ *  都拿不到就原样返回，绝不编价格、绝不拿今天的现价顶替 */
+async function ensureClosePrices(pairs) {
+  const want = (pairs || []).slice();
+  let have = loadClosePrices();
+  let missing = want.filter(x => !(Number(have[x]) > 0));
+  if (!missing.length) return have;
+
+  const got = await readCloseViaKline(missing);
+  if (Object.keys(got).length) {
+    have = Object.assign({}, have, got);
+    saveClosePrices(have);
+    missing = want.filter(x => !(Number(have[x]) > 0));
+    if (!missing.length) return have;
+  }
+
+  const got2 = readCloseViaPsql(missing);
+  if (Object.keys(got2).length) {
+    have = Object.assign({}, have, got2);
+    saveClosePrices(have);
+  }
+  return have;
+}
+
+/** 用本地服务 /api/kline 取日线收盘价（数据来自通达信本地日线，不依赖外网） */
+async function readCloseViaKline(keys) {
+  const out = {};
+  const byCode = {};
+  keys.forEach(k => {
+    const i = k.indexOf('|');
+    (byCode[k.slice(0, i)] = byCode[k.slice(0, i)] || []).push(k.slice(i + 1));
+  });
+  for (const code of Object.keys(byCode)) {
+    try {
+      const j = await getJSON('/api/kline?code=' + code + '&n=120', 30000);
+      const rows = (j && j.data) || [];
+      rows.forEach(r => {
+        const d = String(r.date || '').replace(/-/g, '');
+        const key = code + '|' + d;
+        if (byCode[code].indexOf(d) >= 0 && Number(r.close) > 0) out[key] = Number(r.close);
+      });
+    } catch (e) {
+      // 单只取不到不影响其它票
+    }
+  }
+  return out;
+}
+
+/** 用本机 psql 直查 daily_bars 的收盘价，返回 {"code|date": close} */
+function readCloseViaPsql(keys) {
+  const out = {};
+  const psqlCands = [
+    path.join(ROOT, 'pg', 'pgsql', 'bin', 'psql.exe'),
+    path.join(ROOT, 'pg', 'bin', 'psql.exe'),
+    'psql'
+  ];
+  let psql = null;
+  for (const c of psqlCands) {
+    if (c === 'psql') { psql = c; break; }
+    if (fs.existsSync(c)) { psql = c; break; }
+  }
+  const list = keys.map(k => {
+    const i = k.indexOf('|');
+    return "('" + k.slice(0, i) + "','" + k.slice(i + 1) + "')";
+  }).join(',');
+  const sql = "select code||'|'||to_char(trade_date,'YYYYMMDD')||'|'||c from daily_bars where " +
+    "(code, to_char(trade_date,'YYYYMMDD')) in (" + list + ")";
+  try {
+    const { execFileSync } = require('child_process');
+    const env = Object.assign({}, process.env, { PGPASSWORD: '' });
+    const r = execFileSync(psql, ['-w', '-h', '127.0.0.1', '-p', String(process.env.XB_PGPORT || 5433),
+      '-U', process.env.XB_PGUSER || 'postgres', '-d', process.env.XB_PGDATABASE || 'xiaobing',
+      '-A', '-t', '-c', sql], { env: env, timeout: 30000, encoding: 'utf8' });
+    String(r).split(/\r?\n/).forEach(line => {
+      const p = line.trim().split('|');
+      if (p.length === 3 && p[2] && Number(p[2]) > 0) out[p[0] + '|' + p[1]] = Number(p[2]);
+    });
+  } catch (e) {
+    // psql 不在或库连不上，交给 python 兜底
+  }
+  return out;
+}
+
+function saveClosePrices(map) {
+  try {
+    fs.mkdirSync(path.dirname(CLOSE_JSON), { recursive: true });
+    fs.writeFileSync(CLOSE_JSON, JSON.stringify(map, null, 1), 'utf8');
+  } catch (e) { }
+}
+
+/** 跨日结算：拿账本里的持仓（不是今天的新票）逐条按本人教材判断卖点 */
+function settleLedger(led, quotes, date, hm, opts) {
+  const overdueOnly = !!(opts && opts.overdueOnly);
+  const sameDayOnly = !!(opts && opts.sameDayOnly);
+  const out = [];
+  Object.keys(led.accounts).forEach(k => {
+    const a = led.accounts[k];
+    const list = (a.positions || []).slice();
+    list.forEach(p => {
+      const x = quotes[p.code] || {};
+      const price = Number(x.price) > 0 ? Number(x.price) : null;
+      const openPx = Number(x.open) > 0 ? Number(x.open) : null;
+      const isLaterDay = p.buyDate && date > p.buyDate;
+
+      // 买入当日最低价：止损与「破买入日低点」都要用
+      if (p.buyDate === date && Number(x.low) > 0) {
+        const low = Number(x.low);
+        if (p.buyDayLow == null || low < p.buyDayLow) p.buyDayLow = low;
+      }
+
+      // 补结算通道：已经过了计划卖出日、却因为收盘那段没跑而一直挂着的仓位。
+      // 口径：按【卖出日收盘价】平仓（用户 2026-12-12 拍板）。拿不到收盘价就不编价，仓位继续挂着。
+      if (overdueOnly) {
+        const overdue = p.sellDate && date > String(p.sellDate);
+        if (!overdue) return;
+        const map = (opts && opts.closePrices) || {};
+        const key = String(p.code) + '|' + String(p.sellDate);
+        const closePx = Number(map[key]) > 0 ? Number(map[key]) : null;
+        if (!closePx) {
+          out.push({ account: k, code: p.code, name: p.name, pendingClose: key });
+          return;
+        }
+        const res0 = LED.closePosition(led, k, p.id, closePx, '到期未结算，补按卖出日收盘价平仓（' +
+          p.sellDate + ' 收盘 ' + closePx + '）');
+        if (res0) {
+          closeRecordInFile(p, res0);
+          out.push(Object.assign({ account: k, code: p.code, name: p.name }, res0));
+        }
+        return;
+      }
+
+      // 每日补跑通道用：只处理「今天正好是卖出日」的，
+      // 避免把缺收盘价的陈旧仓位按今天的现价顶替（那是另一种编价）
+      if (sameDayOnly && String(p.sellDate || '') !== String(date)) return;
+
+      let act = null;   // [price, reason]
+      if (p.strategy === 'lxs') {
+        if (p.planStop && price && price <= p.planStop + 1e-6) {
+          act = [price, '盘中触及 4% 止损（固定止损，不扛单）'];
+        } else if (p.sellDate && date >= p.sellDate && openPx && hm >= 930) {
+          act = [openPx, '次日开盘无条件走'];
+        }
+      } else if (p.strategy === 'zqnvwang') {
+        if (p.buyDayLow && price && isLaterDay && price < p.buyDayLow) {
+          act = [price, '跌破买入日最低价，示弱即走'];
+        } else if (p.sellDate && date >= p.sellDate && hm >= 1500 && price) {
+          act = [price, 'D2 收盘卖'];
+        }
+      } else if (p.strategy === 'zhuangzhu') {
+        if (p.weakDate) {
+          if (date > p.weakDate && openPx && hm >= 930) {
+            act = [openPx, '收盘确认破买入日最低价，次日开盘走'];
+          }
+        } else if (isLaterDay && hm >= 1500 && price) {
+          if (p.buyDayLow && price < p.buyDayLow) {
+            p.weakDate = date;
+            out.push({ account: k, code: p.code, name: p.name, markedWeak: date });
+          } else if (p.sellDate && date >= p.sellDate) {
+            act = [price, 'D2 收盘卖'];
+          }
+        }
+      } else {
+        if (p.sellDate && date >= p.sellDate && hm >= 1500 && price) {
+          act = [price, 'D2 收盘卖'];
+        }
+      }
+
+      if (act) {
+        const res = LED.closePosition(led, k, p.id, act[0], act[1]);
+        if (res) {
+          closeRecordInFile(p, res);
+          out.push(Object.assign({ account: k, code: p.code, name: p.name }, res));
+        }
+      }
+    });
+  });
+  return out;
+}
+
+/** 现价是否进入计划区间（含端点）；返回成交价或 null */
+function inPlanRange(plan, price) {
+  const px = Number(price);
+  if (!(px > 0)) return null;
+  if (plan.planLow != null && px < Number(plan.planLow) - 1e-6) return null;
+  if (plan.planHigh != null && px > Number(plan.planHigh) + 1e-6) return null;
+  return round2(px);
+}
+
+/** 涨停幅度：主板 10%（ST 5%），创业板/科创板 20% */
+function limitPctOf(code, name) {
+  const s = String(code || '').replace(/^(sh|sz)/i, '');
+  if (/^(30|68)/.test(s)) return 20;
+  if (/ST/i.test(String(name || ''))) return 5;
+  return 10;
+}
+
+/** 当日涨停价；一字板、涨停价买入一律不参与（实盘跟不进） */
+function limitUpPrice(preClose, code, name) {
+  const pc = Number(preClose);
+  if (!(pc > 0)) return null;
+  return round2(pc * (1 + limitPctOf(code, name) / 100));
+}
+
+function atLimitUp(px, li) {
+  return px != null && li != null && Number(px) >= li - 0.005;
+}
 
 /** 当日 1 分钟 K（东财 klt=1），带本地缓存：data/live/minute/<date>/<code>.json */
 async function minuteBars(code, date) {
@@ -138,6 +395,92 @@ function fmtHM(d) {
   return p(d.getHours()) + ':' + p(d.getMinutes());
 }
 
+/** 四个人的计划买点：9:25 就把「多少钱、什么时候」写清楚，盘中触发后再补实际成交 */
+function planFor(c, x, pool, entry) {
+  const meta = pool.find(a => String(a.code) === String(c.code)) || {};
+  const auc = numOf(c.aucPrice) || numOf(c.buyMid) || numOf(x.aucPrice)
+    || numOf(meta.aucPrice) || numOf(meta.price) || numOf(x.price);
+  const preClose = Number(x.preClose) > 0 ? Number(x.preClose) : numOf(meta.preClose);
+  const lim = limitUpPrice(preClose, c.code, c.name || meta.name);
+  const time = '09:30';
+  const out = { planTime: time, planLow: null, planHigh: null, planPrice: null, planNote: '', planWindow: '', limitUp: lim, skip: false, skipReason: '', allowAtLimit: false, lxsMode: null };
+  out.planWindow = c.strategy === 'xiaobing'
+    ? ((entry && entry.mode) === 'open' ? '09:30–09:33'
+      : ((entry && entry.mode) === 'delay' ? '09:30 后 ' + Number((entry && entry.delayMin) || 5) + ' 分钟起 3 分钟内' : '09:35–10:30'))
+    // 庄主/周期女王：教材允许盘中回踩买，窗口放到 10:30（原来只到 09:33，回踩点永远等不到）
+    : '09:30–10:30';
+
+  // 9:25 竞价价已在涨停：一字板，实际跟不进，整套战法这只直接不做
+  if (atLimitUp(auc, lim)) {
+    out.skip = true;
+    out.skipReason = '竞价即涨停（一字板），实盘无法跟买';
+    return out;
+  }
+
+  if (c.strategy === 'xiaobing') {
+    out.planLow = numOf(c.orderLow);
+    out.planHigh = numOf(c.orderHigh);
+    const mode = (entry && entry.mode) || 'open';
+    out.planNote = mode === 'delay'
+      ? '09:30 后 ' + Number((entry && entry.delayMin) || 5) + ' 分钟按当时价买入'
+      : (mode === 'pullback_avg'
+        ? '09:35 后首次回踩分时均价买入'
+        : '09:30 开盘价买入（小冰当前最优）');
+  } else if (c.strategy === 'lxs') {
+    // 龙行刺三买点（教材）：买一竞价弱转强 / 买二打板 / 买三爆量回封。
+    // 用户 2026-12-12 口径：打板取保守版——首封买不到，只算「封→开→再封」那一笔。
+    const gapPct = preClose > 0 ? (auc / preClose - 1) * 100 : null;
+    if (gapPct != null && gapPct >= 3) {
+      out.lxsMode = 'auction';
+      out.planLow = round2(auc * 0.995);
+      out.planHigh = round2(auc * 1.01);
+      out.planWindow = '09:30–09:33';
+      out.planNote = '买一·竞价弱转强：高开 ' + gapPct.toFixed(1) + '%，9:30 按开盘价买（不打板、不排首封）';
+    } else {
+      out.lxsMode = 'refill';
+      out.planLow = lim;
+      out.planHigh = lim;
+      out.planWindow = '09:30–10:30';
+      out.planNote = '买三·回封：首封不买，等涨停打开后再次封回才以涨停价成交（保守口径，≤10:30）';
+      out.allowAtLimit = true;   // 回封买点本身就是涨停价成交，不能被「贴涨停就跳过」拦掉
+    }
+  } else {
+    const b = c.planBuy || {};
+    out.planLow = numOf(b.from);
+    out.planHigh = numOf(b.to);
+    out.planNote = b.basis || (c.strategy === 'zhuangzhu'
+      ? '9:30 开盘价起，最高不超过昨收 +5%'
+      : '9:30 后按开盘价买，不追高');
+  }
+
+  if (out.planLow == null) out.planLow = auc;
+  if (out.planHigh == null) out.planHigh = out.planLow;
+
+  // 计划价本身碰到涨停：单点计划直接废弃；区间计划把上沿压到涨停价下一分钱
+  // 例外：回封买点（allowAtLimit）本来就以涨停价成交，不做这条拦截
+  if (lim != null && !out.allowAtLimit) {
+    if (atLimitUp(out.planLow, lim)) {
+      out.skip = true;
+      out.skipReason = '计划买点即涨停价，无法跟买';
+      return out;
+    }
+    if (out.planHigh != null && out.planHigh >= lim - 0.005) {
+      const cap = round2(lim - 0.01);
+      if (out.planLow != null && cap < out.planLow) {
+        out.skip = true;
+        out.skipReason = '计划区间贴着涨停价，无法跟买';
+        return out;
+      }
+      out.planHigh = cap;
+    }
+    if (out.planPrice != null && atLimitUp(out.planPrice, lim)) out.planPrice = null;
+  }
+  if (out.planLow != null && out.planHigh != null && out.planLow === out.planHigh) {
+    out.planPrice = out.planLow;
+  }
+  return out;
+}
+
 /** 小冰买点（可配置，等分时样本够了由 optimize_xiaobing_entry.js 写入最优）
  *  open：9:30 开盘价；delay：开盘后 N 分钟的价；pullback_avg：回踩分时均价即买 */
 function hitXiaobing(bars, cfg, openPx) {
@@ -175,17 +518,34 @@ async function main() {
 
   const ENG = loadEngines();
   let cycleRes = null;
+  let cycleHistory = [];
   try {
     const cy = await getJSON('/api/cycle');
     if (cy.ok && cy.data && ENG.CYCLE && ENG.CYCLE.judgeCycle) {
+      cycleHistory = cy.data.history || [];
       const on = cy.data.base || cy.data.today || null;
       if (on) cycleRes = ENG.CYCLE.judgeCycle(on, cy.data.history, { prevPhase: null, dataGap: cy.data.historyGap || cy.data.staleGap || null });
     }
   } catch (e) { /* 周期缺失不影响四套硬门槛，只影响周期女王 */ }
 
-  const { AUCTION, AO, ZZ, ZQ, LXS_ENG } = ENG;
+  const { AUCTION, AO, ZZ, ZQ, LXS_ENG, STYLE } = ENG;
   const result = AUCTION.build(data, { holdings: [] }, cycleRes);
   const { picks, ctx } = strategise(result, cycleRes);
+
+  /* 市场风格层（影子）：只记录，不直接改线上买点。
+   * 等实盘 20 笔确认后，再把 styleGate 从 shadow 切 enforce。 */
+  let style = null;
+  try {
+    style = STYLE.classify({
+      sentiment: result.sentiment || (data && data.sentiment) || {},
+      direction: result.direction || null,
+      cycle: cycleRes || null,
+      index: result.index || null,
+      breadth: result.breadth,
+      history: cycleHistory,
+      date: date
+    });
+  } catch (e) { style = null; }
   // 三人按各自教材从「当日全池」自己挑，不沿用我这边的筛后池
   const pool = (result && result.all && result.all.length) ? result.all : picks;
 
@@ -193,6 +553,8 @@ async function main() {
   try {
     (AO.build(result, { capital: 100000, maxOrders: 2 }).chosen || []).forEach(o => cands.push({
       strategy: 'xiaobing', code: o.code, name: o.name, stop: o.stop, pct: 20, basePct: 20,
+      lbc: o.lbc != null ? Number(o.lbc) : null,
+      orderLow: o.orderLow, orderHigh: o.orderHigh, aucPrice: o.aucPrice, buyMid: o.buyMid,
       mode: 'xb', planText: '9:30 后按小冰买点触发，T+1 次日收盘卖'
     }));
   } catch (e) { }
@@ -200,23 +562,30 @@ async function main() {
     const r = ZZ.pick(pool, ctx);
     (r.main ? [r.main] : []).concat(r.alts || []).forEach(v => cands.push({
       strategy: 'zhuangzhu', code: v.code, name: v.name, stop: numOf(v.plan && v.plan.stop),
+      planBuy: (v.plan && v.plan.buy) || null,
       pct: 30, basePct: 30, mode: 'range', planText: (v.plan && v.plan.stop) || ''
     }));
   } catch (e) { }
   try {
     const r = ZQ.pick(pool, ctx);
-    if (r.main) cands.push({
-      strategy: 'zqnvwang', code: r.main.code, name: r.main.name, stop: null,
-      pct: Number((r.main.plan && r.main.plan.positionPct) || 30), basePct: 30,
-      mode: 'open', planText: '领涨确认即买，示弱即走，D2 收盘卖'
-    });
+    if (r.main) {
+      // 周期女王：运化期试错，单只压到 2 成以内（教材「单只个股 7 成是极限」，探路阶段只给 2 成）
+      const zqPct = Math.min(20, Number((r.main.plan && r.main.plan.positionPct) || 30));
+      cands.push({
+        strategy: 'zqnvwang', code: r.main.code, name: r.main.name, stop: null,
+        planBuy: (r.main.plan && r.main.plan.buy) || null,
+        pct: zqPct, basePct: zqPct,
+        mode: 'range', planText: '领涨确认后回踩买（09:30–10:30），示弱即走，D2 收盘卖'
+      });
+    }
   } catch (e) { }
   try {
     const r = LXS_ENG.pick(pool, ctx);
     if (r.main) cands.push({
       strategy: 'lxs', code: r.main.code, name: r.main.name, stopPct: 4,
+      planBuy: (r.main.plan && r.main.plan.buy) || null,
       pct: Number((r.main.plan && r.main.plan.positionPct) || 30), basePct: 30,
-      mode: 'open', planText: '开盘价买，固定 4% 止损，次日开盘无条件走'
+      mode: 'lxs', planText: '龙行刺三买点：买一竞价弱转强 / 买三回封（首封不买）；固定 4% 止损，次日开盘走'
     });
   } catch (e) { }
 
@@ -238,9 +607,16 @@ async function main() {
   const sellDay = nextTradeDay(date);
   const sellDayTxt = sellDay.slice(4, 6) + '-' + sellDay.slice(6, 8);
 
-  // 候选批量报价（买入触发与后续结算共用）
+  // 跨日资金账本：现金 + 持仓都在这里，买卖都要落这笔账
+  const led = LED.load(ROOT);
+  if (!led.startDate) led.startDate = date;
+
+  // 候选 + 账本持仓一起报价（结算昨日持仓也要行情）
   let quotes = {};
-  const uniq = Array.from(new Set(cands.map(c => String(c.code)).filter(Boolean)));
+  const codeset = new Set(cands.map(c => String(c.code)).filter(Boolean));
+  Object.keys(led.accounts).forEach(k => (led.accounts[k].positions || [])
+    .forEach(p => p && p.code && codeset.add(String(p.code))));
+  const uniq = Array.from(codeset);
   if (uniq.length) {
     try {
       const q = await getJSON('/api/quotes?codes=' + uniq.join(','));
@@ -248,144 +624,339 @@ async function main() {
     } catch (e) { }
   }
 
+  // 先结算跨日持仓（释放出来的现金今天还能用），再考虑新单
+  const nowD = new Date();
+  const todayHm = Number(pad(nowD.getHours()) + pad(nowD.getMinutes()));
+  let settled = [];
+  try {
+    settled = settleLedger(led, quotes, date, todayHm);
+    // 再把「过了卖出日却还挂着」的老仓补平（收盘那段没跑到时的兜底），按卖出日收盘价
+    const cp = await ensureClosePrices(overduePairs(led, date));
+    const overdue = settleLedger(led, quotes, date, todayHm, { overdueOnly: true, closePrices: cp });
+    if (overdue.filter(x => x.closePrice).length) {
+      console.log('  补结算到期持仓 ' + overdue.filter(x => x.closePrice).length + ' 笔（按卖出日收盘价）');
+    }
+    const pend = overdue.filter(x => x.pendingClose);
+    if (pend.length) {
+      console.log('  暂缺卖出日收盘价，保持挂单 ' + pend.length + ' 笔：' +
+        pend.map(x => x.pendingClose).join(', '));
+    }
+    settled = settled.concat(overdue);
+  } catch (e) { console.error('结算持仓失败：' + e.message); }
+  settled.forEach(s => {
+    if (s.markedWeak) {
+      console.log('  标记弱势 ' + s.name + '（' + s.code + '）收盘破买入日低点，次日开盘走');
+    } else if (s.closePrice) {
+      console.log('  卖出 ' + s.name + '（' + s.code + '）@' + s.closePrice +
+        '  净' + (s.netPnl >= 0 ? '+' : '') + s.netPnl + ' 元 · ' + s.reason);
+    }
+  });
+
   for (const c of cands) {
     if (!c.code) continue;
     const x = quotes[String(c.code)] || {};
-    const preClose = Number(x.preClose) > 0 ? Number(x.preClose) : null;
+    const meta = pool.find(a => String(a.code) === String(c.code)) || {};
+    const preClose = Number(x.preClose) > 0 ? Number(x.preClose) : numOf(meta.preClose);
     const openPx = Number(x.open) > 0 ? Number(x.open) : null;
-    let trig = null;
-    if (c.strategy === 'xiaobing') {
-      trig = hitXiaobing(await minuteBars(c.code, date), XB_ENTRY, openPx);
-    } else if (c.mode === 'range') {
-      trig = hitZhuangzhu(await minuteBars(c.code, date), preClose, openPx);
-    } else if (openPx) {
-      trig = { t: '0930', px: round2(openPx) };
-    }
-    if (!trig || !trig.px) continue;
-
     const id = date + '|' + c.strategy + '|' + c.code;
-    const recTime = String(trig.t).slice(0, 2) + ':' + String(trig.t).slice(2, 4);
-    if (!byId[id]) {
-      byId[id] = {
+    const plan = planFor(c, x, pool, XB_ENTRY);
+
+    let r = byId[id];
+    // 一字板 / 计划价即涨停：不生成新计划；已有未成交计划标记跳过，避免页面上出现跟不进的买点
+    if (plan.skip) {
+      if (r && r.status !== 'closed' && r.status !== 'holding') {
+        r.status = 'skipped';
+        r.skipReason = plan.skipReason;
+        r.planNote = plan.skipReason + '（不参与）';
+        r.updatedAt = new Date().toISOString();
+      }
+      continue;
+    }
+    if (!r) {
+      r = byId[id] = {
         id: id, date: date, strategy: c.strategy, code: String(c.code), name: c.name || c.code,
-        buyPrice: round2(trig.px), qty: 0, positionPct: c.pct || 30, basePct: c.basePct || c.pct || 30, initial: 100000,
-        recTime: recTime, recTs: date + ' ' + recTime,
+        buyPrice: null, qty: 0, positionPct: c.pct || 30, basePct: c.basePct || c.pct || 30, initial: 100000,
+        recTime: null, recTs: null,
         planStop: c.stop != null ? Number(c.stop) : null,
         stopPct: c.stopPct != null ? Number(c.stopPct) : null,
         planSellDay: sellDayTxt, sellDate: sellDay,
         planText: c.planText || '',
-        status: 'holding', source: 'auto', buyMode: c.mode,
-        buyDate: date, buyDayLow: null, weakDate: null, closeReason: null,
+        planTime: plan.planTime, planLow: plan.planLow, planHigh: plan.planHigh,
+        planPrice: plan.planPrice, planNote: plan.planNote,
+        status: 'planned', source: 'auto', buyMode: c.mode,
+        lbc: c.lbc != null ? Number(c.lbc) : null,
+        lbc3Pass: c.lbc != null ? Number(c.lbc) >= 3 : null,
+        skipReason: null,
+        buyDate: null, buyDayLow: null, weakDate: null, closeReason: null,
         createdAt: new Date().toISOString(), updatedAt: null,
+        marketStyle: style ? style.state : null,
+        marketStyleLabel: style ? style.label : null,
+        marketStyleMode: style ? style.mode : null,
+        marketStyleAllow: style ? !!style.allowXiaobing : null,
+        marketStyleCap: style ? style.positionCap : null,
+        marketStyleMinMv: style ? style.minFloatMv : null,
+        marketStyleNote: style ? (style.reasons || []).join('；') : null,
+        marketStyleChange: style && style.change ? !!style.change.flag : null,
+        tempBandPass: style && style.tempBand ? !!style.tempBand.pass : null,
+        tempBandTier: style && style.tempBand ? (style.tempBand.tier || 'observe') : null,
+        tempBandVerified: style && style.tempBand ? !!style.tempBand.verified : null,
+        tempBandCaveat: style && style.tempBand ? (style.tempBand.caveat || '') : null,
+        tempBandLabel: style && style.tempBand ? style.tempBand.label : null,
+        tempBandReason: style && style.tempBand ? style.tempBand.reason : null,
         closePrice: null, closedAt: null, pnlPct: null, pnlAmount: null
       };
     } else {
-      const r = byId[id];
-      // 同日重跑：首触时间与价格固定，不随后续行情漂移
-      if (!r.recTime) { r.recTime = recTime; r.recTs = date + ' ' + recTime; }
-      if (r.buyPrice == null) r.buyPrice = round2(trig.px);
+      if (r.status === 'closed') continue;
+      // 同日重跑：把计划补全，但不覆盖已成交的时间与价格
+      if (!r.planTime) r.planTime = plan.planTime;
+      if (r.planLow == null) r.planLow = plan.planLow;
+      if (r.planHigh == null) r.planHigh = plan.planHigh;
+      if (r.planPrice == null) r.planPrice = plan.planPrice;
+      if (!r.planNote) r.planNote = plan.planNote;
       if (r.basePct == null) r.basePct = c.basePct || c.pct || 30;
       if (r.buyMode == null) r.buyMode = c.mode;
     }
+
+    if (style) {
+      r.marketStyle = style.state;
+      r.marketStyleLabel = style.label;
+      r.marketStyleMode = style.mode;
+      r.marketStyleAllow = !!style.allowXiaobing;
+      r.marketStyleCap = style.positionCap;
+      r.marketStyleMinMv = style.minFloatMv;
+      r.marketStyleNote = (style.reasons || []).join('；');
+      r.marketStyleChange = !!(style.change && style.change.flag);
+      r.lbc = c.lbc != null ? Number(c.lbc) : r.lbc;
+      r.lbc3Pass = c.lbc != null ? Number(c.lbc) >= 3 : r.lbc3Pass;
+      r.tempBandPass = style.tempBand ? !!style.tempBand.pass : null;
+      r.tempBandTier = style.tempBand ? (style.tempBand.tier || 'observe') : null;
+      r.tempBandVerified = style.tempBand ? !!style.tempBand.verified : null;
+      r.tempBandCaveat = style.tempBand ? (style.tempBand.caveat || '') : null;
+      r.tempBandLabel = style.tempBand ? style.tempBand.label : null;
+      r.tempBandReason = style.tempBand ? style.tempBand.reason : null;
+    }
+
+    let trig = null;
+    if (c.strategy === 'xiaobing' && style) {
+      const gate = STYLE.gateItem(meta, style);
+      r.styleGate = !!gate.pass;
+      r.styleGateReason = gate.reason || '';
+    }
+    const pxNow = Number(x.price) > 0 ? Number(x.price) : null;
+    if (c.strategy === 'xiaobing') {
+      const mode = (XB_ENTRY && XB_ENTRY.mode) || 'open';
+      if (todayHm > CUTOFF_HM) {
+        // 教材「10:30 后不开新仓」对小冰同样生效（用户 2026-12-12 确认）
+        // 这里不置 trig，后面统一的「超过 10:30 未触发 → 计划作废」会处理状态
+      } else if (mode === 'pullback_avg') {
+        const t = hitXiaobing(await minuteBars(c.code, date), XB_ENTRY, openPx);
+        if (t && t.px && pxNow) trig = { px: pxNow };
+      } else if (mode === 'delay') {
+        if (todayHm >= 930 + Number(XB_ENTRY.delayMin || 5) && pxNow) trig = { px: pxNow };
+      } else if (todayHm >= 930 && pxNow) {
+        trig = { px: pxNow };
+      }
+      if (trig) {
+        // 小冰的下单区间（高开 3%~5%）没过就等，出了区间就不追
+        const okPx = inPlanRange(plan, trig.px);
+        trig = okPx ? { px: okPx } : null;
+      }
+    } else if (c.strategy === 'lxs' && plan.lxsMode === 'refill') {
+      // 龙行刺买三·回封：用 1 分钟 K 判「封 → 开 → 再封」，成交价＝涨停价，成交时刻＝回封那一分钟
+      if (todayHm <= CUTOFF_HM) {
+        const bars = await minuteBars(c.code, date);
+        const hit = POLICY.refillHit(bars, plan.limitUp, '1030');
+        if (hit && Number(hit.t) <= todayHm) {
+          trig = { px: hit.px, at: hit.t, filled: true, firstSeal: hit.firstSeal };
+        }
+      }
+    } else if (todayHm >= 930 && todayHm <= CUTOFF_HM) {
+      // 庄主/周期女王/龙行刺竞价档：现价落进本人计划区间才确认，不再一律 9:30 开盘价
+      const okPx = inPlanRange(plan, pxNow);
+      if (okPx) trig = { px: okPx };
+    }
+
+    // 教材时间闸门：10:30 后没触发的计划一律作废，不留「下午再买」的口子
+    if (!trig && todayHm > CUTOFF_HM && r.status === 'planned') {
+      r.status = 'skipped';
+      r.skipReason = '超过 10:30 未触发，今日不再开新仓（教材：10:30 后不开新仓）';
+      r.planNote = r.skipReason;
+      r.updatedAt = new Date().toISOString();
+      continue;
+    }
+    if (!trig || !trig.px) continue;
+
+    // 触发那一刻就在涨停价：不买。回封档例外（它本来就是以涨停价成交）
+    if (atLimitUp(trig.px, plan.limitUp) && !trig.filled) {
+      const terminal = c.strategy !== 'xiaobing' || ((XB_ENTRY && XB_ENTRY.mode) || 'open') === 'open';
+      r.skipReason = '触发价即涨停，无法跟买';
+      if (terminal) {
+        r.status = 'skipped';
+        r.planNote = '涨停价无法跟买，已跳过（不参与）';
+      }
+      r.updatedAt = new Date().toISOString();
+      continue;
+    }
+
+    // 确认时刻取真实的当前时刻（含秒），成交价取这一刻的现价快照
+    const buyTs = date + ' ' + hms(nowD);
+    r.status = 'holding';
+    if (r.buyPrice == null) r.buyPrice = round2(trig.px);
+    if (!r.recTime) {
+      if (trig.at) {
+        // 回封成交：时刻取回封那一分钟，不是程序跑到的那一分钟
+        r.recTime = String(trig.at).slice(0, 2) + ':' + String(trig.at).slice(2, 4);
+        r.recTs = date + ' ' + r.recTime + ':00';
+        r.recSec = r.recTime + ':00';
+        r.priceSource = 'minute-refill';
+        r.firstSeal = trig.firstSeal || null;
+      } else {
+        r.recTime = hms(nowD).slice(0, 5);
+        r.recTs = buyTs;
+        r.recSec = hms(nowD);
+        r.priceSource = 'live-snapshot';
+      }
+    }
+    if (!r.buyDate) r.buyDate = date;
   }
 
-  const active = Object.keys(byId).map(k => byId[k]).filter(r => r.status !== 'closed');
+  const active = Object.keys(byId).map(k => byId[k])
+    .filter(r => r.status !== 'closed' && r.status !== 'planned');
+
+  // ── v2.3.0：给当日候选池全量落 1 分钟 K（data/live/minute/<date>/<code>.json）──
+  // 目的：攒「首封时刻」的真样本。日 K 判不出 10:30 前封板，只有分钟数据能判；
+  // 之前只有 pullback/回封分支才会顺手取几分钟，样本几乎为零。这里统一落盘，一天几只、成本很低。
+  // 失败不影响主流程（取不到就跳过，明天再取）。
+  try {
+    const minuteCodes = Array.from(new Set(active.map(r => String(r.code)).filter(Boolean)));
+    for (const mc of minuteCodes) {
+      try { await minuteBars(mc, date); } catch (e) { }
+    }
+    if (minuteCodes.length) console.log('  分钟K入库 ' + minuteCodes.length + ' 只（' + date + '）');
+  } catch (e) { }
 
   const today = new Date();
   const todayYmd = '' + today.getFullYear() + pad(today.getMonth() + 1) + pad(today.getDate());
-  const todayHm = Number(pad(today.getHours()) + pad(today.getMinutes()));
 
-  // 当日最低价（止损依据）与同战法仓位平均分
+  // ---- 建仓：按「当前权益 × 本人仓位」分给今天计划里的几只，现金不够就少买/不做 ----
   if (active.length) {
     const need = Array.from(new Set(active.map(r => String(r.code))));
     try {
       const q = await getJSON('/api/quotes?codes=' + need.join(','));
       if (q.ok && q.data) quotes = Object.assign(quotes, q.data);
     } catch (e) { }
+
     const groups = {};
     active.forEach(r => { (groups[r.strategy] = groups[r.strategy] || []).push(r); });
     Object.keys(groups).forEach(k => {
+      const acct = led.accounts[k];
+      if (!acct) return;
       const list = groups[k];
       const base = Number(list[0].basePct || list[0].positionPct || 30);
       const n = list.length || 1;
+      const eq = LED.equityOf(acct, null).equity;   // 现金 + 持仓成本，亏了就自然变小
       list.forEach(r => {
         const x = quotes[r.code] || {};
         const lowPx = Number(x.low) > 0 ? Number(x.low) : null;
         if (!r.buyDate) r.buyDate = date;
         if (lowPx && (r.buyDayLow == null || lowPx < r.buyDayLow)) r.buyDayLow = lowPx;
-        if (r.buyPrice && (!r.sized || r.positionPct !== +(base / n).toFixed(2))) {
-          // 每人 10 万本金，按战法仓位平均分给当天触发的几只（最小 1 手）
-          r.positionPct = +(base / n).toFixed(2);
-          r.qty = Math.max(100, Math.floor((Number(r.initial || 100000) * (base / n) / 100) / r.buyPrice / 100) * 100);
-          r.amount = +(r.qty * r.buyPrice).toFixed(2);
-          r.sized = true;
-        }
         if (r.strategy === 'lxs' && r.stopPct != null && r.buyPrice) r.planStop = +(r.buyPrice * (1 - r.stopPct / 100)).toFixed(2);
+        if (!r.buyPrice || r.ledgerDone) return;
+
+        const budget = Math.min(eq * (base / n) / 100, acct.cash);
+        let qty = LED.qtyForBudget(budget, r.buyPrice, led.feeModel);
+        const maxQ = LED.affordableQty(acct.cash, r.buyPrice, led.feeModel);
+        if (qty > maxQ) qty = maxQ;
+        if (qty < 100) {
+          r.status = 'skipped';
+          r.skipReason = '资金不足，买不起 1 手';
+          r.planNote = '资金不足（现金 ' + acct.cash.toFixed(0) + ' 元），今日不做';
+          r.buyPrice = null; r.recTime = null; r.recTs = null; r.recSec = null;
+          r.skippedAt = new Date().toISOString();
+          return;
+        }
+        const pos = {
+          id: r.id, strategy: k, code: r.code, name: r.name,
+          buyDate: r.buyDate || date, buyTs: r.recTs, buyPrice: r.buyPrice, qty: qty,
+          planStop: r.planStop, stopPct: r.stopPct, sellDate: r.sellDate,
+          sourceDate: r.date || date,
+          buyDayLow: r.buyDayLow != null ? r.buyDayLow : r.buyPrice,
+          weakDate: null, planText: r.planText || ''
+        };
+        const res = LED.openPosition(led, k, pos);
+        if (!res.ok) {
+          r.status = 'skipped';
+          r.skipReason = '资金不足，买不起 1 手';
+          r.buyPrice = null; r.recTs = null; r.recSec = null;
+          return;
+        }
+        r.qty = qty; r.amount = res.amount; r.buyFee = res.fee;
+        r.positionPct = eq > 0 ? +(res.amount / eq * 100).toFixed(2) : null;
+        r.cashAfter = led.accounts[k].cash;
+        r.sized = true; r.ledgerDone = true;
+        console.log('  买入 ' + r.name + '（' + r.code + '）' + r.recSec + ' @' + r.buyPrice +
+          ' ×' + qty + '股 费用' + res.fee + ' 余现金' + led.accounts[k].cash);
       });
     });
   }
 
-  function closeRec(r, px, why) {
-    r.status = 'closed';
-    r.closePrice = px;
-    r.closeReason = why;
-    r.closedAt = new Date().toISOString();
-    if (r.buyPrice) r.pnlPct = +(((px / r.buyPrice) - 1) * 100).toFixed(2);
-    if (r.buyPrice && r.qty) r.pnlAmount = +((px - r.buyPrice) * r.qty).toFixed(2);
-  }
-
-  // 卖出：各按本人教材，盘中实时触发（服务端每 20~180 秒跑一次）
-  active.forEach(r => {
-    if (!r.buyPrice) return;
-    const x = quotes[r.code] || {};
-    const price = Number(x.price) > 0 ? Number(x.price) : null;
-    const openPx = Number(x.open) > 0 ? Number(x.open) : null;
-    const isLaterDay = r.buyDate && todayYmd > r.buyDate;
-
-    if (r.strategy === 'lxs') {
-      if (r.planStop && price && price <= r.planStop + 1e-6) {
-        closeRec(r, price, '盘中触及 4% 止损（固定止损，不扛单）');
-      } else if (r.sellDate && todayYmd >= r.sellDate && openPx && todayHm >= 930) {
-        closeRec(r, openPx, '次日开盘无条件走');
-      }
-      return;
-    }
-
-    if (r.strategy === 'zqnvwang') {
-      if (r.buyDayLow && price && isLaterDay && price < r.buyDayLow) {
-        closeRec(r, price, '跌破买入日最低价，示弱即走');
-      } else if (r.sellDate && todayYmd >= r.sellDate && todayHm >= 1500 && price) {
-        closeRec(r, price, 'D2 收盘卖');
-      }
-      return;
-    }
-
-    if (r.strategy === 'zhuangzhu') {
-      if (r.weakDate) {
-        if (todayYmd > r.weakDate && openPx && todayHm >= 930) closeRec(r, openPx, '收盘确认破买入日最低价，次日开盘走');
-        return;
-      }
-      if (isLaterDay && todayHm >= 1500 && price) {
-        if (r.buyDayLow && price < r.buyDayLow) {
-          r.weakDate = todayYmd;
-          r.closeReason = '收盘确认破买入日最低价（待次日开盘走）';
-        } else if (r.sellDate && todayYmd >= r.sellDate) {
-          closeRec(r, price, 'D2 收盘卖');
-        }
-      }
-      return;
-    }
-
-    // 小冰：D2 收盘结算
-    if (r.sellDate && todayYmd >= r.sellDate && todayHm >= 1500 && price) {
-      closeRec(r, price, 'D2 收盘卖');
-    }
-  });
+  // 卖出统一在上面 settleLedger 里做：跨日持仓和当天新仓走同一套本人教材规则，
+  // 这里不再重复判断，避免同一条记录被卖两次。
 
   store.records = Object.keys(byId).map(k => byId[k]);
   store.updatedAt = new Date().toISOString();
   fs.writeFileSync(file, JSON.stringify(store, null, 1), 'utf8');
+  LED.save(ROOT, led);
   console.log('auto-track ' + date + ' records=' + store.records.length + ' active=' + store.records.filter(r => r.status !== 'closed').length);
 }
 
-main().catch(e => { console.error('auto-track failed: ' + e.message); process.exitCode = 1; });
+/**
+ * 只结算通道（15:00 收盘窗口专用）
+ * ------------------------------------------------------------
+ * 四套教材的卖点大多是「D2 收盘卖」，只有在 15:00 之后判才成立。
+ * 早盘那次运行里的 hm 是 9xx，永远进不了 1500 分支，于是仓位一直挂着、
+ * 现金被吃干净。这里单独开一条只读持仓、只做结算的通道，供 15:00 调度调用。
+ */
+async function settleOnly() {
+  const now = new Date();
+  const p2 = n => (n < 10 ? '0' : '') + n;
+  const date = '' + now.getFullYear() + p2(now.getMonth() + 1) + p2(now.getDate());
+  const led = LED.load(ROOT);
+  const codeset = new Set();
+  Object.keys(led.accounts).forEach(k => (led.accounts[k].positions || [])
+    .forEach(p => p && p.code && codeset.add(String(p.code))));
+  if (!codeset.size) { console.log('settle-only ' + date + '：无持仓，跳过'); return; }
+  let quotes = {};
+  try {
+    const q = await getJSON('/api/quotes?codes=' + Array.from(codeset).join(','));
+    if (q.ok && q.data) quotes = q.data;
+  } catch (e) { }
+  // ① 先补「已经过了卖出日还挂着」的：一律按卖出日收盘价（查缓存/本地日线），拿不到就继续挂
+  const cp = await ensureClosePrices(overduePairs(led, date));
+  const overdueOut = settleLedger(led, quotes, date, 1501, { overdueOnly: true, closePrices: cp });
+  // ② 再走正常通道：只处理"今天正好是卖出日"的，按当日现价（15:00 后的真收盘）
+  const todayOut = settleLedger(led, quotes, date, 1501, { sameDayOnly: true });
+  const out = overdueOut.concat(todayOut);
+  out.forEach(s => {
+    if (s.markedWeak) console.log('  标记弱势 ' + s.name + '（' + s.code + '）');
+    else if (s.pendingClose) console.log('  暂缺卖出日收盘价，保持挂单 ' + s.name + '（' + s.code + '）' + s.pendingClose);
+    else if (s.closePrice) console.log('  卖出 ' + s.name + '（' + s.code + '）@' + s.closePrice +
+      ' 净' + (s.netPnl >= 0 ? '+' : '') + s.netPnl + ' · ' + s.reason);
+  });
+  LED.save(ROOT, led);
+  const n = out.filter(x => x.closePrice).length;
+  const left = Object.keys(led.accounts).reduce((s, k) => s + (led.accounts[k].positions || []).length, 0);
+  const pending = out.filter(x => x.pendingClose).length;
+  console.log('settle-only ' + date + ' 平仓=' + n + ' 剩余持仓=' + left +
+    (pending ? '（其中暂缺收盘价 ' + pending + ' 笔）' : ''));
+}
+
+if (require.main === module) {
+  if (process.argv.includes('--settle-only')) {
+    settleOnly().catch(e => { console.error('settle-only failed: ' + e.message); process.exitCode = 1; });
+  } else {
+    main().catch(e => { console.error('auto-track failed: ' + e.message); process.exitCode = 1; });
+  }
+}
+
+module.exports = { settleLedger, settleOnly, ensureClosePrices, overduePairs };
