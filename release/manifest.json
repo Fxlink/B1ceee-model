@@ -1,9 +1,9 @@
 {
   "product": "小冰模型",
-  "version": "2.3.11",
-  "package": "xiaobing-v2.3.11.zip",
-  "package_sha256": "9483871241ecbf5c5ef2acbe78b083657ed4ca04a20363c38109f5f02ce9554f",
-  "built_at": "2026-12-12T14:46:19",
+  "version": "2.3.12",
+  "package": "xiaobing-v2.3.12.zip",
+  "package_sha256": "c88e00caf439e6544fb5841963a822473c952ff1b56d20fec8e6f285cfa661fe",
+  "built_at": "2026-12-12T15:17:36",
   "file_count": 658,
   "files": {
     ".github/workflows/release.yml": {
@@ -16,7 +16,7 @@
     },
     "VERSION": {
       "size": 6,
-      "sha256": "3e0f12498f0ce9059517a793d3ff8d9f3c2a479ab47f0e83abcddca4ff3a051b"
+      "sha256": "289a6a0f8df8696a0c37c065596af457e1ce7f12939c1ab0c17d8b2894be3196"
     },
     "compact.html": {
       "size": 2497,
@@ -27,8 +27,8 @@
       "sha256": "31376ee47d0d1d97c796344356ea41f0af0655e12d18c4a0583d14d2a3af83ab"
     },
     "css/style.css": {
-      "size": 167326,
-      "sha256": "8b236e1a2fff2cbcc2629130437c12941803b3db19b465e8b7315beae56de13e"
+      "size": 167603,
+      "sha256": "88bc1ebb71de2faa32ae6acb9da2387968c7ffde597313d1d07561bb64e05fde"
     },
     "data/_601188_kline.json": {
       "size": 12208,
@@ -1443,12 +1443,12 @@
       "sha256": "89087fd6e29f83e5898c5dbdd2fa36d76a8934c075aa84c1c6fecac589888976"
     },
     "index.html": {
-      "size": 25312,
-      "sha256": "4161b1b9af5232cad018e371924b12927ac6a7dbc3ae90a427aa780efa357945"
+      "size": 25342,
+      "sha256": "111cc981edf653e797161ba66cb4adf2953cf3407b0bff9981e85164d98952f5"
     },
     "js/app.js": {
-      "size": 301680,
-      "sha256": "068f213d65d186382fa6cc7f0773d8640fc5156318d0e8a71f668e38e5ed098b"
+      "size": 304588,
+      "sha256": "71fa6036158dd23ba84b176f15a77f9ddb56b1bdd9f1e1887250113635446697"
     },
     "js/auction.js": {
       "size": 59341,
@@ -2215,8 +2215,8 @@
       "sha256": "f5bd45b5547f5f31ad1f48e0ca9913b1e620dd834799c6a2a52ab485d694ff0d"
     },
     "文档/CHANGELOG.md": {
-      "size": 142777,
-      "sha256": "905ce44d5724cd73071233c1b4a391c5175079bd910d2386109809f5c6c3bdc9"
+      "size": 144253,
+      "sha256": "e32a2ec29379e106993d669f68e6d57aa7cb846f7f6f632734bf326e99930b9e"
     },
     "文档/PostgreSQL迁移说明.md": {
       "size": 6459,
