@@ -1,0 +1,7 @@
+# 保证 Windows 脚本在任何机器 checkout 出来都是 CRLF 行尾。
+# 2026-12-12 踩坑：GitHub Actions 在 Ubuntu 上打包，bat 变成 LF，
+# 落到 Windows 上 cmd 整个文件都认不出（满屏乱码 + 不是内部或外部命令）。
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+*.vbs   text eol=crlf
+*.ps1   text eol=crlf

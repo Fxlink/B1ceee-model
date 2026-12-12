@@ -2,6 +2,18 @@
 
 版本号规则：`主版本.次版本.修订号`。改功能升次版本，修 bug 升修订号，改数据结构升主版本。
 
+## v2.3.16 · 2026-12-12
+**主题：修「在线更新后 bat 全废」——包内脚本强制 CRLF + GBK，编码问题从根上封死**
+
+- 现象（服务器实拍）：双击 `一键更新-在线.bat` 后窗口满屏乱码，每行都报「不是内部或外部命令」，连更新器自己都起不来。
+- 根因：发布包在 **GitHub Actions 的 Ubuntu** 上构建，`git checkout` 出来是 **LF 行尾**；cmd 需要 CRLF，纯 LF 的 bat 会被当成一整行，中文行全被当命令执行。仓库里另有 8 个脚本本身就是 LF（`一键部署/一键卸载/安装服务器服务/卸载服务器服务/启动实盘采集/pg_install/backup_pg/migrate_pg`），外加 `pg_install.bat` 是 UTF-8 而其余是 GBK，两个问题叠加。
+- 修法（三道闸，与在哪台机器打包无关）：
+  · `deploy.py` 新增 `zip_add_script_safe`：打包时把 `.bat/.cmd/.vbs` 无条件规范成 CRLF（只改行尾，不动编码）；
+  · `deploy.py` 解压 staging 时再兜一次 CRLF 规范化——旧包/坏包装上去也会被就地治好；
+  · 新增 `.gitattributes`：`*.bat/*.cmd/*.vbs/*.ps1` 全部 `text eol=crlf`，任何机器 checkout 都是 CRLF。
+- 编码统一：`工具\数据库\pg_install.bat` 由 UTF-8 转 GBK（唯一漏网的）；`部署\防火墙放行.ps1` 补 UTF-8 BOM（WinPS 5.1 无 BOM 会乱码）；全仓 `.bat/.cmd/.vbs` 行尾统一 CRLF 后复核，已无 UTF-8 脚本残留。
+- 验证：上下载包逐字节检查——`一键更新-在线.bat` CRLF 76 行、0 个裸 LF；`_crlf_bytes` 单测通过。
+
 ## v2.3.15 · 2026-12-12
 **主题：升级时自动清掉已下线的旧脚本；补 3 笔历史 T+0 的 T+1 回补工具**
 

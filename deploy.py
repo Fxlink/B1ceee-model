@@ -63,6 +63,9 @@ PROTECTED_EXT = {'.log', '.pyc', '.tmp', '.downloading', '.p.downloading'}
 # .py/.js 等代码与运行期文件不替用户删，避免误删本地开发脚本或未跟踪的运行期脚本。
 CLEANABLE_EXT = {'.bat', '.cmd', '.vbs', '.ps1'}
 
+# 这几类脚本在 cmd 下必须 CRLF 行尾，否则整文件被当成一行、满屏「不是内部或外部命令」
+SCRIPT_CRLF_EXTS = {'.bat', '.cmd', '.vbs'}
+
 # 只在「名单内」才删：这些都是历史上已经下线、git 里也已删除的脚本。
 # 采用白名单而不是「新包没有就删」，是为了绝不误删用户自己在服务器目录里放的脚本；
 # 之后再有脚本下线，把它的相对路径补到这里即可（路径用 / 分隔）。
@@ -250,6 +253,27 @@ def build_manifest(version, files, package_name, package_sha256):
     }
 
 
+def _crlf_bytes(data):
+    """把脚本字节统一成 CRLF 行尾（不动编码：GBK 仍是 GBK）。"""
+    data = data.replace(b'\r\n', b'\n').replace(b'\r', b'\n')
+    return data.replace(b'\n', b'\r\n')
+
+
+def zip_add_script_safe(z, rel, full):
+    """写包内条目：.bat/.cmd/.vbs 强制 CRLF，其余原样。
+
+    背景（2026-12-12 踩坑）：发布包在 GitHub Actions 的 Ubuntu 上构建时，
+    git checkout 出来的是 LF 行尾，打出来的 bat 在 Windows cmd 下一行都认不出，
+    表现为满屏乱码 +「不是内部或外部命令」，连「一键更新」自己都跑不起来。
+    所以打包时无条件把这三类脚本规范成 CRLF，与在哪台机器构建无关。
+    """
+    if os.path.splitext(rel)[1].lower() in SCRIPT_CRLF_EXTS:
+        with open(full, 'rb') as f:
+            z.writestr('xiaobing/' + rel, _crlf_bytes(f.read()))
+    else:
+        z.write(full, 'xiaobing/' + rel)
+
+
 def cmd_build(args):
     root = root_dir()
     version = args.version or read_version(root)
@@ -281,7 +305,7 @@ def cmd_build(args):
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
             for rel, full in seed_payload:
-                z.write(full, 'xiaobing/' + rel)
+                zip_add_script_safe(z, rel, full)
         # 计算种子包自身 SHA256 并写入 PACKAGE.sha256（与主包一致，保证 verify_extracted 通过）
         seed_sha = hashlib.sha256(buf.getvalue()).hexdigest()
         with zipfile.ZipFile(buf, 'a') as z:
@@ -292,7 +316,7 @@ def cmd_build(args):
     tmp = package_path + '.tmp'
     with zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for rel, full in files:
-            z.write(full, 'xiaobing/' + rel)
+            zip_add_script_safe(z, rel, full)
         # 注入离线兜底包到 xiaobing/deploy_in/，供断网时一键离线部署
         if seed_bytes:
             z.writestr(f'xiaobing/deploy_in/{package_name}', seed_bytes)
@@ -774,6 +798,14 @@ def cmd_deploy(args):
                 os.makedirs(os.path.dirname(target), exist_ok=True)
                 with z.open(n) as src, open(target, 'wb') as dst:
                     shutil.copyfileobj(src, dst)
+                # 兜底：旧包可能是 Linux 打的 LF 行尾，落到 Windows 上 bat 会整文件失效
+                if os.path.splitext(rel)[1].lower() in SCRIPT_CRLF_EXTS:
+                    with open(target, 'rb') as f:
+                        raw = f.read()
+                    fixed = _crlf_bytes(raw)
+                    if fixed != raw:
+                        with open(target, 'wb') as f:
+                            f.write(fixed)
     except (zipfile.BadZipFile, OSError) as e:
         print('[!] 解压失败：' + str(e))
         shutil.rmtree(staging, ignore_errors=True)
