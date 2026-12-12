@@ -2,8 +2,8 @@
   "product": "小冰模型",
   "version": "2.3.9",
   "package": "xiaobing-v2.3.9.zip",
-  "package_sha256": "b8821a58238aa1507a5f5c2b871e797c5752d5bac7fd80f556641bce833f0516",
-  "built_at": "2026-12-12T14:28:56",
+  "package_sha256": "71607870b5f6c896432de38def2a03007749d9d23dd60b57d2ee63e86bac217e",
+  "built_at": "2026-12-12T14:29:35",
   "file_count": 658,
   "files": {
     ".github/workflows/release.yml": {
@@ -2631,8 +2631,8 @@
       "sha256": "e2498ed771661aadd2406ce0bc08c7afcf7c90118ef86713c1e6b3c84302b6eb"
     },
     "部署/结算积压卖单.bat": {
-      "size": 915,
-      "sha256": "38e85293eaf3feeeb4d500435c1db7a7871c7f7953137c28d565e4fb7c27c18e"
+      "size": 904,
+      "sha256": "f3745d234461af109cc23c21126ec5355b595a4dcbb5f053a4ab8df1c0ea53f8"
     },
     "部署/防火墙放行.ps1": {
       "size": 1455,
