@@ -2203,13 +2203,37 @@ body.float-mode{font-size:12px;min-width:520px;min-height:420px}
 .strat-lockbar.ok { background: #ecfdf3; color: #067647; border: 1px solid #abefc6; }
 .strat-lockbar.warn { background: #fffaeb; color: #b54708; border: 1px solid #fedf89; }
 
+/* 休市/竞价未出：顶部说清今天不出推荐，名单折叠成上一交易日复盘 */
+.strat-offbar { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; padding:9px 12px; margin-bottom:8px;
+  border-radius:8px; background:#f4f5f7; border:1px solid #dfe3ea; color:#344054; font-size:12.5px; }
+.strat-offbar b { font-size:13.5px; color:#1f2937; }
+.strat-offbar em { font-style:normal; color:#667085; font-size:12px; }
+.strat-review { border:1px dashed #cfd6e2; border-radius:9px; padding:4px 10px 8px; background:#fafbfd; }
+.strat-review > summary { cursor:pointer; font-size:12.5px; color:#475467; padding:6px 2px; }
+.strat-review[open] > summary { border-bottom:1px solid #e6eaf2; margin-bottom:8px; }
+
 .track-sub { font-size: 12px; color: #7b8794; margin: -2px 0 8px; }
+/* 四人四本账：每人一张卡（v2.3.10） */
+.tp-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.tp-card { border: 1px solid #e8ecf3; border-radius: 9px; background: #fcfdff; overflow: hidden; }
+.tp-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 8px 12px; background: #f6f8fc; border-bottom: 1px solid #edf1f7; }
+.tp-head > b { font-size: 14px; color: #1f2a37; }
+.tp-buy { font-size: 11.5px; color: #8a93a6; }
+.tp-num { font-size: 11.5px; color: #7b8794; margin-left: auto; }
+.tp-num + .tp-num { margin-left: 0; }
+.tp-num b { color: #1f2a37; font-size: 12.5px; margin-left: 3px; }
+.tp-card .track-table { padding: 0 12px 4px; }
+.tp-card .track-table th { padding-top: 7px; }
+.tp-table td:nth-child(9) { max-width: 300px; }
+.tp-new { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 4px; background: #eef4ff; color: #1f6feb; border: 1px solid #cfe0ff; font-size: 10.5px; vertical-align: 1px; }
+tr.tp-new-row td { background: #f7fbff; }
 .track-res { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: #fff1f0; color: #c4320a; border: 1px solid #ffd8bf; font-size: 11px; }
 .track-hist { margin-top: 10px; }
 .track-hist summary { cursor: pointer; font-size: 12px; color: #7b8794; }
 .track-err { color: #c62828; margin-left: 8px; }
 
 /* ===== 小冰实盘 · 四个人的账户（四页签） ===== */
+.fa-warn{margin:10px 12px 0;padding:9px 12px;border:1px solid #f0d9a8;background:#fffaf0;color:#8a5a00;border-radius:9px;font-size:12.5px;line-height:1.6}
 .fa-box{margin:0 0 14px;border:1px solid #e3e7f0;border-radius:12px;background:#fff;overflow:hidden;box-shadow:0 2px 10px rgba(20,30,60,.05)}
 .fa-head{padding:12px 16px;border-bottom:1px solid #edf0f6;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
 .fa-head b{font-size:15px;color:#1b2333}
@@ -2221,6 +2245,19 @@ body.float-mode{font-size:12px;min-width:520px;min-height:420px}
 .fa-tab em{font-size:12px;font-style:normal;margin-left:auto}
 .fa-tab small{font-size:11px;color:#8a93a6}
 .fa-body{padding:14px 16px}
+.fa-plan{margin:0 0 14px;border:1px solid #edf0f6;border-radius:10px;overflow:hidden}
+.fa-plan .fa-head{padding:9px 12px}
+.fa-plan .fa-head b{font-size:14px}
+.fa-style{margin:0 0 12px;padding:10px 12px;border:1px solid #e3e7f0;border-left:4px solid #94a3b8;border-radius:8px;background:#f8fafc}
+.fa-style.up{border-left-color:#d4380d;background:#fff7f3}
+.fa-style.dn{border-left-color:#0a8f4e;background:#f3fbf6}
+.fa-style-top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:4px}
+.fa-style-top b{font-size:13px;color:#1b2333}
+.fa-style-top em{font-size:11px;color:#7b8499;font-style:normal}
+.fa-style small{font-size:11px;color:#7b8499;line-height:1.5}
+.fa-temp{display:block;margin-top:2px}
+.fa-temp.ok{color:#0a8f4e}
+.fa-temp.no{color:#b45309}
 .fa-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:1px;background:#edf0f6;border:1px solid #edf0f6;border-radius:8px;overflow:hidden;margin-bottom:12px}
 .fa-stat{background:#fff;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
 .fa-stat span{font-size:11px;color:#7b8499}
@@ -2259,3 +2296,44 @@ body.float-mode{font-size:12px;min-width:520px;min-height:420px}
 .tw-rate { margin-left: 10px; color: #b8860b; font-weight: 600; }
 .tw-act { margin-top: 6px; padding: 6px 8px; background: #fff6d9; border-left: 3px solid #e2b93b; font-size: 12px; color: #6b4e00; }
 .tw-rank { margin-top: 5px; font-size: 11px; color: #9a8b5e; }
+
+/* ===== 早盘三段式 · 评级闸门（v2.2 / auction 3.4.0）=====
+   ① 可挂单 S：深红可执行  ② 只看不做 A：灰  ③ 今日回避 B/C/D：折叠一行 */
+.av-triage{background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 16px;margin-bottom:12px;border-left:4px solid #8c1d13}
+.av-triage.av-t-empty{border-left-color:#9aa4b2}
+.av-triage .avt-line{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:15px;font-weight:600;color:var(--text)}
+.av-triage .avt-line em{font-style:normal;color:#8c1d13}
+.av-triage .avt-line em.zero{color:#9aa4b2}
+.av-triage .avt-sub{margin-top:6px;font-size:11.5px;color:var(--muted);line-height:1.7}
+.avt-chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;border-radius:5px;padding:3px 9px;background:#f4f6f8;color:#5b6b82}
+.avt-chip.exec{background:#fbe9e6;color:#8c1d13}
+.avt-chip.watch{background:#eef1f5;color:#6b7788}
+.avt-chip.block{background:#f6f7f9;color:#9aa4b2}
+.avt-chip small{font-size:11px;opacity:.8;font-weight:400}
+.avt-clock{margin-left:auto;font-size:12px;font-weight:500;color:#b8730a;background:var(--warn-bg);border-radius:5px;padding:3px 9px}
+
+.section-head.ag-sec-exec h3::before,.section-head.ag-sec-watch h3::before{content:"";display:inline-block;width:4px;height:14px;border-radius:2px;margin-right:8px;vertical-align:-2px}
+.section-head.ag-sec-exec h3::before{background:#8c1d13}
+.section-head.ag-sec-watch h3::before{background:#9aa4b2}
+
+.auction-watch{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}
+.aw-row{display:grid;grid-template-columns:1.5fr 92px 78px 56px 1fr 108px;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-left:3px solid #c3cad5;border-radius:8px;padding:9px 14px;font-size:12.5px;color:#5b6b82}
+.aw-name b{color:#1f2733;font-size:13px}
+.aw-name .code{color:var(--muted);font-size:11px;margin-left:6px}
+.aw-px{font-weight:600}
+.aw-score{font-weight:700;color:#6b7788}
+.aw-why{color:#87909e;font-size:11.5px;line-height:1.6}
+.aw-tag{text-align:center;font-size:11px;border-radius:4px;padding:2px 6px;background:#eef1f5;color:#6b7788}
+.aw-empty{background:var(--panel);border-radius:var(--radius);padding:14px 16px;color:var(--muted);font-size:12px;box-shadow:var(--shadow)}
+
+.auction-blockfold{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:6px}
+.auction-blockfold>summary{cursor:pointer;padding:12px 16px;font-size:13px;font-weight:600;color:#87909e;list-style:none;user-select:none}
+.auction-blockfold>summary::-webkit-details-marker{display:none}
+.auction-blockfold>summary::before{content:"▸ ";color:#b3bbc6}
+.auction-blockfold[open]>summary::before{content:"▾ "}
+.auction-blockfold>summary small{font-weight:400;color:#a3abb7;margin-left:8px}
+.auction-blockfold .auction-drops{padding:0 12px 12px}
+@media(max-width:1200px){.aw-row{grid-template-columns:1fr 80px 70px;row-gap:6px}.aw-why,.aw-tag{grid-column:1/-1}}
+
+.aw-item{display:flex;flex-direction:column;gap:3px}
+.aw-next{font-size:11px;color:#a3abb7;padding:0 2px 2px 15px}

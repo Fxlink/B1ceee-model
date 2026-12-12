@@ -13,8 +13,11 @@ echo   ver  : %V%
 echo ============================================
 echo.
 
-if not "%V%"=="2.3.9" (
-  echo   [!] This build is %V%, but close-price settlement needs 2.3.9.
+rem Ability check instead of version check: only builds whose settle code
+rem understands sameDayOnly/closePrices settle at the sell-date close price.
+findstr /C:"sameDayOnly" "server\auto_track_once.js" >nul 2>nul
+if errorlevel 1 (
+  echo   [!] This build ^(%V%^) still settles at TODAY price, not sell-date close.
   echo       Run the one-click update in the app root first, then re-run this file.
   echo.
   pause
