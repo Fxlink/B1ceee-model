@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>小冰第一步</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=2.1.0">
 </head>
 <body>
 
@@ -72,14 +72,17 @@
 
     <!-- 今日买点（交易时只看这一页）：v1.14.23 去重后只剩「今日推荐（含仅观察）」一个主卡 -->
     <section id="view-today" class="view visible">
+      <!-- v2.3.11：自动追踪置顶（只放"四人今天多少钱买了什么、多少钱卖了什么"），
+           下面四个页签才是各自的详细操作说明与在手仓位 -->
+      <div id="trackPanel"></div>
       <div class="tab-bar" id="todayTabs">
         <button class="tab-btn active" data-ttab="fusion">小冰</button>
         <button class="tab-btn" data-ttab="zhuangzhu">庄主</button>
         <button class="tab-btn" data-ttab="zqnvwang">周期女王</button>
         <button class="tab-btn" data-ttab="lxs">龙行刺</button>
       </div>
-      <div id="trackPanel"></div>
       <div id="ttab-fusion">
+        <div id="hold-xiaobing"></div>
         <div id="todayBuyTable"></div>
         <div id="todayTop"></div>
         <details class="stage-fold">
@@ -233,15 +236,20 @@
 
       <div id="tab-auction">
         <div id="auctionAlert"></div>
+        <div id="auctionTriage"></div>
         <div id="auctionBacktest"></div>
         <div id="auctionPlain"></div>
         <div id="auctionVerdict"></div>
         <div id="auctionWx"></div>
         <div id="auctionHoldings"></div>
-        <div class="section-head sub"><div><h3>可博弈候选</h3><p>昨日涨停池 + 昨日炸板池 + 自选，按竞价强度排序；A 级才是可下手，B 级要开盘确认</p></div></div>
+        <div class="section-head sub ag-sec ag-sec-exec"><div><h3>① 可挂单（S 级）</h3><p>只有这一块能下单：≥82 分且昨日 ≥2 板。有就买一只、没有就空仓，不往别处找票</p></div></div>
         <div id="auctionPicks" class="auction-grid"></div>
-        <div class="section-head sub"><div><h3>放弃 / 回避</h3><p>竞价已经给出答案，不要在这里浪费子弹</p></div></div>
-        <div id="auctionDrops" class="auction-drops"></div>
+        <div class="section-head sub ag-sec ag-sec-watch"><div><h3>② 只看不做（A 级）</h3><p>高分首板但有板数不够：不给挂单价、不给仓位、不下单。今天封板，明天才够格进 ①</p></div></div>
+        <div id="auctionWatch" class="auction-watch"></div>
+        <details class="auction-blockfold ag-sec ag-sec-block">
+          <summary id="auctionBlockSummary">③ 今日回避（B / C / D）</summary>
+          <div id="auctionDrops" class="auction-drops"></div>
+        </details>
         <div class="disclaimer-full">⚠ 竞价只能筛掉明显不该碰的，不能保证涨。逐秒红绿柱（教材核心手法）无公开接口，必须自己在通达信看竞价分时：9:20 后红柱断崖式下跌＝主力诱多，红柱持续增长＝真抢筹。</div>
       </div>
 
@@ -438,8 +446,9 @@
 <script src="js/board.js"></script>
 <script src="js/textbook.js"></script>
 <script src="js/textbook_lxs.js"></script>
+<script src="js/policy230.js"></script>
 <script src="js/auction.js"></script>
-<script src="js/auction_order.js"></script>
+<script src="js/auction_order.js?v=2.1.0"></script>
 <script src="js/watchline.js"></script>
 <script src="js/teachgate.js"></script>
 <script src="js/strategybase.js"></script>
@@ -456,8 +465,8 @@
 <script src="js/plain.js"></script>
 <script src="js/compliance.js"></script>
 <script src="js/wxtext.js"></script>
-<script src="js/realtime.js"></script>
+<script src="js/realtime.js?v=2.1.0"></script>
 <script src="js/lesson.js"></script>
-<script src="js/app.js"></script>
+<script src="js/app.js?v=2.1.0"></script>
 </body>
 </html>
