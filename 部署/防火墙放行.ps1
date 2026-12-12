@@ -1,4 +1,4 @@
-# Grant inbound access to the Xiaobing workbench only from trusted subnets.
+﻿# Grant inbound access to the Xiaobing workbench only from trusted subnets.
 # Run in an elevated PowerShell:
 #   powershell -ExecutionPolicy Bypass -File 部署\防火墙放行.ps1 -RemoteAddress 192.168.60.0/24,10.8.0.0/24
 

@@ -1,6 +1,6 @@
 @echo off
 rem Install psycopg offline from <project>\vendor (no internet needed on the server).
-rem vendor é‡Œå·²ç»å¸¦é½ psycopg 3.3.9 + typing_extensions + tzdata ä¸‰ä¸ªè½®å­ï¼Œç¦»çº¿å¯è§£ä¾èµ–ã€‚
+rem vendor ÀïÒÑ¾­´øÆë psycopg 3.3.9 + typing_extensions + tzdata Èı¸öÂÖ×Ó£¬ÀëÏß¿É½âÒÀÀµ¡£
 set "ROOT=%~dp0..\.."
 for %%I in ("%ROOT%") do set "ROOT=%%~fI"
 cd /d "%ROOT%"
@@ -15,9 +15,9 @@ if errorlevel 1 (
     exit /b 1
   )
 )
-rem æ ¡éªŒå¿…é¡»èµ° pg_storeï¼šå®ƒå…ˆæŠŠä¾¿æºç‰ˆ pgsql\bin æ³¨å…¥ DLL æœç´¢è·¯å¾„ï¼Œå† import psycopgã€‚
-rem è£¸ import psycopg åœ¨æ²¡æŠŠ pgsql\bin åŠ è¿› PATH çš„æœºå™¨ä¸Šä¸€å®šæŠ¥ "libpq library not found"ï¼Œ
-rem é‚£æ˜¯å‡æŠ¥é”™ï¼ˆ2026-12-06 åœ¨æœåŠ¡å™¨ä¸Šè¸©è¿‡ï¼‰ï¼Œä¸ä»£è¡¨é©±åŠ¨æ²¡è£…å¥½ã€‚
+rem Ğ£Ñé±ØĞë×ß pg_store£ºËüÏÈ°Ñ±ãĞ¯°æ pgsql\bin ×¢Èë DLL ËÑË÷Â·¾¶£¬ÔÙ import psycopg¡£
+rem Âã import psycopg ÔÚÃ»°Ñ pgsql\bin ¼Ó½ø PATH µÄ»úÆ÷ÉÏÒ»¶¨±¨ "libpq library not found"£¬
+rem ÄÇÊÇ¼Ù±¨´í£¨2026-12-06 ÔÚ·şÎñÆ÷ÉÏ²È¹ı£©£¬²»´ú±íÇı¶¯Ã»×°ºÃ¡£
 python -c "import sys; sys.path.insert(0, r'%ROOT%\server'); import pg_store; ok = pg_store.psycopg is not None; print('[pg] psycopg', pg_store.psycopg.__version__ if ok else 'MISSING'); sys.exit(0 if ok else 1)"
 if errorlevel 1 echo [pg] driver check failed - check pg\pgsql\bin\libpq.dll or set WORKBENCH_PGROOT
 pause
