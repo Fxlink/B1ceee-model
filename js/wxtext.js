@@ -93,10 +93,15 @@ function wxPickLines(p, mark) {
     return out;
   }
 
-  // S 级（昨日已 2 板以上）是回测里最抗滑点的一档，群里直接标「优先」
-  const tag = p.grade === 'S' ? '（强中强·优先）' : '';
+  // S 级（昨日已 2 板以上）是唯一可挂单档，群里明确标「S 级可挂单」；
+  // A 级不再出现挂单价，只在「只看不做」里列名字（2026-12-07 闸门）。
+  const tag = p.grade === 'S' ? '（S 级·可挂单）' : p.grade === 'A' ? '（A 级·只看不做）' : '';
   out.push(mark + ' ' + nm + ' ' + p.code + ' ' + gapTxt + tag);
 
+  if (pl.can === 'watch') {
+    out.push('   只看不做，今天不挂单、不给仓位；封板才谈明天');
+    return out;
+  }
   if (pl.can === 'chase' || pl.can === 'no') {
     out.push('   ' + pl.canText + '，不碰');
     return out;
@@ -132,86 +137,57 @@ function buildWxDaily(r, cyc, opt) {
 
   if (!r || !r.meta) {
     return {
-      text: '竞价数据还没取到。\n\n交易日 9:15 之后打开工作台，点「取当日竞价数据」，9:25 出结果后这里会自动生成当天文案。',
+      text: '9:25 竞价数据还没取到。\n先去「战法辅助 → 9:25 竞价博弈」点「取当日竞价数据」。',
       stamp, canOpen: false, pickCount: 0, title: '等待竞价数据'
     };
   }
 
   const m = r.meta;
-  const v = r.verdict || {};
-  const s = m.sentiment || {};
-
-  // 只有「竞价能成交」的才算候选；一字板 / 高开超 8% 一律归入买不到
-  const picksAll = r.picks || [];
-  const doable = picksAll.filter(p => p.buyable);
-  const noExec = picksAll.filter(p => !p.buyable);
-
-  const canOpen = cyc ? wxN(cyc.positionPct, 0) > 5 : true;
-  const posPct = cyc ? wxN(cyc.positionPct, 0) : null;
-  const posTxt = posPct == null ? '' : (posPct > 0 ? Math.round(posPct / 10) + '成仓' : '空仓');
   const dayLabel = wxDateLabel(m.auctionDate) || wxDateLabel(m.baseDate)
     || ((now.getMonth() + 1) + '月' + now.getDate() + '日');
   const cap = window.PLAIN ? PLAIN.getCap() : 100000;
-  const phase = cyc ? String(cyc.name).replace(/（.*?）/g, '') : (v.title || '');
+  const canOpen = cyc ? wxN(cyc.positionPct, 0) > 5 : true;
+  const phase = cyc ? String(cyc.name).replace(/（.*?）/g, '') : '';
+
+  const picksAll = r.picks || [];
+  const doable = picksAll.filter(p => p.buyable).slice(0, maxPicks);
+  // A 级只观察：群里只列名字，不给点位、不给仓位（2026-12-07 闸门）
+  const watchAll = (r.watch || []).filter(p => p.grade === 'A').slice(0, 3);
 
   const L = [];
-  L.push('🐉 龙轩龙战法 · ' + dayLabel + ' 9:25');
-  L.push('');
+  L.push('🐉 龙轩龙战法 · ' + dayLabel);
+  L.push('9:25 竞价观察');
+  const phaseTxt = phase ? '（阶段：' + phase + '）' : '';
 
-  // 一行说清：今天能不能买、什么阶段、多少钱
-  const nShow = Math.min(doable.length, maxPicks);
-  if (!canOpen) L.push('今天不买｜' + phase + (posTxt ? ' · ' + posTxt : ''));
-  else if (!nShow) L.push('今天没有能买的｜' + phase + (posTxt ? ' · ' + posTxt : ''));
-  else L.push('今天能买 ' + nShow + ' 只｜' + phase + (posTxt ? ' · ' + posTxt : '') + '｜按' + wxMoney(cap));
-
-  // 市场一眼
-  const facts = [];
-  if (s.limitUp != null) facts.push('涨停' + s.limitUp + '家');
-  if (s.brokenRate != null) facts.push('炸板' + Math.round(wxN(s.brokenRate, 0)) + '%');
-  if (s.maxBoards != null) facts.push('最高' + s.maxBoards + '板');
-  if (facts.length) L.push(facts.join(' '));
-
-  // ── 能买的 ──
-  if (canOpen && nShow) {
-    L.push('');
-    doable.slice(0, maxPicks).forEach((p, i) => {
-      wxPickLines(p, ['①', '②', '③'][i] || ('(' + (i + 1) + ')')).forEach(x => L.push(x));
-    });
-  } else if (!canOpen) {
-    L.push('这个阶段不参与，空仓看戏');
+  if (!canOpen) {
+    L.push('今天不买' + phaseTxt + '，仅观察');
     if (picksAll.length) {
-      L.push('只看不买：' + picksAll.slice(0, maxPicks).map(p => wxName(p.name)).join('、'));
+      L.push('盘面观察：' + picksAll.slice(0, 3).map(p => p.name).join('、'));
     }
+  } else if (!doable.length) {
+    L.push('今天没有能买的' + phaseTxt + '，空仓等候');
   } else {
-    L.push(picksAll.length
-      ? '看着强的 ' + picksAll.slice(0, 2).map(p => wxName(p.name)).join('、') + ' 全是一字板或高开太多，买不到就不追'
-      : '竞价没给出能下手的票，空仓等明天');
-  }
-
-  // ── 买不到的（防止手痒） ──
-  const noChase = [];
-  noExec.slice(0, 3).forEach(p => {
-    const gap = wxN(p.gap, 0);
-    if (gap >= 9.8) noChase.push(wxName(p.name) + '（一字板）');
-    else if (gap >= 7) noChase.push(wxName(p.name) + '（高开' + Math.round(gap) + '%）');
-    else noChase.push(wxName(p.name));
-  });
-  if (noChase.length && doable.length) {
-    L.push('');
-    L.push('买不到：' + noChase.slice(0, 3).join('、'));
+    L.push('今天能买 ' + doable.length + ' 只' + phaseTxt + '（S 级可挂单）：');
+    doable.forEach((p, i) => {
+      wxPickLines(p, ['①', '②', '③'][i] || '•').forEach(x => L.push(x));
+    });
   }
 
   L.push('');
-  L.push('规矩：一字板不追，T+1 当天买次日才能卖，破止损按次日开盘执行');
-  L.push('── ' + stamp.slice(0, 5) + ' 定稿 · 我的操作计划，不构成投资建议');
+  if (canOpen && watchAll.length) {
+    L.push('只看不做（A 级：今天不给点位、不下单）：'
+      + watchAll.map(p => p.name + ' ' + p.code).join('、'));
+    L.push('');
+  }
+  L.push('仅为个人复盘记录，不构成投资建议或买卖依据；不推荐个股、不承诺收益');
+  L.push('一字板、高开超8%仅记录，不跟踪');
 
-  const effective = canOpen ? nShow : 0;
   return {
     text: L.join('\n'),
     stamp,
-    canOpen: effective > 0,
-    pickCount: effective,
-    title: !canOpen ? '不开仓' : (effective ? '能买 ' + effective + ' 只' : '没有能买的')
+    canOpen: canOpen && doable.length > 0,
+    pickCount: canOpen ? doable.length : 0,
+    title: !canOpen ? '不参与' : (doable.length ? '可挂单 ' + doable.length + ' 只' : '无 S 级可挂单')
   };
 }
 

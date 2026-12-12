@@ -269,16 +269,19 @@
     return top;
   }
 
-  /** 今日自动候选有几只（给主卡补一句，不抢主战法的视觉） */
+  /** 今日自动候选有几只（给主卡补一句，不抢主战法的视觉）
+   *  2026-12-07 闸门：只有 S 级算候选；A 级只观察，单独计数，不算 total。 */
   function autoCount(ctx) {
     var picks = (ctx && ctx.result && ctx.result.picks) || [];
+    var watch = (ctx && ctx.result && ctx.result.watch) || [];
     var s = 0, a = 0;
     picks.forEach(function (p) {
       if (!p || !p.buyable) return;
       if (p.grade === 'S') s++;
       else if (p.grade === 'A') a++;
     });
-    return { s: s, a: a, total: s + a };
+    watch.forEach(function (p) { if (p && p.grade === 'A') a++; });
+    return { s: s, a: a, total: s };
   }
 
   /**
@@ -350,8 +353,10 @@
           '</div>' +
         '</div>' +
         (cnt.total
-          ? '<div class="ts-today">今日自动候选：S 级 <b>' + cnt.s + '</b> 只 / A 级 <b>' + cnt.a + '</b> 只（见下方）</div>'
-          : '<div class="ts-today">今日自动候选：<b>0 只</b>。没有就是没有，空仓。</div>') +
+          ? '<div class="ts-today">今日可挂单：S 级 <b>' + cnt.s + '</b> 只'
+            + (cnt.a ? '；A 级 <b>' + cnt.a + '</b> 只只观察、不下单' : '') + '（见下方）</div>'
+          : '<div class="ts-today">今日可挂单：<b>0 只</b>'
+            + (cnt.a ? '（A 级 ' + cnt.a + ' 只只观察）' : '') + '。没有就是没有，空仓。</div>') +
         (backs ? '<div class="ts-backups"><span>辅助参考</span>' + backs + '</div>' : '') +
         (p.manual ? '<div class="ts-warn">⚠ ' + esc(p.manual) + '</div>' : '') +
         (t.warning ? '<div class="ts-warn">⚠ ' + esc(t.warning) + '</div>' : '') +

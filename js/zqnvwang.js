@@ -104,14 +104,15 @@
     sum.quotes = QUOTES;
     var ph = phaseOf(ctx);
     sum.phase = ph;
+    var dayw = (ctx && ctx.dayWord) || '今天';
     if (sum.empty) {
       sum.conclusion = {
-        text: ph && NO[ph] ? '今天周期不让你出手' : '今天没有符合条件的领涨票',
+        text: ph && NO[ph] ? dayw + '周期不让你出手' : dayw + '没有符合条件的领涨票',
         reason: (ph && NO[ph]) ? NO[ph].text : ((sum.rejected[0] && sum.rejected[0].vetoes[0] && sum.rejected[0].vetoes[0].reason) || '全部未过门槛')
       };
     } else {
       sum.conclusion = {
-        text: '周期＝' + ((ctx.cycle && ctx.cycle.name) || ph) + '，今天打领涨 ' + (sum.main.name || sum.main.code),
+        text: '周期＝' + ((ctx.cycle && ctx.cycle.name) || ph) + '，' + dayw + '打领涨 ' + (sum.main.name || sum.main.code),
         reason: (OK[ph] && OK[ph].text) || '教材阶段允许出手'
       };
     }

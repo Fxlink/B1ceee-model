@@ -35,6 +35,14 @@ if STORAGE == 'postgres':
         PG_ON = PG_STORE.available()
         if PG_ON:
             PG_STORE.ensure_schema()
+            # 启动时顺手做一次分区保留检查（24 个月）。平时是空操作，只有跨月后
+            # 真的有超期分区才会 DROP，代价是毫秒级。
+            try:
+                _dropped = PG_STORE.prune_minute_partitions(24)
+                if _dropped:
+                    print('[pg] 启动清理过期分时分区：%s' % ','.join(_dropped))
+            except Exception as _e:
+                print('[pg] 启动分区检查失败（不影响服务）：%s' % _e)
         else:
             print('[pg] 数据库未就绪，本次退回 JSON 文件存储（起库后重启即可切回）')
     except Exception as e:
@@ -135,6 +143,172 @@ def fetch_quotes(codes):
         except Exception:
             continue
     return out
+
+
+# ---------- 实时行情双通道（Phase 2，2026-12-06） ----------
+# 腾讯为主，东财为备用；不把「单源失败」直接变成整页空白。
+# 健康状态由 /api/health 与 /api/quotes 暴露，前端只展示事实，不猜。
+_QUOTE_HEALTH = {
+    'source': 'unknown',
+    'status': 'unknown',
+    'lastSuccess': None,
+    'lastAttempt': None,
+    'lastError': None,
+    'fallbackFrom': None,
+    'latencyMs': None,
+}
+_QUOTE_LAST_GOOD = {'ts': None, 'quotes': {}}
+
+
+def _quote_mark(source, status, started, error=None, fallback_from=None):
+    _QUOTE_HEALTH.update({
+        'source': source,
+        'status': status,
+        'lastAttempt': time.strftime('%Y-%m-%d %H:%M:%S'),
+        'lastError': error,
+        'fallbackFrom': fallback_from,
+        'latencyMs': int((time.time() - started) * 1000),
+    })
+    if status in ('ok', 'fallback'):
+        _QUOTE_HEALTH['lastSuccess'] = _QUOTE_HEALTH['lastAttempt']
+
+
+def _em_secid(code, setcode=None):
+    code = str(code).zfill(6)
+    if setcode is not None:
+        market = '1' if str(setcode) == '1' else '0'
+    else:
+        market = '1' if code.startswith(('6', '9')) else '0'
+    return market + '.' + code
+
+
+def fetch_quotes_em(codes):
+    """东方财富批量报价（备用通道）。字段与腾讯行情对齐到前端现有口径。
+
+    东财 ulist 没有五档买卖盘，竞价类接口仍只走腾讯；这里只服务 /api/quotes
+    的常规盘中报价，避免把「缺买一/卖一」误当成真实五档。
+    """
+    secids = ','.join(_em_secid(c, s) for c, s in codes)
+    fields = ('f2,f3,f4,f5,f6,f7,f8,f9,f10,f12,f13,f14,f15,f16,f17,f18,'
+              'f20,f21,f23')
+    url = ('https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&invt=2'
+           '&fields=%s&secids=%s' % (fields, secids))
+    try:
+        req = Request(url, headers={
+            'User-Agent': 'Mozilla/5.0',
+            'Referer': 'https://quote.eastmoney.com/',
+        })
+        raw = urlopen(req, timeout=8).read().decode('utf-8', errors='ignore')
+        payload = json.loads(raw)
+    except Exception as e:
+        return {'error': str(e)}
+
+    diff = ((payload.get('data') or {}).get('diff') or [])
+    if isinstance(diff, dict):
+        diff = list(diff.values())
+    out = {}
+    now = time.strftime('%Y%m%d%H%M%S')
+
+    def num(row, key, default=None):
+        v = row.get(key)
+        if v in (None, '', '-'):
+            return default
+        try:
+            return float(v)
+        except Exception:
+            return default
+
+    for row in diff:
+        try:
+            code = str(row.get('f12') or '').zfill(6)
+            if not code:
+                continue
+            price = num(row, 'f2')
+            if price is None:
+                continue
+            out[code] = {
+                'code': code,
+                'name': row.get('f14') or '',
+                'price': price,
+                'preClose': num(row, 'f18', 0.0),
+                'open': num(row, 'f17', 0.0),
+                'volume': num(row, 'f5', 0.0),          # 手
+                'change': num(row, 'f4', 0.0),
+                'changePct': num(row, 'f3', 0.0),
+                'high': num(row, 'f15', 0.0),
+                'low': num(row, 'f16', 0.0),
+                'amount': num(row, 'f6', 0.0),          # 元
+                'turnoverRate': num(row, 'f8', 0.0),
+                'pe': num(row, 'f9'),
+                'amplitude': num(row, 'f7'),
+                'floatMv': num(row, 'f21'),
+                'totalMv': num(row, 'f20'),
+                'pb': num(row, 'f23'),
+                'volumeRatio': num(row, 'f10'),
+                'time': now,
+                'source': 'eastmoney',
+            }
+        except Exception:
+            continue
+    return out
+
+
+def fetch_quotes_resilient(codes):
+    """腾讯主通道 + 东财备用通道。返回 (quotes, meta)。
+
+    - 腾讯全成功：source=tencent。
+    - 腾讯失败/部分缺失：用东财补齐，source=tencent+eastmoney。
+    - 两源都失败：返回 error，但保留 last-good 状态供健康灯解释。
+    """
+    started = time.time()
+    primary = fetch_quotes(codes)
+    primary_err = primary.get('error') if isinstance(primary, dict) else None
+    primary_ok = isinstance(primary, dict) and not primary_err
+
+    need_em = not primary_ok or len(primary) < len(codes)
+    if not need_em:
+        _quote_mark('tencent', 'ok', started)
+        _QUOTE_LAST_GOOD['ts'] = time.time()
+        _QUOTE_LAST_GOOD['quotes'] = dict(primary)
+        return primary, {'source': 'tencent', 'fallbackFrom': None,
+                         'stale': False, 'latencyMs': _QUOTE_HEALTH['latencyMs']}
+
+    backup = fetch_quotes_em(codes)
+    backup_err = backup.get('error') if isinstance(backup, dict) else None
+    merged = dict(primary) if primary_ok else {}
+    if isinstance(backup, dict) and not backup_err:
+        for code, q in backup.items():
+            if code not in merged or not merged[code].get('price'):
+                merged[code] = q
+    if merged:
+        fallback_from = 'tencent' if not primary_ok else None
+        _quote_mark('tencent+eastmoney', 'fallback', started,
+                    error=primary_err or None, fallback_from=fallback_from)
+        _QUOTE_LAST_GOOD['ts'] = time.time()
+        _QUOTE_LAST_GOOD['quotes'] = dict(merged)
+        return merged, {'source': 'tencent+eastmoney',
+                        'fallbackFrom': fallback_from,
+                        'primaryError': primary_err,
+                        'backupError': backup_err,
+                        'stale': False,
+                        'latencyMs': _QUOTE_HEALTH['latencyMs']}
+
+    # 两源都失败：有 last-good 就返回缓存并明确标 stale，绝不把旧值伪装成实时。
+    cache = _QUOTE_LAST_GOOD.get('quotes') or {}
+    if cache:
+        age = int(time.time() - (_QUOTE_LAST_GOOD.get('ts') or time.time()))
+        _quote_mark('cache', 'stale', started, error=primary_err or backup_err,
+                    fallback_from='tencent+eastmoney')
+        return dict(cache), {'source': 'cache', 'fallbackFrom': 'tencent+eastmoney',
+                             'stale': True, 'lastGoodAgeSec': age,
+                             'primaryError': primary_err, 'backupError': backup_err,
+                             'latencyMs': _QUOTE_HEALTH['latencyMs']}
+
+    err = primary_err or backup_err or '行情源均不可用'
+    _quote_mark('tencent+eastmoney', 'error', started, error=err)
+    return {'error': err}, {'source': 'tencent+eastmoney', 'fallbackFrom': None,
+                            'primaryError': primary_err, 'backupError': backup_err,
+                            'stale': True, 'latencyMs': _QUOTE_HEALTH['latencyMs']}
 
 
 def fetch_kline(code, setcode=None, n=120):
@@ -1052,26 +1226,66 @@ def _index_dates(days=16):
     return _cached('idx_dates', 180, run)
 
 
+def is_trade_day(now=None):
+    """今天是不是交易日（2026-12-12 修：周末/节假日不再伪造「今日竞价」）。
+
+    判定顺序：
+      1) 周六日直接 False；
+      2) 9:15 前不判（日K与快照都还是昨天，直接放行，由 market_phase 的「盘前」接管）；
+      3) 指数日K已含今天（收盘后落地）→ True；
+      4) 否则看上证指数实时快照的时间戳是不是今天：不是 → 今天没有行情，休市。
+         这条同时覆盖法定节假日（工作日但整天没有新行情）。
+    查询失败时按交易日放行，宁可显示旧数据也不误杀正常交易日。"""
+    t = now or time.localtime()
+    if t.tm_wday >= 5:
+        return False
+    hm = t.tm_hour * 100 + t.tm_min
+    if hm < 915:
+        return True
+    today = time.strftime('%Y%m%d', t)
+    ds = _index_dates() or []
+    if today in ds:
+        return True
+    try:
+        q = fetch_quotes([('000001', '1')]).get('000001') or {}
+        qt = str(q.get('time') or '')[:8]
+        if qt:
+            return qt == today
+    except Exception:
+        pass
+    return True
+
+
 def resolve_auction_dates(now=None):
     """(base_date, auction_date)
     base_date：'昨日身份'的基准日＝最近一个已收盘交易日；
-    auction_date：竞价数据所属日。盘中＝今天；收盘后＝今天（用于复盘演练）。
+    auction_date：竞价数据所属日。盘中/收盘后＝今天（用于复盘演练）。
 
     2026-12-03 修：原实现只要「今天已出现在指数日K里」就把 base 换成今天，
     但盘中今天的涨停池根本还没形成（东财返回空），于是 9:30 一过推荐名单整体消失
-    ——用户看到的「9:25 有、现在没有」有一半是这个原因。盘中必须固定用昨日基准。"""
+    ——用户看到的「9:25 有、现在没有」有一半是这个原因。盘中必须固定用昨日基准。
+
+    2026-12-12 修：非交易日（周末/法定假日）绝不能把今天当竞价日。原来周末返回
+    (20261211, 20261212)，replay 模式拿腾讯分时第一根「还原」竞价，而腾讯在休市日
+    返回的是上一交易日的分时，于是 12-11 的竞价被当成 12-12 的竞价，庄主/龙行刺
+    照常出票。现在休市日的竞价日固定取最近一个已收盘交易日，base 取它的前一日。"""
     t = now or time.localtime()
     today = time.strftime('%Y%m%d', t)
     ds = _index_dates() or []
     hm = t.tm_hour * 100 + t.tm_min
+    trade_today = is_trade_day(t)
     # 收盘（15:00）前：昨日身份只能是「今天以前」的最近交易日，绝不能取今天
-    if t.tm_wday < 5 and hm < 1500:
+    if trade_today and hm < 1500:
         prev = [d for d in ds if d < today]
         return (prev[-1] if prev else today), today
-    if today in ds:
+    if trade_today and today in ds:
         return today, today
     prev = [d for d in ds if d < today]
-    return (prev[-1] if prev else today), today
+    if not prev:
+        return today, today
+    auc = prev[-1]
+    base = prev[-2] if len(prev) >= 2 else auc
+    return base, auc
 
 
 def market_phase(now=None):
@@ -1333,7 +1547,32 @@ _PAPERSIM_FIELDS = ('code', 'name', 'grade', 'score', 'date', 'buyAt', 'buy', 's
 
 
 def _papersim_state(date=None):
-    """读取跨日持久账本（account.json）：{capital, cash, positions, trades, updatedAt}"""
+    """四人账户页的汇总口径。
+
+    2026-12-12 起：真账是 auto_track 的四本连续账本（每人 10 万、滚动复利、不自负盈亏重置）。
+    旧的单本 account.json 每天会被 tick 重新造一份 10 万，页面就显示成「每天重置十万」。
+    所以先读四人账本汇总；只有四人账本不存在时，才退回旧的单人账本。
+    """
+    try:
+        acc = auto_track_accounts() or {}
+        keys = [k for k in acc if isinstance(acc.get(k), dict) and acc[k].get('initial')]
+        if keys:
+            capital = sum(float(acc[k].get('initial') or 0) for k in keys)
+            cash = sum(float(acc[k].get('cash') or 0) for k in keys)
+            positions = []
+            for k in keys:
+                for p in (acc[k].get('positions') or []):
+                    q = dict(p)
+                    q['account'] = k
+                    positions.append(q)
+            led = _load_ledger() or {}
+            return {'date': date or time.strftime('%Y-%m-%d'),
+                    'capital': round(capital, 2), 'cash': round(cash, 2),
+                    'positions': positions, 'trades': [],
+                    'updatedAt': led.get('updatedAt'),
+                    'source': 'four-accounts'}
+    except Exception as e:
+        print('[papersim] 汇总四人账本失败，退回单人账本：%s' % e)
     if not os.path.exists(PAPERSIM_ACCT):
         return {'date': date or time.strftime('%Y-%m-%d'), 'capital': 100000, 'cash': 100000,
                 'positions': [], 'trades': [], 'updatedAt': None}
@@ -1405,6 +1644,24 @@ AUTO_TRACK_DIR = os.path.join(LIVE_DIR, 'auto-track')
 
 
 MINUTE_DIR = os.path.join(ROOT, 'data', 'live', 'minute')
+# JSON 只是兜底缓存（主存是 PG 的 minute_bars），保留最近 N 个交易日即可。
+# 不设上限的话，全池落盘一年就是几十万个碎文件，NTFS 目录和杀软扫描都会拖慢。
+MINUTE_CACHE_KEEP_DAYS = 30
+
+
+def _prune_minute_cache(keep=MINUTE_CACHE_KEEP_DAYS):
+    """只保留最近 keep 个日期目录，超期整目录删除。失败不影响主流程。"""
+    try:
+        import shutil
+        days = sorted(x for x in os.listdir(MINUTE_DIR)
+                      if len(x) == 8 and x.isdigit() and os.path.isdir(os.path.join(MINUTE_DIR, x)))
+        for old in days[:-keep]:
+            shutil.rmtree(os.path.join(MINUTE_DIR, old), ignore_errors=True)
+        if len(days) > keep:
+            print('[minute] 清理过期分时缓存 %d 天，保留最近 %d 天' % (len(days) - keep, keep))
+    except Exception as e:
+        print('[minute] 清理缓存失败：%s' % e)
+
 
 
 def minute_bars(code, date=None):
@@ -1415,18 +1672,36 @@ def minute_bars(code, date=None):
         return {'code': code, 'date': date, 'bars': []}
     d = os.path.join(MINUTE_DIR, date)
     f = os.path.join(d, code + '.json')
-    # 数据库优先：有库就先读库，避免每次开页面都扫 JSON 目录
-    if PG_ON:
-        try:
-            got = PG_STORE.minute_get(code, date)
-            if got and got.get('bars'):
-                return got
-        except Exception as e:
-            print('[pg] 读分时失败，回退缓存：%s' % e)
     now = time.localtime()
     today = time.strftime('%Y%m%d')
     hm = now.tm_hour * 100 + now.tm_min
     live = (date == today and 915 <= hm < 1505 and now.tm_wday < 5)
+    # 数据库优先，但盘中不能读库：库里是上一次落库的快照，盘中读库会把 09:31 的价
+    # 冻结一整天，买点按快照价判断就失真。盘中最新的唯一可信来源是行情源本身。
+    if PG_ON and not live:
+        try:
+            got = PG_STORE.minute_get(code, date)
+            bars_g = (got or {}).get('bars') or []
+            # 收盘后补全：库里可能是盘中写入的半日数据，不足 235 根就重取一次
+            half_day = (date == today and 1505 <= hm <= 1900 and len(bars_g) < 235)
+            if bars_g and not half_day:
+                return got
+        except Exception as e:
+            print('[pg] 读分时失败，回退缓存：%s' % e)
+    if not os.path.exists(d):
+        # 每天首次落新目录时顺手做保留清理：JSON 只是兜底缓存，主存是库
+        try:
+            os.makedirs(d, exist_ok=True)
+            _prune_minute_cache()
+            if PG_ON:
+                try:
+                    dropped = PG_STORE.prune_minute_partitions(24)
+                    if dropped:
+                        print('[pg] 清理过期分时分区：%s' % ','.join(dropped))
+                except Exception as e:
+                    print('[pg] 分区清理失败（不影响取数）：%s' % e)
+        except Exception:
+            pass
     if not live and os.path.exists(f):
         try:
             with open(f, 'r', encoding='utf-8') as fh:
@@ -1616,41 +1891,78 @@ def t_tactics_stats(code):
             'bestId': use, 'best': best, 'today': today}
 
 
-def auto_track_accounts():
-    """四个人的模拟账户（每人 10 万，按战法仓位）：已结算笔数/胜率/累计盈亏/在场笔数。"""
-    names = ('xiaobing', 'zhuangzhu', 'zqnvwang', 'lxs')
-    out = {k: {'initial': 100000, 'closed': 0, 'wins': 0, 'winRate': None,
-               'realizedPnl': 0.0, 'open': 0} for k in names}
+LEDGER_FILE = os.path.join(AUTO_TRACK_DIR, 'ledger.json')
+LED_ACCOUNTS = ('xiaobing', 'zhuangzhu', 'zqnvwang', 'lxs')
+LED_NAMES = {'xiaobing': '小冰', 'zhuangzhu': '庄主', 'zqnvwang': '周期女王', 'lxs': '龙行刺'}
+
+
+def _load_ledger():
+    """读跨日资金账本（server/live_ledger.js 写的那份）。坏了按全新 10 万起。"""
     try:
-        files = sorted([x for x in os.listdir(AUTO_TRACK_DIR) if x.endswith('.json')])
-        for fn in files:
-            try:
-                with open(os.path.join(AUTO_TRACK_DIR, fn), 'r', encoding='utf-8') as f:
-                    o = json.load(f)
-            except Exception:
-                continue
-            for r in (o.get('records') or []):
-                k = r.get('strategy')
-                if k not in out:
-                    continue
-                if r.get('status') == 'closed':
-                    out[k]['closed'] += 1
-                    amt = r.get('pnlAmount')
-                    if amt is None and r.get('buyPrice') and r.get('closePrice') and r.get('qty'):
-                        amt = (float(r['closePrice']) - float(r['buyPrice'])) * float(r['qty'])
-                    if amt is not None:
-                        out[k]['realizedPnl'] += float(amt)
-                        if float(amt) > 0:
-                            out[k]['wins'] += 1
-                else:
-                    out[k]['open'] += 1
+        with open(LEDGER_FILE, 'r', encoding='utf-8') as f:
+            led = json.load(f)
+        if isinstance(led, dict) and isinstance(led.get('accounts'), dict):
+            return led
     except Exception:
         pass
-    for k in names:
-        a = out[k]
-        a['realizedPnl'] = round(a['realizedPnl'], 2)
-        a['winRate'] = round(a['wins'] / a['closed'] * 100, 1) if a['closed'] else None
+    return None
+
+
+def auto_track_accounts():
+    """四个人的账户：跨日资金账本（现金 / 持仓 / 已实现净盈亏 / 手续费 / 胜率）。
+
+    口径（2026-12-12 起）：
+      - 每人起始 10 万，买卖滚动，不再每天回满；
+      - realized 是扣完双边手续费后的净盈亏；
+      - cash + costValue 是账面权益，前端会按最新价把 costValue 换成市值。
+    """
+    led = _load_ledger()
+    out = {}
+    for k in LED_ACCOUNTS:
+        a = ((led or {}).get('accounts') or {}).get(k) or {}
+        positions = []
+        cash = a.get('cash')
+        cost = 0.0
+        for p in (a.get('positions') or []):
+            try:
+                qty = float(p.get('qty') or 0)
+                px = float(p.get('buyPrice') or 0)
+            except Exception:
+                continue
+            cost += qty * px
+            positions.append({
+                'id': p.get('id'), 'strategy': p.get('strategy') or k,
+                'code': str(p.get('code') or ''), 'name': p.get('name') or '',
+                'buyDate': p.get('buyDate'), 'buyTs': p.get('buyTs'),
+                'buyPrice': round(px, 3), 'qty': int(qty),
+                'planStop': p.get('planStop'), 'sellDate': p.get('sellDate'),
+                'buyDayLow': p.get('buyDayLow'), 'weakDate': p.get('weakDate'),
+                'planText': p.get('planText') or '',
+            })
+        initial = float(a.get('initial') or 100000)
+        if cash is None:
+            cash = initial - cost
+        closed = int(a.get('closed') or 0)
+        wins = int(a.get('wins') or 0)
+        out[k] = {
+            'initial': round(initial, 2),
+            'cash': round(float(cash), 2),
+            'costValue': round(cost, 2),
+            'equity': round(float(cash) + cost, 2),
+            'realized': round(float(a.get('realized') or 0), 2),
+            'fees': round(float(a.get('fees') or 0), 2),
+            'closed': closed,
+            'wins': wins,
+            'winRate': round(wins / closed * 100, 1) if closed else None,
+            'open': len(positions),
+            'positions': positions,
+        }
+    if not led:
+        # 账本还没建（升级后第一次跑开盘前）：明确告诉页面，别拿空数当成绩
+        for k in out:
+            out[k]['ledgerMissing'] = True
     return out
+
 
 
 def auto_track_mirror(date=None):
@@ -1698,6 +2010,27 @@ def auto_track_load(date=None):
     except Exception:
         pass
     base['history'] = hist
+    # 当前日期可能是周末/尚未出票：给前端一个「最近有票的账本」，
+    # 避免伴随窗把空账本当成本日无票。
+    try:
+        files = sorted([x for x in os.listdir(AUTO_TRACK_DIR) if x.endswith('.json')],
+                       reverse=True)
+        for fn in files:
+            if fn == d + '.json':
+                continue
+            try:
+                with open(os.path.join(AUTO_TRACK_DIR, fn), encoding='utf-8') as f:
+                    o = json.load(f)
+                recs = o.get('records') or []
+                if recs:
+                    base['latest'] = {'date': o.get('date') or fn[:8],
+                                      'records': recs,
+                                      'updatedAt': o.get('updatedAt')}
+                    break
+            except Exception:
+                continue
+    except Exception:
+        pass
     base['accounts'] = auto_track_accounts()
     # 小冰买点配置与已积累的分时样本天数
     try:
@@ -1772,6 +2105,81 @@ def holdings_save(payload):
     return True, '已保存 %d 只持仓' % len(clean), d
 
 
+def _latest_auto_track():
+    """最近一份有记录的自动跟踪账本（含日期与条数），供健康灯说明数据停在哪天。"""
+    try:
+        files = sorted([x for x in os.listdir(AUTO_TRACK_DIR) if x.endswith('.json')],
+                       reverse=True)
+    except Exception:
+        return None
+    for fn in files:
+        try:
+            with open(os.path.join(AUTO_TRACK_DIR, fn), encoding='utf-8') as f:
+                o = json.load(f)
+            recs = o.get('records') or []
+            if recs:
+                return {'date': str(o.get('date') or fn[:8]),
+                        'records': len(recs),
+                        'updatedAt': o.get('updatedAt')}
+        except Exception:
+            continue
+    return None
+
+
+def data_health_snapshot():
+    """轻量数据健康快照：只读小文件，不做进程扫描，/api/health 可安全高频调用。"""
+    st = {}
+    try:
+        sp = os.path.join(LIVE_DIR, 'status.json')
+        if os.path.exists(sp):
+            with open(sp, encoding='utf-8') as f:
+                st = json.load(f) or {}
+    except Exception:
+        st = {}
+    hb = st.get('lastHeartbeat')
+    age = None
+    if hb:
+        try:
+            age = int(time.time() - time.mktime(time.strptime(hb, '%Y-%m-%d %H:%M:%S')))
+        except Exception:
+            age = None
+    collector_status = 'unknown'
+    if st.get('pid'):
+        if age is None:
+            collector_status = 'unknown'
+        elif age <= 180:
+            collector_status = 'ok'
+        elif age <= 900:
+            collector_status = 'slow'
+        else:
+            collector_status = 'stale'
+    running = False
+    if st.get('pid'):
+        try:
+            o = subprocess.check_output(['tasklist', '/FI', 'PID eq %s' % st.get('pid')],
+                                        **no_window_kwargs())
+            running = str(st.get('pid')) in o and 'node' in o.lower()
+        except Exception:
+            running = False
+    if st.get('pid') and not running:
+        collector_status = 'dead'    # 心跳文件还在，但进程已经没了
+    return {
+        'collector': {
+            'pid': st.get('pid'),
+            'running': running,
+            'lastHeartbeat': hb,
+            'ageSec': age,
+            'status': collector_status,
+            'note': st.get('note'),
+        },
+        # 看门狗自己的心跳：lastCheck 停在很久以前，说明看门狗线程根本没跑起来（旧进程/线程挂了）
+        'watchdog': dict(_WD),
+        'ledger': _latest_auto_track(),
+        'quote': dict(_QUOTE_HEALTH),
+        'serverTime': time.strftime('%Y-%m-%d %H:%M:%S'),
+    }
+
+
 def _live_payload():
     """实盘采集日志。只转发原始数据，统计由前端 js/live.js 算。"""
     out = {'status': None, 'signals': [], 'results': [], 'dir': LIVE_DIR,
@@ -1840,7 +2248,12 @@ def _ensure_collector_once():
     """拉起常驻采集器（走 start_daemon.py --collector，内部有 find_node 与去重）。"""
     daemon = os.path.join(ROOT, 'server', 'start_daemon.py')
     if not os.path.exists(daemon):
-        return
+        _WD['spawnError'] = '找不到 server/start_daemon.py'
+        return False
+    if not _node_bin():
+        # 最常见的失败原因：服务器没装 node 或没进 PATH。先记下来，别默默重试。
+        _WD['spawnError'] = '找不到 node.exe（检查 WORKBENCH_NODE 或 PATH）'
+        return False
     py = sys.executable or 'python'
     log_path = os.path.join(ROOT, 'server', '_collector_watchdog.log')
     try:
@@ -1851,22 +2264,35 @@ def _ensure_collector_once():
             lf.flush()
             subprocess.Popen([py, daemon, '--collector'],
                              stdout=lf, stderr=subprocess.STDOUT, **kw)
-    except Exception:
-        pass
+        _WD['spawns'] = int(_WD.get('spawns') or 0) + 1
+        _WD['lastSpawn'] = time.strftime('%Y-%m-%d %H:%M:%S')
+        _WD['spawnError'] = None
+        return True
+    except Exception as e:
+        _WD['spawnError'] = '%s' % e
+        return False
+
+
+# 看门狗自检状态：/api/health 里直接看得到，省得为一个「采集器没起」去翻服务器日志
+_WD = {'lastCheck': None, 'lastSpawn': None, 'spawnError': None,
+       'checks': 0, 'spawns': 0, 'startedAt': None}
 
 
 def collector_watchdog():
     """数据服务内置的采集器看门狗线程：
     只要服务在跑，就周期性检查采集器是否存活，不活自动拉起常驻采集器。
     这样「服务在动，小冰实盘就自动跟着跑」，彻底摆脱对启动方式的依赖。"""
-    interval = 60
+    _WD['startedAt'] = time.strftime('%Y-%m-%d %H:%M:%S')
     while True:
-        time.sleep(interval)
         try:
-            if not _collector_running():
+            alive = _collector_running()
+            _WD['checks'] = int(_WD.get('checks') or 0) + 1
+            _WD['lastCheck'] = time.strftime('%Y-%m-%d %H:%M:%S')
+            if not alive:
                 _ensure_collector_once()
-        except Exception:
-            pass
+        except Exception as e:
+            _WD['spawnError'] = '看门狗异常：%s' % e
+        time.sleep(60)
 
 
 def _build_auction_raw(extra_codes=None):
@@ -1882,9 +2308,12 @@ def _build_auction_raw(extra_codes=None):
     from concurrent.futures import ThreadPoolExecutor
 
     phase, phase_desc = market_phase()
+    trade_today = is_trade_day()
     base, auc_date = resolve_auction_dates()
-    mode = 'live' if phase in ('pre', 'auction_open', 'auction_locked', 'ready') else 'replay'
+    mode = 'live' if (trade_today and phase in ('pre', 'auction_open', 'auction_locked', 'ready')) else 'replay'
     warnings = []
+    if not trade_today:
+        warnings.append('%s，今天不生成竞价名单；以下是 %s 的复盘数据' % (phase_desc, auc_date))
 
     def safe(fn, label):
         try:
@@ -2054,6 +2483,9 @@ def _build_auction_raw(extra_codes=None):
     return {
         'phase': phase, 'phaseDesc': phase_desc,
         'mode': mode,
+        'tradeDay': bool(trade_today),
+        'auctionDayType': ('trading' if trade_today else
+                           ('weekend' if time.localtime().tm_wday >= 5 else 'holiday')),
         'baseDate': base, 'auctionDate': auc_date,
         'time': time.strftime('%Y-%m-%d %H:%M:%S'),
         'index': index_state,
@@ -2107,10 +2539,20 @@ def _build_auction_frozen(extra_codes=None):
         frozen['frozen'] = True
         frozen['frozenAt'] = frozen.get('frozenAt') or time.strftime('%Y-%m-%d %H:%M:%S')
         frozen['time'] = time.strftime('%Y-%m-%d %H:%M:%S')
+        # 2026-12-12：休市日沿用的就是上一交易日快照，必须把日期与「今天不是交易日」
+        # 明确告诉前端，否则页面会把 12-11 的名单当成今天的新推荐。
+        frozen['auctionDate'] = auc_date
+        frozen['tradeDay'] = bool(is_trade_day())
+        frozen['auctionDayType'] = ('trading' if frozen['tradeDay'] else
+                                    ('weekend' if time.localtime().tm_wday >= 5 else 'holiday'))
         ws = list(frozen.get('warnings') or [])
         msg = '名单已锁定：沿用 %s 的竞价快照（当日固定版），盘中不再重算；现价请看实时报价' % frozen['frozenAt']
         if msg not in ws:
             ws.append(msg)
+        if not frozen['tradeDay']:
+            note = '%s，今天没有竞价；以上是 %s 的复盘名单' % (_desc or '休市', auc_date)
+            if note not in ws:
+                ws.append(note)
         frozen['warnings'] = ws
         return frozen
 
@@ -2124,7 +2566,7 @@ def _build_auction_frozen(extra_codes=None):
         ws.append('竞价量能未在 9:25~9:30 抓到：本次量能仅作参考，不参与加减分')
         data['warnings'] = ws
 
-    weekday_ok = time.localtime().tm_wday < 5
+    weekday_ok = bool(data.get('tradeDay', time.localtime().tm_wday < 5))
     can_freeze = bool(data.get('items') and weekday_ok and hm >= 925 and
                       phase not in ('pre', 'auction_open', 'auction_locked', 'holiday'))
     if can_freeze:
@@ -2185,6 +2627,25 @@ def auto_track_loop():
                     except Exception as e:
                         print('自动跟踪脚本失败：%s' % e)
                     auto_track_mirror()
+            # 收盘结算：15:00–15:20 跑一次「只结算」通道
+            # 四套教材的 D2 收盘卖必须在这个窗口判，早盘那次（9:25）永远进不了 1500 分支；
+            # 之前只靠盘中循环顺手结算，漏一次仓位就一直挂着、现金被吃干。
+            if t.tm_wday < 5 and 1500 <= hm <= 1520:
+                date = time.strftime('%Y%m%d')
+                flag = os.path.join(ROOT, 'data', 'live', 'minute', date, '.settled')
+                if not os.path.exists(flag):
+                    node = _node_bin()
+                    if node:
+                        try:
+                            subprocess.run([node, os.path.join(ROOT, 'server', 'auto_track_once.js'),
+                                            '--settle-only'], timeout=180, **no_window_kwargs())
+                            try:
+                                os.makedirs(os.path.dirname(flag), exist_ok=True)
+                                open(flag, 'w').close()
+                            except Exception:
+                                pass
+                        except Exception as e:
+                            print('收盘结算失败：%s' % e)
             # 收盘后一天跑一次小冰买点优化（样本按天累积，够 10 天才换点）
             if t.tm_wday < 5 and 1505 <= hm <= 1559:
                 date = time.strftime('%Y%m%d')
@@ -2682,7 +3143,8 @@ class Handler(BaseHTTPRequestHandler):
             # tdxRunning 只取最近一次缓存值（由后台/其它接口刷新），绝不在 health 内做同步子进程检测。
             self._send({'ok': True, 'time': time.strftime('%Y-%m-%d %H:%M:%S'),
                         'tdxRunning': _TDX_RUN_CACHE.get('value', False),
-                        'storage': STORAGE, 'pg': PG_ON})
+                        'storage': STORAGE, 'pg': PG_ON,
+                        'dataHealth': data_health_snapshot()})
 
         elif path == '/api/db/status':
             if not PG_ON:
@@ -2768,9 +3230,10 @@ class Handler(BaseHTTPRequestHandler):
                     pairs.append((c, s))
             else:
                 pairs = [(x['code'], x.get('setcode')) for x in snap['stocks']]
-            result = fetch_quotes(pairs)
+            result, quote_meta = fetch_quotes_resilient(pairs)
             self._send({'ok': 'error' not in result, 'data': result,
-                        'error': result.get('error'), 'time': time.strftime('%H:%M:%S')})
+                        'error': result.get('error'), 'time': time.strftime('%H:%M:%S'),
+                        'quoteMeta': quote_meta})
 
         elif path == '/api/kline':
             code = q.get('code', [''])[0]

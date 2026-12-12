@@ -14,15 +14,16 @@ function ok(cond, msg, extra) {
 }
 function at(h, m, s) { const d = new Date(2026, 10, 26, h, m, s || 0); return d; }
 function pick(o) {
+  // 2026-12-07 闸门：默认就是 S 级（≥82 分且昨日 ≥2 板），因为早盘推荐只从 S 级来
   return Object.assign({
-    code: '002086', name: '测试股', grade: 'A', score: 88, buyable: true,
+    code: '002086', name: '测试股', grade: 'S', score: 88, buyable: true,
     gap: 4, buy: 10, lu: 10.8, stop: 9.65, preClose: 9.43,
-    ystatus: 'limit_up', amRatio: 6.9, amountYi: 17, lbc: 1,
+    ystatus: 'limit_up', amRatio: 6.9, amountYi: 17, lbc: 2,
     plan: { buyLow: 9.95, buyHigh: 10.05, stopPrice: 9.65 }
   }, o);
 }
 
-console.log('\n[1] 候选：只从主板首板高分票取，最多 5 只，备选也有股数');
+console.log('\n[1] 候选：只从主板 S 级取，最多 5 只，备选也有股数');
 const result = { picks: [
   pick({ code: '000001', name: '甲', score: 92 }),
   pick({ code: '000002', name: '乙', score: 90 }),
@@ -31,17 +32,20 @@ const result = { picks: [
   pick({ code: '002001', name: '戊', score: 85 }),
   pick({ code: '002002', name: '己', score: 84 }),
   pick({ code: '300999', name: '创业板', score: 99 }),
-  pick({ code: '600003', name: '连板', score: 99, lbc: 3, grade: 'S' }),
   pick({ code: '600004', name: '低分', score: 70 }),
-  pick({ code: '600005', name: '炸板', score: 95, ystatus: 'broken' })
+  pick({ code: '600005', name: '炸板', score: 95, ystatus: 'broken' }),
+  pick({ code: '600006', name: 'A级', score: 96, grade: 'A', lbc: 1 })
 ] };
 const recs = MR.fromAuction(result, { capital: 100000, now: at(9, 25, 10) });
-ok(recs.length === 5, '最多 5 只（主板首板高分票）', recs.length);
+ok(recs.length === 5, '最多 5 只（主板 S 级）', recs.length);
 ok(recs.every(r => /^(600|601|603|605|000|001|002|003)/.test(r.code)), '全是主板');
+ok(recs.every(r => r.grade === 'S'), '推荐全是 S 级，A 级不进推荐', recs.map(r => r.grade));
+ok(!recs.some(r => r.code === '600006'), 'A 级高分票不进推荐（只观察）');
 ok(recs.filter(r => r.slot === '主买').length === 2, '竞买主买 2 只');
 ok(recs.filter(r => r.slot === '备选').length === 3, '备选 3 只供 10 点前补充');
 ok(recs.every(r => r.shares > 0 && r.amount > 0), '备选也有股数与金额', recs.map(r => r.shares));
 ok(recs.every(r => r.date === '2026-11-26'), '记录带日期');
+ok(/只做 S 级/.test(recs[0].source), '口径写明只做 S 级', recs[0].source);
 
 console.log('\n[2] 时段：9:25 前等结果，全天（至 14:57）为买点窗口，14:57 买入截止，收盘结束（v1.14.22）');
 ok(MR.phase(at(9, 24, 50)).key === 'pending', '9:24:50 等竞价');
@@ -118,23 +122,24 @@ ok(/9:30–14:57/.test(html), '页面写明全天买点窗口 9:30–14:57');
 ok(/data-mr-action="bought"/.test(html) && /data-mr-action="skip"/.test(html), '展开行提供已买/放弃按钮');
 ok(/已买入/.test(html), '已买状态显示在页面上');
 
-console.log('\n[6] 触发式观察票：不占推荐名额、给触发条件、非主板剔除');
+console.log('\n[6] 触发式观察票：只收 A 级、不占推荐名额、非主板剔除');
 const result2 = { picks: [
   pick({ code: '000001', name: '甲', score: 92 }),
   pick({ code: '600003', name: '连板', score: 99, lbc: 3, grade: 'S', label: '强中强' }),
-  pick({ code: '600006', name: '观察乙', score: 78, grade: 'B' }),
+  pick({ code: '600006', name: '观察乙', score: 88, grade: 'A' }),
   pick({ code: '600007', name: '观察丙', score: 68, grade: 'C' }),
-  pick({ code: '300888', name: '创业板乙', score: 90 })
+  pick({ code: '300888', name: '创业板乙', score: 90, grade: 'A' })
 ] };
 const watches = MR.watchFromAuction(result2, recs, { now: at(9, 26, 0) });
+ok(watches.some(x => x.code === '600006'), 'A 级观察票进入清单（B/C 不再进）', watches.map(x => x.code));
 ok(!watches.some(x => x.code === '000001'), '已在推荐里的票不再进观察票', watches.map(x => x.code));
 ok(!watches.some(x => x.code === '300888'), '非主板不进观察票');
 ok(!watches.some(x => x.code === '600003'), 'S 级连板强中强进推荐，不再进观察票', watches.map(x => x.code));
-ok(watches.some(x => x.code === '600006'), 'B 级观察票进入清单');
+ok(!watches.some(x => x.code === '600007'), 'C 级不进观察清单（闸门：C 及以下不进列表）');
 ok(watches.every(x => x.triggers.length >= 3), '每只观察票都有触发条件');
 ok(watches.every(x => x.buyLow != null && x.stop != null), '观察票带触发区间与止损', watches[0]);
 const wB = watches.find(x => x.code === '600006');
-ok(/观察确认档|升级/.test(wB.reason), 'B 级观察票写明观察确认');
+ok(/A 级/.test(wB.reason) && /只观察/.test(wB.reason), 'A 级观察票写明只观察、封板才谈明天');
 const q2 = p => ({ price: p, preClose: 9.43, open: 10.0, high: 10.2, low: 9.95, time: '20261126093100' });
 ok(MR.watchStatus(watches[0], q2(10.0), at(9, 35, 0)).key === 'armed', '观察票进入触发区 → 触发中');
 ok(MR.watchStatus(watches[0], q2(10.0), at(10, 10, 0)).key === 'armed', '10 点后触发 → 仍触发中（全天条件触发）');
@@ -155,10 +160,10 @@ const host3 = { set innerHTML(v) { tbl = v; }, get innerHTML() { return tbl; } }
 MR.renderTable(host3, { recs: merged2, quotes: {}, now: at(9, 35, 0), toggled: {} });
 ok(/今日推荐/.test(tbl), '表格标题出现');
 ok(/data-bt-toggle/.test(tbl), '行可点击展开');
-ok(/主板首板高分票/.test(tbl), '口径写明');
+ok(/主板 S 级/.test(tbl), '口径写明只做主板 S 级');
 ok(/T\+1/.test(tbl), 'T+1 提示在表格内');
 ok(/bt-g-S/.test(tbl), 'S 级行有优先标记');
-ok((tbl.match(/bt-detail-row/g) || []).length === 1, '默认仅 S 级展开（1 行明细），A 级折叠');
+ok((tbl.match(/bt-detail-row/g) || []).length === merged2.length, 'S 级行默认全部展开（' + merged2.length + ' 行明细）');
 
 // toggled 明确展开已买票（验证明细内容：为什么是它/触发条件/实际成交）
 const boughtCode = merged2[0].code;
@@ -170,11 +175,11 @@ ok(/实际成交/.test(tbl) && /10\.02/.test(tbl), '已买票显示实际成交�
 ok(/data-mr-action="undo"/.test(tbl), '已标记票提供撤销按钮');
 ok(!tbl.indexOf('<table') === false, '输出为表格结构');
 
-// 排序：S 级优先购买（排第一行），A 级在后
+// 排序：推荐区里全是 S 级（A 级根本进不来），可执行的排在最前
 MR.renderTable(host3, { recs: merged2, quotes: { [recs[2].code]: q(10.0) }, now: at(9, 35, 0), toggled: {} });
 const order = [...tbl.matchAll(/data-code="(\d+)"/g)].map(m => m[1]);
-const sCode = recs.find(r => r.grade === 'S').code;
-ok(order[0] === sCode, 'S 级票排在第一行（优先购买）', order);
+ok(new Set(order).size === merged2.length, '每个推荐票都出现在表格里（5 只）', order);
+ok(merged2.every(r => r.grade === 'S'), '推荐记录全部是 S 级');
 
 // 空态
 MR.renderTable(host3, { recs: [], quotes: {}, now: at(9, 20, 0), toggled: {} });
@@ -189,11 +194,11 @@ const CYC_OK = { phase: 'confirm', name: '确认攻击（主升期）' };
 const resultG = { picks: [
   pick({ code: '000010', name: '额小', amountYi: 2 }),
   pick({ code: '000011', name: '额大', amountYi: 30 }),
-  pick({ code: '000012', name: '炸板', ystatus: 'broken', amountYi: 9 })
+  pick({ code: '000012', name: '炸板', grade: 'A', ystatus: 'broken', amountYi: 9 })
 ] };
 const recsG = MR.fromAuction(resultG, { capital: 100000, now: at(9, 26, 0) });
 const watchesG = MR.watchFromAuction(resultG, recsG, { now: at(9, 26, 0) });
-ok(watchesG.some(x => x.code === '000012'), '炸板票经观察票路径进入清单');
+ok(watchesG.some(x => x.code === '000012'), '炸板 A 级票经观察票路径进入清单');
 const pickOfG = {};
 resultG.picks.forEach(p => { pickOfG[p.code] = p; });
 MR.renderTable(host3, { recs: recsG, watches: watchesG, quotes: {}, now: at(9, 35, 0), toggled: {}, pickOf: pickOfG, cycle: CYC_OK });
@@ -217,25 +222,27 @@ ok(/集合竞价/.test(tbl) && /强者恒强|短线市场三大定律/.test(tbl)
 ok(/周期女王/.test(tbl), '教材解释含周期女王出处');
 ok(/审美三滤/.test(tbl), 'R34 审美三滤作为提示项出现');
 ok(!/仅观察/.test(tbl), '全过时无仅观察分区');
-// 观察票盘中达标 → 升级为「盘中新增」推荐
-const bigResult = { picks: [
+// A 级观察票即使教材门槛全过，也不许升级进推荐区（2026-12-07 闸门）
+const aResult = { picks: [
   pick({ code: '000030', name: '一', score: 96 }),
   pick({ code: '000031', name: '二', score: 95 }),
   pick({ code: '000032', name: '三', score: 94 }),
   pick({ code: '000033', name: '四', score: 93 }),
   pick({ code: '000034', name: '五', score: 92 }),
-  pick({ code: '000035', name: '六', score: 91 })
+  pick({ code: '000035', name: '六', score: 91, grade: 'A', lbc: 1 })
 ] };
-const recsB = MR.fromAuction(bigResult, { capital: 100000, now: at(9, 26, 0) });
-const watchesB = MR.watchFromAuction(bigResult, recsB, { now: at(9, 26, 0) });
+const recsB = MR.fromAuction(aResult, { capital: 100000, now: at(9, 26, 0) });
+const watchesB = MR.watchFromAuction(aResult, recsB, { now: at(9, 26, 0) });
 const pickOfB = {};
-bigResult.picks.forEach(p => { pickOfB[p.code] = p; });
-ok(watchesB.length === 1 && watchesB[0].code === '000035', '第 6 只落选进观察票');
+aResult.picks.forEach(p => { pickOfB[p.code] = p; });
+ok(recsB.length === 5 && !recsB.some(r => r.code === '000035'), '推荐只取 5 只 S 级，A 级不占名额');
+ok(watchesB.length === 1 && watchesB[0].code === '000035', '落选的 A 级进观察票');
 MR.renderTable(host3, { recs: recsB, watches: watchesB, quotes: {}, now: at(10, 5, 0), toggled: {}, pickOf: pickOfB, cycle: CYC_OK });
-ok(/盘中新增/.test(tbl), '10:05 达标观察票升级为「盘中新增」', tbl.match(/000035/) && 'present');
-ok(/000035/.test(tbl), '升级票出现在推荐区');
+ok(!/盘中新增/.test(tbl), 'A 级观察票 10:05 达标也不升级进推荐（闸门）', tbl.match(/000035/) && 'present');
+ok(!/000035/.test(tbl.slice(0, tbl.indexOf('仅观察'))), 'A 级不出现在推荐表格行里');
+ok(/000035/.test(tbl), 'A 级留在仅观察区');
 // 9:25 前：实时候选进仅观察，不做推荐
-MR.renderTable(host3, { recs: [], watches: [], quotes: {}, now: at(9, 20, 0), toggled: {}, resultPicks: bigResult.picks, pickOf: pickOfB, cycle: CYC_OK });
+MR.renderTable(host3, { recs: [], watches: [], quotes: {}, now: at(9, 20, 0), toggled: {}, resultPicks: aResult.picks, pickOf: pickOfB, cycle: CYC_OK });
 ok(/仅观察/.test(tbl) && /未过门槛/.test(tbl), '9:20 实时候选进仅观察区');
 ok(!/data-bt-toggle/.test(tbl), '9:20 无推荐行');
 

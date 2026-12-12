@@ -302,6 +302,36 @@ def auto_track_set(date, doc):
     return True
 
 
+# ---------------- 分时分区保留策略 ----------------
+def prune_minute_partitions(keep_months=24):
+    """删除早于 keep_months 个月的 minute_bars 月分区，返回被删的分区名列表。
+
+    只删整月分区（DROP TABLE 分区，秒级、不产生 dead tuple），不删行。
+    默认留 24 个月：按每日候选池 60 只算，一年约 350 万行 / 300MB，两年仍在 1GB 内。
+    """
+    now = time.localtime()
+    cutoff = (now.tm_year * 12 + (now.tm_mon - 1)) - int(keep_months) + 1
+    dropped = []
+    with connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT c.relname FROM pg_inherits i "
+                "JOIN pg_class c ON c.oid = i.inhrelid "
+                "JOIN pg_class p ON p.oid = i.inhparent "
+                "WHERE p.relname = 'minute_bars'")
+            names = [r['relname'] for r in cur.fetchall()]
+            for n in names:
+                suf = n.rsplit('_', 1)[-1]
+                if len(suf) != 6 or not suf.isdigit():
+                    continue
+                ym = int(suf[:4]) * 12 + (int(suf[4:]) - 1)
+                if ym < cutoff:
+                    cur.execute('DROP TABLE IF EXISTS %s' % n)
+                    dropped.append(n)
+        conn.commit()
+    return dropped
+
+
 # ---------------- 汇总 ----------------
 def stats():
     with connect() as conn:
@@ -316,5 +346,10 @@ def stats():
 
 
 if __name__ == '__main__':
+    import sys
     ensure_schema()
+    if '--prune' in sys.argv:
+        i = sys.argv.index('--prune')
+        keep = int(sys.argv[i + 1]) if len(sys.argv) > i + 1 else 24
+        print(json.dumps({'dropped': prune_minute_partitions(keep)}, ensure_ascii=False))
     print(json.dumps(stats(), ensure_ascii=False))

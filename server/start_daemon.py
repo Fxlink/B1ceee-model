@@ -106,8 +106,12 @@ def launch(cmd, log_path):
     log.write('cmd: %s\n' % ' '.join(cmd))
     log.flush()
     base = DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
+    env = os.environ.copy()
+    # 父进程可能被 bat 设成 GBK 输出；子进程的 stdout 是 UTF-8 日志文件，
+    # 必须显式改成 utf-8，否则日志里写进去的是 GBK 字节，页面看是乱码。
+    env['PYTHONIOENCODING'] = 'utf-8'
     kw = dict(cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log,
-              stderr=subprocess.STDOUT, close_fds=True,
+              stderr=subprocess.STDOUT, close_fds=True, env=env,
               startupinfo=no_window_startupinfo())
     try:
         p = subprocess.Popen(cmd, creationflags=base | CREATE_BREAKAWAY_FROM_JOB, **kw)
@@ -168,6 +172,30 @@ def _read_collector_pid():
         return None
 
 
+def _read_watchdog_pid():
+    p = os.path.join(ROOT, 'server', '_watchdog.pid')
+    try:
+        if not os.path.exists(p):
+            return None
+        v = open(p, encoding='utf-8').read().strip()
+        return int(v) if v else None
+    except Exception:
+        return None
+
+
+def _pid_alive(pid):
+    if not pid:
+        return False
+    try:
+        out = subprocess.check_output(
+            ['tasklist', '/FI', 'PID eq %s' % pid],
+            creationflags=CREATE_NO_WINDOW,
+            startupinfo=no_window_startupinfo())
+        return str(pid) in out.decode('mbcs', errors='ignore')
+    except Exception:
+        return False
+
+
 def stop_all():
     """先关掉旧的数据服务（占 8765 端口的进程）+ 旧采集器，再返回，供重启用。"""
     port = get_port()
@@ -186,6 +214,18 @@ def stop_all():
             time.sleep(1)
     # 3) 兜底：扫残留的 node.exe（本项目专用，避免误杀其它 node）
     _kill_stale_collector()
+    # 4) 关旧看门狗（它只补缺，但重启时先清掉，避免旧逻辑继续触发）
+    wpid = _read_watchdog_pid()
+    if wpid and _pid_alive(wpid):
+        killed = kill_pids([wpid])
+        if killed:
+            print('已关闭旧看门狗（PID %s）' % wpid)
+    wp = os.path.join(ROOT, 'server', '_watchdog.pid')
+    try:
+        if os.path.exists(wp):
+            os.remove(wp)
+    except Exception:
+        pass
     # 清掉采集器状态文件，避免下次误判
     st_path = os.path.join(ROOT, 'data', 'live', 'status.json')
     try:
@@ -308,9 +348,10 @@ def main():
         start_collector()
         return
     if '--ensure' in argv:
-        # 开机自启/看门狗用：只补缺，不重启健康进程。
+        # 开机自启/外层补位任务用：只补缺，不重启健康进程。
         # start_service 内部会验证端口健康——已在线就直接返回，不会重复起。
         # 采集器自带 runningPid 去重，重复调用也安全。全程静默，适合计划任务定时调用。
+        # 采集器存活由服务内置线程盯；本脚本不再拉起独立看门狗进程。
         start_service()
         start_collector()
         return

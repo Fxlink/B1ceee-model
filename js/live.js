@@ -280,9 +280,10 @@
     });
     byGrade['*'] = seriesStats(results, 'ret');
 
-    // 现实口径（卖出打 0.5% 折）单独算均值，胜率仍用理想口径以便和回测对照
+    // 现实口径（卖出打 0.5% 折）单独算均值。2026-12-07 起只统计 S 级——
+    // A 级已不进执行清单，混进来会把「只做 S」的真实水平冲淡。
     var realAll = seriesStats(results, 'retReal');
-    var realTop = seriesStats(results.filter(function (r) { return r.grade === 'S' || r.grade === 'A'; }), 'retReal');
+    var realTop = seriesStats(results.filter(function (r) { return r.grade === 'S'; }), 'retReal');
 
     var eq1 = equityCurve(results, { perDay: 1, posPct: 20, field: 'retReal' });
     var roll = rollingWin(results, 20);
@@ -349,7 +350,7 @@
     st = st || {};
     var t = now ? new Date(now) : new Date();
     if (!st.pid || !st.lastHeartbeat) {
-      return { alive: false, dot: 'off', text: '后台采集未启动', detail: '双击「安装后台采集.bat」注册开机自启，或运行 启动实盘采集_静默.vbs' };
+      return { alive: false, dot: 'off', text: '后台采集未启动', detail: '双击「部署/安装服务器服务.bat」注册开机自启；或运行 工具/启动实盘采集.bat 前台查看' };
     }
     var beat = new Date(String(st.lastHeartbeat).replace(' ', 'T'));
     var mins = (t - beat) / 60000;
@@ -463,9 +464,9 @@
     html += '<div class="lv-bigs">' +
       big('累计样本', st.trades ? st.trades + ' 笔' : '0 笔', st.days + ' 个交易日') +
       big('S 级胜率', s.winRate == null ? '—' : s.winRate + '%', s.n ? s.n + ' 笔 · 均值 ' + s.avg + '%' : '还没出现 S 级') +
-      big('A 级胜率', a.winRate == null ? '—' : a.winRate + '%', a.n ? a.n + ' 笔 · 均值 ' + a.avg + '%' : '还没出现 A 级') +
-      big('S+A 平均单笔', st.real.top && st.real.top.n ? (st.real.top.avg > 0 ? '+' : '') + st.real.top.avg + '%' : '—',
-        st.real.top && st.real.top.n ? '扣滑点后 · 理想口径 ' + (st.real.top.avg + 0.5 >= 0 ? '+' : '') + (st.real.top.avg + 0.5).toFixed(2) + '%' : '还没有 S/A 级样本',
+      big('A 级胜率（仅观察）', a.winRate == null ? '—' : a.winRate + '%', a.n ? a.n + ' 笔 · 均值 ' + a.avg + '%' : '还没出现 A 级') +
+      big('S 级平均单笔', st.real.top && st.real.top.n ? (st.real.top.avg > 0 ? '+' : '') + st.real.top.avg + '%' : '—',
+        st.real.top && st.real.top.n ? '扣滑点后 · 理想口径 ' + (st.real.top.avg + 0.5 >= 0 ? '+' : '') + (st.real.top.avg + 0.5).toFixed(2) + '%' : '还没有 S 级样本',
         st.real.top && st.real.top.n && st.real.top.avg > 0 ? 'up' : '')
       + '</div>';
 

@@ -113,9 +113,10 @@ function buildTodayReview(h, ctx) {
   // 之前只从 note 正则抠，用户点一次「编辑」把备注清空，评级就丢了，于是出现「null 级」。
   const grade = normGrade(h.grade) || (/S 级|S级/.test(note) ? 'S' : /A 级|A级/.test(note) ? 'A' : null);
 
-  // 1) 评级是否达标（S/A 级才做）
-  if (grade === 'S' || grade === 'A') checks.push({ ok: true, text: `评级 ${grade} 级，符合「只做 S/A 级」纪律` });
-  else if (grade) checks.push({ ok: false, text: `评级 ${grade} 级，低于 A 级门槛，属降标准买入` });
+  // 1) 评级是否达标（2026-12-07 起只有 S 级允许下单，A 级只观察）
+  if (grade === 'S') checks.push({ ok: true, text: `评级 S 级，符合「只做 S 级」纪律` });
+  else if (grade === 'A') checks.push({ ok: false, text: `评级 A 级，按新纪律只观察不下单（T+1 回测开盘卖 -0.20%），属降标准买入` });
+  else if (grade) checks.push({ ok: false, text: `评级 ${grade} 级，低于 S 级门槛，属降标准买入` });
   else checks.push({ ok: null, text: '未标注评级（导入的实盘持仓），按成交价与当日走势复盘' });
 
   // 2) 高开幅度是否在甜点区（4%~7%）
@@ -125,14 +126,16 @@ function buildTodayReview(h, ctx) {
     else if (gap < 4) checks.push({ ok: false, text: `竞价高开 +${gap}%，低于 4%，承接力度偏弱` });
   }
 
-  // 3) 仓位是否合规（S 级 20% / A 级 10%）—— 未评级时不套上限，也就不会出现「null 级 10% 上限」
+  // 3) 仓位是否合规（S 级 20%）—— A 级不给仓位口径，未评级也不套上限
   const pct = num(h.positionPct, null);
-  if (pct != null && (grade === 'S' || grade === 'A')) {
-    const cap = grade === 'S' ? 20 : 10;
-    if (pct <= cap + 1e-6) checks.push({ ok: true, text: `仓位 ${round(pct, 1)}%，未超 ${grade} 级 ${cap}% 上限` });
-    else checks.push({ ok: false, text: `仓位 ${round(pct, 1)}%，超出 ${grade} 级 ${cap}% 上限，集中度过高` });
+  if (pct != null && grade === 'S') {
+    const cap = 20;
+    if (pct <= cap + 1e-6) checks.push({ ok: true, text: `仓位 ${round(pct, 1)}%，未超 S 级 ${cap}% 上限` });
+    else checks.push({ ok: false, text: `仓位 ${round(pct, 1)}%，超出 S 级 ${cap}% 上限，集中度过高` });
+  } else if (pct != null && grade === 'A') {
+    checks.push({ ok: false, text: `仓位 ${round(pct, 1)}%，A 级按新纪律应为 0（只观察）` });
   } else if (pct != null) {
-    checks.push({ ok: null, text: `仓位 ${round(pct, 1)}%，未标注评级，不套用 S/A 级仓位上限（可在「编辑」里补上评级）` });
+    checks.push({ ok: null, text: `仓位 ${round(pct, 1)}%，未标注评级，不套用 S 级仓位上限（可在「编辑」里补上评级）` });
   }
 
   // 4) 当日结果（封板 / 逼近涨停 / 走弱）—— 没有行情就直接说明，不猜

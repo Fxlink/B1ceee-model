@@ -422,14 +422,20 @@ function buildSignalRow(data, today, cycle) {
   const picks = [];
   const blocked = [];
   all.forEach((x) => {
-    if (x.grade !== 'S' && x.grade !== 'A' && x.grade !== 'B') return;
+    // 2026-12-07 闸门：只记录 S 级为可执行推荐；A 级进 blocked（只观察），B/C/D 完全不记。
+    if (x.grade === 'A') {
+      blocked.push({
+        code: x.code, name: x.name, grade: x.grade, gap: x.gap,
+        reason: 'A 级只观察，不挂单（T+1 回测开盘卖 -0.20%）',
+      });
+      return;
+    }
+    if (x.grade !== 'S') return;
     if (!x.buyable) {
-      if (x.grade === 'S' || x.grade === 'A') {
-        blocked.push({
-          code: x.code, name: x.name, grade: x.grade, gap: x.gap,
-          reason: x.risks && x.risks.length ? x.risks[0] : '不满足可成交条件',
-        });
-      }
+      blocked.push({
+        code: x.code, name: x.name, grade: x.grade, gap: x.gap,
+        reason: x.risks && x.risks.length ? x.risks[0] : '不满足可成交条件',
+      });
       return;
     }
     const buy = p2(x.aucPrice);

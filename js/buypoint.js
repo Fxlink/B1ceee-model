@@ -230,13 +230,13 @@
 
   /* ---------------- 今日总结论 ---------------- */
 
-  /** 能买的票 = S/A 级且 buyable（B 级要开盘确认，不算"现在买"） */
+  /** 能买的票 = 只有 S 级且 buyable（A 级只观察，不进执行清单） */
   function execPicks(r) {
     if (!r || !r.picks) return [];
     return r.picks.filter(function (p) {
       // 只买主板：创业板/科创板/北交所不进执行清单，否则"买几只"会算多
       if (BOARD && !BOARD.isMain(p.code)) return false;
-      return (p.grade === 'S' || p.grade === 'A') && p.buyable;
+      return p.grade === 'S' && p.buyable;
     });
   }
 
@@ -294,8 +294,8 @@
 
     if (!exec.length) {
       // 空仓：把理由摊开，别只给一句"没有"
-      if (v.aCount === 0) why.push('今天竞价没有一只达到 A 级（≥82 分），不够格');
-      if (v.execCount === 0 && v.aCount > 0) why.push('有 A 级，但全是一字板 / 排队板，买不到');
+      if (v.aCount === 0) why.push('今天竞价没有一只达到 S 级（≥82 分且昨日 ≥2 板），不够格');
+      if (v.execCount === 0 && v.aCount > 0) why.push('有 S 级，但全是一字板 / 排队板，买不到');
       if (v.heat != null && v.heat < 40) why.push('情绪分只有 ' + v.heat + '，属于退潮期，做了也容易冲高回落');
       else if (v.heat != null && v.heat < 55) why.push('情绪分 ' + v.heat + '，偏弱，只够最强的做');
       why.push('空仓也是仓位。不买不会亏，乱买才会');
@@ -659,18 +659,18 @@
         skipRows.map(function (x) { return cardHtml(x, cap, openAll); }).join('') + '</div></details>';
     }
 
-    // 没进买点的票（B 级 / 一字板 / 不满足可成交）单独列，别混进买点里
+    // 没进买点的票（A 级只观察 / 一字板 / 不满足可成交）单独列，别混进买点里
     var rest = [];
     if (ctx.result && ctx.result.picks) {
       ctx.result.picks.forEach(function (p) {
-        var isExec = (p.grade === 'S' || p.grade === 'A') && p.buyable;
+        var isExec = p.grade === 'S' && p.buyable;
         if (isExec) return;
         var why2 = !p.buyable
           ? (p.label === '一字板' ? '一字板，买不到'
-            : p.gap < 4 ? '竞价高开不足 ' + (p.gap || 0).toFixed(1) + '%，开盘没优势'
-            : p.gap > 7 ? '竞价高开 ' + (p.gap || 0).toFixed(1) + '%，太高了不敢接'
+            : p.gap < 3 ? '竞价高开不足 ' + (p.gap || 0).toFixed(1) + '%，开盘没优势'
+            : p.gap > 5 ? '竞价高开 ' + (p.gap || 0).toFixed(1) + '%，太高了不敢接'
             : (p.risks && p.risks[0]) || '不满足可成交条件')
-          : (p.grade === 'B' ? 'B 级，要开盘看 5 分钟承接才能决定' : '评级不够');
+          : (p.grade === 'A' && p.buyable ? 'A 级只观察，不挂单（等它够 2 板才是 S）' : '评级不够');
         rest.push({ p: p, why: why2 });
       });
     }

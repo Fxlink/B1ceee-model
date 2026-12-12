@@ -55,6 +55,8 @@ EXCLUDE_DIRS = {
     'auction-backfill-cache', 'auction-backfill-tdx',
     # 开发机上的临时调试 dump（代理列表、抓数日志、河马截图），不进包
     '_归档_临时调试',
+    # 离线研究/回测脚本目录：只在开发机跑，运行期与页面都不依赖
+    '研究',
 }
 # 目录名前缀排除（当前只有 _edge_profile / _edge_profile2 / _edge_profile3 这类临时配置）
 EXCLUDE_DIR_PREFIX = ('_edge_profile',)
@@ -80,6 +82,23 @@ EXCLUDE_FILES = {
 }
 # 根目录下划线开头的临时文件（抓数脚本 dump、代理列表、无头浏览器日志）不进包
 EXCLUDE_ROOT_PREFIX = ('_',)
+
+# server/ 下的开发期脚本：回测/评估/挖数/训练样本构建，运行期（tdx_bridge /
+# auto_track_once / live_record / live_ledger / 结算链路）与页面都不依赖。
+# 文件留在开发机本地，只是不随发布包分发。
+SERVER_DEV_PREFIXES = (
+    'backtest_', 'eval_', 'optimize_', 'probe_', 'import_', 'build_',
+    'backfill_auction_', 'kb_', 'research_', 'fetch_', 'fill_senti_gap',
+    'merge_training', 'replay_week_four', 'tactics_validate', 'verify_rules',
+    'gen_lesson_cases',
+)
+SERVER_DEV_FILES = {
+    'server/backtest.js',
+    # 开发期连通性/接口诊断脚本（非回归测试套件 test_*.js）
+    'server/test_morning_api.py', 'server/test_morning_http.py',
+    'server/test_papersim_api.py', 'server/test_quote_resilience.py',
+    'server/test_trade_day.py',
+}
 
 
 def root_dir():
@@ -149,6 +168,9 @@ def collect_files(root):
                 continue
             # EXCLUDE_FILES 同时支持「文件名」与「相对路径」两种写法
             if ext in EXCLUDE_EXT or fn in EXCLUDE_FILES or rel in EXCLUDE_FILES:
+                continue
+            # server/ 开发期脚本不进发布包
+            if rel in SERVER_DEV_FILES or fn.startswith(SERVER_DEV_PREFIXES):
                 continue
             # 根目录的交付 zip 不打包：它们是构建产物，打进去会形成套娃递归，
             # 每构建一次包就增大一次。deploy_in/ 里的离线包由 build 单独注入。
@@ -472,19 +494,19 @@ def merge_persist(root, extract_root):
 
 
 def health_check(root):
-    """健康检查：读端口 + 探活 /api/health。"""
+    """健康检查：读端口 + 探活 /api/health。返回 (ok, 消息, 快照数据)。"""
     port = read_port(root)
     if not port_open(port):
-        return False, f'端口 {port} 未监听'
+        return False, f'端口 {port} 未监听', None
     import urllib.request
     try:
         with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/health', timeout=5) as r:
             data = json.loads(r.read().decode('utf-8'))
         if data.get('ok'):
-            return True, f'服务在线（端口 {port}）'
-        return False, f'健康检查返回非 ok：{data}'
+            return True, f'服务在线（端口 {port}）', data
+        return False, f'健康检查返回非 ok：{data}', data
     except Exception as e:
-        return False, f'健康检查失败：{e}'
+        return False, f'健康检查失败：{e}', None
 
 
 def wait_health(root, timeout=20):
@@ -1049,8 +1071,19 @@ def cmd_update(args):
 def cmd_status(args):
     root = root_dir()
     print(f'{PRODUCT} · 当前版本 v{read_version(root)}')
-    ok, msg = health_check(root)
+    ok, msg, data = health_check(root)
     print(f'服务状态：{"在线" if ok else "离线"}  {msg}')
+    if data:
+        dh = data.get('dataHealth') or {}
+        col = dh.get('collector') or {}
+        quote = dh.get('quote') or {}
+        print(f'数据库：{"已连接" if data.get("pg") else "未启用（JSON 兜底）"}')
+        print('采集器：%s（PID %s，心跳 %s）' % (
+            col.get('status') or '—', col.get('pid') or '—',
+            col.get('lastHeartbeat') or '—'))
+        print('行情源：%s（%s，最近成功 %s）' % (
+            quote.get('source') or '—', quote.get('status') or '—',
+            quote.get('lastSuccess') or '—'))
     backup_root = os.path.join(root, 'backup')
     if os.path.isdir(backup_root):
         dirs = sorted(d for d in os.listdir(backup_root) if d.startswith('pre-'))

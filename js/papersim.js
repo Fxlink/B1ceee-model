@@ -86,7 +86,8 @@
 
   /**
    * 用「小冰第一步战法」把一只竞价候选翻译成可执行的模拟买点。
-   * 直接复用 AO.judge：主板 / 高开 4~7% / S 级连板或 A 级首板高分。
+   * 直接复用 AO.judge：主板 / 只收 S 级（≥82 分且昨日 ≥2 板）/ 高开 3~5%。
+   * A 级只观察、不建仓（AO.judge 会直接 drop），B/C/D 进不了 picks。
    * 返回 null 表示不合口径（不买）；否则返回挂单/止损/仓位信息。
    */
   function plan(p, ctx) {
@@ -125,6 +126,8 @@
    * 按买入价中值取整到 100 股。可用资金不足时按整手下调，买不起就不买。
    */
   function size(pl, available, cap, phase) {
+    // 2026-12-07 闸门：只有 S 级会走到这里（A 级已被 AO.judge 拦掉），基准 20%。
+    // 0.10 只作兜底，正常不会命中。
     var pct = pl.grade === 'S' ? 0.20 : 0.10;
     var mid = (num(pl.orderLow, 0) + num(pl.orderHigh, 0)) / 2;
     var limit = phaseLimit(phase);

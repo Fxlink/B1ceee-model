@@ -103,7 +103,7 @@
         shares: o.shares, amount: o.amount, lu: num(o.lu, 0),
         slot: slot, rank: i + 1,
         reason: o.why, reasons: o.reasons || [],
-        source: '9:25 竞价 · 主板高开 4%~7%（S 级连板优先 / A 级首板）',
+        source: '9:25 竞价 · 只做 S 级（≥82 分且昨日 ≥2 板）· 高开 3%~5%',
         date: date, createdAt: at,
         mark: null, markAt: null, tradePrice: null
       };
@@ -123,11 +123,10 @@
     var items = pool.filter(function (p) {
       // 账户只买主板：非主板连观察都不给（避免诱导盯盘）
       if (!p || !p.code || !AO.isMain(p.code)) return false;
-      // S 级连板（可买路径）已进推荐/放弃列表，不进观察票；观察票只留给 A/B/C 级未达口径的
+      // S 级已进推荐列表；观察票只留给 A 级（2026-12-07 闸门：A 只观察，B/C/D 不再进列表）
       var lbc = num(p.lbc, 0);
       if (p.grade === 'S' && lbc >= 2) return false;
-      return !known[String(p.code)] &&
-        (p.grade === 'A' || p.grade === 'B' || p.grade === 'C');
+      return !known[String(p.code)] && p.grade === 'A';
     });
     items.sort(function (a, b) { return num(b.score, 0) - num(a.score, 0); });
     var now = ctx.now || new Date();
@@ -144,9 +143,7 @@
         gap: num(p.gap, null), aucPrice: px,
         buyLow: low, buyHigh: high, stop: stop,
         lu: num(p.limitUp != null ? p.limitUp : p.lu, 0),
-        reason: p.grade === 'B' ? '观察确认档：条件不够硬，开盘走势好再升级'
-          : p.grade === 'C' ? '评分未达可买线（<82），仅观察走势，不推荐买'
-          : 'A 级但未达挂单口径（高开/量能/一字），看开盘走势定弃留',
+        reason: 'A 级：高分但昨日板数不够（要 ≥2 板才是 S）。只观察，今天不下单；封板才谈明天',
         triggers: triggers({ buyLow: low, buyHigh: high, stop: stop, lu: num(p.limitUp != null ? p.limitUp : p.lu, 0) }),
         date: ctx.date || ymd(now), createdAt: hhmm(now)
       };
@@ -402,7 +399,9 @@
     });
     (ctx.watches || []).forEach(function (w) {
       var g = gateOf(w.code);
-      if (g && g.pass && sNow >= 93000 && ph.key !== 'holiday') {
+      // 2026-12-07 闸门：观察区只有 A 级，A 级无论门槛是否全过都不许升级进推荐区。
+      // 只有 S 级（gradeRank 0）才允许「盘中新增」——否则页面会给 A 级出买入指令。
+      if (g && g.pass && gradeRank(w.grade) === 0 && sNow >= 93000 && ph.key !== 'holiday') {
         recRows.push({ r: w, g: g, added: true });          // 盘中新增：观察票升级为推荐
       } else if (g && g.pass) {
         obs.push({ kind: 'watch-ready', w: w, g: g });      // 已达标，等开盘执行
@@ -544,7 +543,7 @@
       }).join('');
       mainCard = '<div class="bt-card">' +
         '<div class="bt-head"><div class="bt-title">★ 今日推荐 · 教材门槛（先看这里）</div>' +
-          '<div class="bt-sub">' + esc(ph.label) + ' · 主板首板高分票（≥82 分 + 高开 4%~7%）' +
+          '<div class="bt-sub">' + esc(ph.label) + ' · 主板 S 级（≥82 分且昨日 ≥2 板 + 高开 3%~5%）' +
           ' · 教材三系硬门槛（周期女王·庄主·龙行刺）全过才进推荐区，<b>点开行看「教材解释 · 为什么可以买」</b></div>' +
           '<div class="bt-count">可买 <b>' + st.buy + '</b>｜已买 ' + st.bought + '｜推荐 ' + rows.length + ' 只' +
           (addedN ? '（含盘中新增 ' + addedN + '）' : '') + '｜' + esc(hhmm(now)) + '</div></div>' +
@@ -560,7 +559,7 @@
         '<div class="bt-title">★ 今日推荐 · 教材门槛</div>' +
         '<div class="bt-none">' + (ph.key === 'pending'
           ? '9:25 竞价出结果后，这里第一时间列出今天买什么。竞价中（9:15-9:25）的实时候选在下方「仅观察」区实时更新。'
-          : '今天没有符合「主板首板高分票 + 高开 4%~7%」的票 → 空仓。不降标准，空仓也是仓位。') +
+          : '今天没有符合「主板 S 级（≥82 分且昨日 ≥2 板）+ 高开 3%~5%」的票 → 空仓。不降标准，空仓也是仓位。') +
         '</div></div>';
       return;
     }

@@ -30,7 +30,9 @@ CHANGELOG_FILE = os.path.join(ROOT, '文档', 'CHANGELOG.md')
 DIST_DIR = os.path.join(ROOT, 'dist')
 
 # 不进包
-EXCLUDE_DIRS = {'_bt_cache', 'backup', 'dist', '__pycache__', '.git', '.idea', '.vscode', '.workbuddy'}
+EXCLUDE_DIRS = {'_bt_cache', 'backup', 'dist', 'release', '__pycache__', '.git', '.idea', '.vscode', '.workbuddy'}
+# 无头浏览器临时配置目录（_edge_profile、_edge_profile2…），运行时自动生成，绝不能进包
+EXCLUDE_DIR_PREFIX = ('_edge_profile',)
 EXCLUDE_FILES = {'_p.json', '_cy.json', '_auc.json', '_wd.json', '_lc.json', '_lhb.json', '_s.json',
                  '_auc_probe.json', '_live_probe.json', '_k.json', '_a.json', '_chk.json'}
 # 开发时截的图，不进包
@@ -39,7 +41,10 @@ EXCLUDE_PREFIX = ('_shot_',)
 EXCLUDE_REL = {'data/live/status.json', 'server/_live.log', 'server/_live.log.1'}
 EXCLUDE_EXT = {'.log', '.pyc', '.tmp', '.downloading', '.p.downloading'}
 # 体积大、可重新生成，默认不打包
-OPTIONAL_HEAVY = {'dragon-backtest-input.json'}
+OPTIONAL_HEAVY = {'dragon-backtest-input.json',
+                  'xiaobing-learning-input.json',
+                  'xiaobing-learning-input-480.json',
+                  'xiaobing-learning-input-oos.json'}
 
 
 def read_version():
@@ -90,7 +95,8 @@ def collect(with_history=False):
     """收集要打包的文件，返回 [(相对路径, 绝对路径)]"""
     files = []
     for dirpath, dirnames, filenames in os.walk(ROOT):
-        dirnames[:] = sorted(d for d in dirnames if d not in EXCLUDE_DIRS)
+        dirnames[:] = sorted(d for d in dirnames
+                             if d not in EXCLUDE_DIRS and not d.startswith(EXCLUDE_DIR_PREFIX))
         for fn in filenames:
             ext = os.path.splitext(fn)[1].lower()
             if ext in EXCLUDE_EXT:

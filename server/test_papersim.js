@@ -18,9 +18,10 @@ function makeSignal(picks) {
   return { date: '2026-11-26', picks: picks || [] };
 }
 function pick(o) {
+  // 2026-12-07 闸门：只有 S 级会建仓，默认就给 S（≥82 分且昨日 ≥2 板）
   return Object.assign({
-    code: '600467', name: '好当家', grade: 'A', score: 100, gap: 5,
-    buy: 3.78, stop: 3.65, lu: 3.96, preClose: 3.6, lbc: 1, ystatus: 'limit_up'
+    code: '600467', name: '好当家', grade: 'S', score: 100, gap: 5,
+    buy: 3.78, stop: 3.65, lu: 3.96, preClose: 3.6, lbc: 2, ystatus: 'limit_up'
   }, o || {});
 }
 function q(price, open, preClose) {

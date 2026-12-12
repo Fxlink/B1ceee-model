@@ -11,7 +11,7 @@ const sandbox = { console, Math, JSON, Number, String, Array, Object, Date, isNa
 sandbox.window = sandbox;
 vm.createContext(sandbox);
 // 同沙箱加载：textbook/board 必须在 auction 之前，且沙箱里不能有 `module`
-['js/textbook.js', 'js/board.js', 'js/auction.js', 'js/plain.js', 'js/cycle.js', 'js/wxtext.js'].forEach(f =>
+['js/textbook.js', 'js/board.js', 'js/policy230.js', 'js/auction.js', 'js/plain.js', 'js/cycle.js', 'js/wxtext.js'].forEach(f =>
   vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), sandbox, { filename: f }));
 
 const auc = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/_auction_sample.json'), 'utf8'));
@@ -32,9 +32,9 @@ const aucWithBuy = JSON.parse(JSON.stringify(auc));
   d.items = [{
     code: '600123', name: '合成主板票', sector: '测试板块', sectorCount: 6,
     preClose: 10, aucPrice: 10.4, gap: 4, limitUp: 11, limitDown: 9,
-    aucAmt: 60000000, amRatio: 8, aucTurn: 2.2, bidRatio: 12,
+    aucAmt: 60000000, amRatio: 8, aucTurn: 1.5, bidRatio: 12,
     floatMv: 6e9, amount: 1.2e9, turnover: 12,
-    ystatus: 'limit_up', lbc: 2, sealFund: 3e8, breakCount: 1,
+    ystatus: 'limit_up', lbc: 2, sealFund: 3e8, breakCount: 0,
     firstTime: '09:35:00', quoteTime: (d.baseDate || '20261130') + '092500',
   }];
   d.sectorRank = [{ name: '测试板块', count: 6 }];

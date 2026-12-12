@@ -100,5 +100,30 @@ console.log('== 7. 每日补跑通道照常结掉"今天到期"的仓位 ==');
   ok('成交价取当日现价 11', out[0] && out[0].closePrice === 11);
 }
 
+console.log('== 8. T+1：龙行刺当日买入触及 4% 止损，也不许当日卖 ==');
+{
+  const led = mkLedger([pos({
+    id: 'l1', strategy: 'lxs', code: '603929', name: '亚翔集成',
+    buyDate: '20261210', sellDate: '20261211', buyPrice: 25, planStop: 24
+  })]);
+  const out = settleLedger(led, { '603929': { price: 23.8, open: 25 } }, '20261210', 1000);
+  ok('不当日平仓', out.filter(x => x.closePrice).length === 0, JSON.stringify(out));
+  ok('标记 T+1 锁定', out.some(x => x.t1Hold === '20261210'), JSON.stringify(out));
+  ok('持仓仍在', led.accounts.zhuangzhu.positions.length === 1);
+}
+
+console.log('== 9. T+1：次日开盘按止损口径正常卖出 ==');
+{
+  const led = mkLedger([pos({
+    id: 'l2', strategy: 'lxs', code: '603929', name: '亚翔集成',
+    buyDate: '20261210', sellDate: '20261211', buyPrice: 25, planStop: 24
+  })]);
+  // 次日现价 24.6 未再破止损 → 走「次日开盘无条件走」，按次日开盘价 24.2 成交
+  const out = settleLedger(led, { '603929': { price: 24.6, open: 24.2 } }, '20261211', 935);
+  ok('次日开盘卖出 1 笔', out.filter(x => x.closePrice).length === 1, JSON.stringify(out));
+  ok('按次开盘价成交', out[0] && out[0].closePrice === 24.2, String(out[0] && out[0].closePrice));
+  ok('持仓清空', led.accounts.zhuangzhu.positions.length === 0);
+}
+
 console.log('\n===== ' + pass + ' 通过 / ' + fail + ' 失败 =====');
 process.exitCode = fail ? 1 : 0;
