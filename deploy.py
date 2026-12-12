@@ -47,6 +47,54 @@ DEFAULT_PORT = 8765
 PERSIST_DIRS = ('data',)
 PERSIST_FILES = ('server/server.conf',)
 
+# 部署清理「旧版本残留文件」时，顶层永不触碰的目录：
+# 持久数据 / 备份 / 离线包收件箱 / 依赖 / 便携数据库 / 版本产物 / 本地开发与临时目录。
+# 清理只删「新包已不再包含、又不在此清单内」的代码文件，绝不进入这些目录。
+PROTECTED_TOP_DIRS = {
+    'data', 'backup', 'deploy_in', '__pycache__', '.staging', '.oldcode',
+    '.protected', '.git', 'release', 'pg', 'vendor', 'node_modules',
+    '研究', '_归档_临时调试', 'auction-backfill-cache', 'auction-backfill-tdx',
+    '.idea', '.vscode', '.workbuddy', 'dist', '_bt_cache',
+}
+# 受保护的文件与后缀（日志 / 缓存 / 未完成下载，都不按残留删）
+PROTECTED_FILES = {'server/server.conf'}
+PROTECTED_EXT = {'.log', '.pyc', '.tmp', '.downloading', '.p.downloading'}
+# 自动清理只针对旧版本遗留的启动/部署/静默脚本（.bat/.cmd/.vbs/.ps1）；
+# .py/.js 等代码与运行期文件不替用户删，避免误删本地开发脚本或未跟踪的运行期脚本。
+CLEANABLE_EXT = {'.bat', '.cmd', '.vbs', '.ps1'}
+
+# 只在「名单内」才删：这些都是历史上已经下线、git 里也已删除的脚本。
+# 采用白名单而不是「新包没有就删」，是为了绝不误删用户自己在服务器目录里放的脚本；
+# 之后再有脚本下线，把它的相对路径补到这里即可（路径用 / 分隔）。
+LEGACY_SCRIPTS = {
+    # 早期自启/看门狗（已并入一套计划任务 XiaobingService_Boot/Watchdog）
+    '安装开机自启_服务看门狗.bat',
+    '卸载开机自启.bat',
+    '工具/安装开机自启_服务看门狗.bat',
+    '工具/卸载开机自启.bat',
+    # 早期部署入口（已被 一键部署/一键更新-本地/一键更新-在线 取代）
+    '本地部署.bat',
+    '网上部署.bat',
+    '一键升级.bat',
+    '工具/旧版_一键部署.bat',
+    '工具/旧版_一键更新.bat',
+    '工具/旧版_一键卸载.bat',
+    '工具/启动工作台.bat',
+    # 早期「后台采集 / 静默采集」一套（已并入服务内置采集线程 + 计划任务）
+    '工具/安装后台采集.bat',
+    '工具/卸载后台采集.bat',
+    '工具/启动实盘采集_静默.vbs',
+    '工具/启动数据服务_静默.vbs',
+    'server/静默采集.vbs',
+    # 早期诊断与回放入口
+    '诊断修复访问.bat',
+    'replay_today.bat',
+    # 根目录旧版环境配置（现为 工具/环境配置.bat）
+    '环境配置.bat',
+    # v2.3.15 下线：引用已删除的悬浮窗/盘中窗，且绕过 start_daemon 直起 tdx_bridge
+    '工具/启动工作台_高级.bat',
+}
+
 # 打包时排除的目录/文件
 EXCLUDE_DIRS = {
     '__pycache__', '.git', '.idea', '.vscode', '.workbuddy',
@@ -493,6 +541,55 @@ def merge_persist(root, extract_root):
             shutil.copy2(src, dst)
 
 
+def cleanup_orphans(root, staging_files, dry=False):
+    """删除历史已下线的旧版本脚本（名单见 LEGACY_SCRIPTS）。
+
+    背景：历史部署是覆盖式安装，只写不删，早期下线的旧 bat/vbs 会一直留在
+    服务器目录里，更新多少次都不会自己消失。本步骤在覆盖安装之后、启动之前，
+    按 LEGACY_SCRIPTS 名单清理。
+
+    安全边界：
+      - 只删名单内的文件，名单外的一律不删（避免误删用户自建脚本），仅提示；
+      - 备份已在 backup_current 完成（代码文件都进了 backup/），删除可回滚；
+      - PROTECTED_TOP_DIRS / PROTECTED_FILES / PROTECTED_EXT 一律不碰；
+      - 只删文件，不删目录；
+      - dry=True 只返回清单，不落盘。
+    返回 (已删清单, 名单外未删的脚本清单)。
+    """
+    removed, kept = [], []
+    for dirpath, dirnames, filenames in os.walk(root):
+        rel_dir = os.path.relpath(dirpath, root).replace('\\', '/')
+        top = rel_dir.split('/')[0] if rel_dir != '.' else ''
+        if top in PROTECTED_TOP_DIRS:
+            dirnames[:] = []
+            continue
+        dirnames[:] = [d for d in dirnames
+                       if d not in PROTECTED_TOP_DIRS and not d.startswith('_edge_profile')]
+        for fn in filenames:
+            ext = os.path.splitext(fn)[1].lower()
+            if ext not in CLEANABLE_EXT:
+                continue
+            rel = os.path.relpath(os.path.join(dirpath, fn), root).replace('\\', '/')
+            if rel in PROTECTED_FILES or ext in PROTECTED_EXT:
+                continue
+            if rel_dir == '.' and fn.startswith('_'):
+                continue
+            if rel in staging_files:
+                continue
+            if rel in LEGACY_SCRIPTS:
+                removed.append(rel)
+            else:
+                kept.append(rel)
+    if dry:
+        return removed, kept
+    for rel in removed:
+        try:
+            os.remove(os.path.join(root, rel.replace('/', os.sep)))
+        except OSError:
+            pass
+    return removed, kept
+
+
 def health_check(root):
     """健康检查：读端口 + 探活 /api/health。返回 (ok, 消息, 快照数据)。"""
     port = read_port(root)
@@ -702,6 +799,11 @@ def cmd_deploy(args):
 
     copied = 0
     failed = []
+    # 新包文件清单（相对包根），供清理旧版本残留脚本比对
+    staging_files = set()
+    for dp, _, fns in os.walk(staging):
+        for fn in fns:
+            staging_files.add(os.path.relpath(os.path.join(dp, fn), staging).replace('\\', '/'))
     # 这些顶层项永不从 staging 覆盖：持久数据 / 备份 / 收件箱 / 临时目录
     skip_top = ('backup', 'deploy_in', 'data', '__pycache__',
                 '.staging', '.oldcode', '.protected', '.git')
@@ -725,6 +827,17 @@ def cmd_deploy(args):
                 copied += 1
             except OSError as e:
                 failed.append((rel, str(e)))
+    # 清理历史已下线的旧版本脚本（名单 LEGACY_SCRIPTS）；名单外的脚本只提示不删
+    if not getattr(args, 'no_clean', False):
+        orphans, kept = cleanup_orphans(root, staging_files)
+        if orphans:
+            print(f'  [5/6] 清理已下线的旧脚本 {len(orphans)} 个：')
+            for rel in orphans[:15]:
+                print('        - ' + rel)
+        if kept:
+            print(f'  [5/6] 保留 {len(kept)} 个非发布包脚本（不在下线名单，未删除）：')
+            for rel in kept[:8]:
+                print('        · ' + rel)
     shutil.rmtree(staging, ignore_errors=True)
     print(f'  [5/6] 已覆盖安装 {copied} 个文件' + (f'，{len(failed)} 个失败' if failed else ''))
     for rel, err in failed[:5]:
@@ -1114,15 +1227,18 @@ def main():
 
     d = sub.add_parser('deploy', help='从 deploy_in/ 或 --from 一键部署（首次安装/重装）')
     d.add_argument('--from', dest='_from', help='安装包路径')
+    d.add_argument('--no-clean', action='store_true', help='不清理旧版本残留脚本')
 
     lo = sub.add_parser('local', aliases=['update-local'], help='本地更新：只用 deploy_in/ 的包，不联网')
     lo.add_argument('--from', dest='_from', help='指定安装包路径（默认挑 deploy_in/ 里版本最高的）')
     lo.add_argument('--force', action='store_true', help='同版本重装 / 允许降级')
+    lo.add_argument('--no-clean', action='store_true', help='不清理旧版本残留脚本')
 
     u = sub.add_parser('update', help='在线拉取最新并部署；--from 可指定本地升级包直接更新（无需卸载）')
     u.add_argument('--repo', help='GitHub 仓库 owner/name')
     u.add_argument('--version', help='指定版本')
     u.add_argument('--force', action='store_true', help='同版本也强制重装')
+    u.add_argument('--no-clean', action='store_true', help='不清理旧版本残留脚本')
     u.add_argument('--from', dest='_from', help='本地升级包路径（zip）。上传升级包后执行 update --from <zip> 即完成更新')
 
     sub.add_parser('rollback', help='回滚到最近一次备份')
