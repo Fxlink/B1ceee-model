@@ -1418,6 +1418,7 @@ function renderStrategyTabs() {
       </details>` : '';
 
     const bodyHtml = `
+      <div id="hold-${m.k}"></div>
       ${lockBar}${marketStrip}${sectorBox}
       <div class="strat-head ${r.empty ? 'no' : 'ok'}">
         <div class="strat-verdict">${r.empty
@@ -1446,6 +1447,8 @@ function renderStrategyTabs() {
       host.innerHTML = bodyHtml;
     }
   });
+  // 页签内容刚重建，顺手把每人的持仓块填上（只在引价刷新时单独刷这块，不重排整页）
+  if (typeof renderHoldBoxes === 'function') renderHoldBoxes();
 }
 
 /* ===================== 持仓跟踪（买了就记，之后每天给处置） =====================
@@ -1675,86 +1678,147 @@ function trackTimeText(v) {
     p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
 }
 
-/** 自动跟踪（v2.3.10）：四个人四本账，各按本人教材选票、各按本人买点成交、各按本人卖点卖出。
- *  面板只负责"四人现在手里有什么、今天各买了什么价"，不参与选股；
- *  「今日推荐 · 教材门槛」仍是今天在观察的票，两件事分开看。
+/** 自动跟踪（v2.3.11）：置顶，只回答"四人今天花了多少钱买了什么、收了多少钱卖了什么"。
+ *  细账（在手持仓、止损、卖出日、处置建议、最近结算）全部下沉到下面各人页签。
  */
+function yuan(v) {
+  if (v == null || isNaN(v)) return '—';
+  return '¥' + Number(v).toLocaleString('zh-CN', { maximumFractionDigits: 0 });
+}
+
+/** 今天结算掉的记录：今日文件 + 最近几天的历史里，closedAt 落在今天的那些 */
+function trackClosedToday(today) {
+  const seen = {};
+  const out = [];
+  const push = r => {
+    if (!r || !(Number(r.closePrice) > 0)) return;
+    const at = String(r.closedAt || r.closeTs || '').slice(0, 10).replace(/-/g, '');
+    if (at ? at !== today : String(r.date || '') !== today) return;
+    const key = r.id || (r.strategy + '|' + r.code);
+    if (seen[key]) return;
+    seen[key] = 1;
+    out.push(r);
+  };
+  (AUTO.rows || []).forEach(push);
+  (AUTO.history || []).forEach(d => (d.records || []).forEach(push));
+  return out;
+}
+
 function renderTrackPanel() {
   const host = document.getElementById('trackPanel');
   if (!host) return;
   if (!AUTO.at && !AUTO.loading) AUTO.load();
   const today = String(AUTO.dataDate || AUTO.date() || '');
-  const hist = AUTO.history || [];
-  const head = `<div class="track-head"><b>自动跟踪 · 四人四本账</b><em>各按本人教材选票、各按本人买点成交、各按本人卖点卖出 · 每人 10 万本金 · 成本＝触发那一刻的现价（小冰按开盘价）</em></div>
-    <div class="track-sub">无需任何操作。服务端 9:24 起自己抓竞价，9:25 后第一份即锁定；盘中现价约 10 秒刷一次、四人成交与持仓约 30 秒同步一次。更新时间：${stratEsc(trackTimeText(AUTO.updatedAt))}</div>`;
+  const closedToday = trackClosedToday(today);
+  const head = `<div class="track-head"><b>自动追踪 · 今日成交</b><em>四个人四本账：今天各花了多少钱买了什么、收了多少钱卖了什么 · 每人 10 万本金</em></div>
+    <div class="track-sub">无需任何操作。服务端 9:24 起自己抓竞价，9:25 后第一份即锁定；盘中约 10 秒刷一次现价、30 秒同步一次成交。更新时间：${stratEsc(trackTimeText(AUTO.updatedAt))}　·　明细看下面各人页签</div>`;
 
-  const cards = TRACK_ORDER.map(k => {
+  const lines = TRACK_ORDER.map(k => {
     const a = AUTO.accounts[k] || {};
-    const poss = (a.positions || []).slice()
-      .sort((x, y) => String(y.buyDate || '').localeCompare(String(x.buyDate || '')));
-    const boughtToday = poss.filter(p => String(p.buyDate) === String(today));
-    const money = v => (v == null || isNaN(v)) ? '—' : Number(v).toLocaleString('zh-CN', { maximumFractionDigits: 0 });
-    const rows = poss.map(p => {
-      const q = (state.today.quotes || {})[p.code] || (state.realtimeQuotes || {})[p.code] || {};
-      const price = q.price != null && !isNaN(q.price) ? Number(q.price) : null;
-      const cost = p.buyPrice != null ? Number(p.buyPrice) : null;
-      const pnl = (price != null && cost) ? (price / cost - 1) * 100 : null;
-      const view = Object.assign({}, p, { planSellDay: ymdToMmdd(p.sellDate) });
-      const ad = trackAdvise(view, price);
-      const isNew = String(p.buyDate) === String(today);
-      const buyT = (String(p.buyTs || '').match(/(\d{2}:\d{2})/) || [])[1] || '';
-      const buyTxt = (String(p.buyDate || '').length === 8 ? ymdToMmdd(p.buyDate) : '') +
-        (buyT ? ' ' + buyT : (String(p.buyDate || '').length === 8 ? '' : (p.buyTs || '—')));
-      return `<tr${isNew ? ' class="tp-new-row"' : ''}>
-        <td><b>${stratEsc(p.name)}</b> <em>${stratEsc(p.code)}</em>${isNew ? '<span class="tp-new">今日</span>' : ''}</td>
-        <td>${stratEsc(buyTxt || '—')}</td>
-        <td>${cost == null ? '—' : cost.toFixed(2)}</td>
-        <td>${p.qty == null ? '—' : Number(p.qty)}</td>
-        <td>${price == null ? '—' : price.toFixed(2)}</td>
-        <td class="${pnl == null ? '' : (pnl > 0 ? 'up' : 'dn')}">${pnl == null ? '—' : (pnl > 0 ? '+' : '') + pnl.toFixed(1) + '%'}</td>
-        <td>${p.planStop == null ? '—' : Number(p.planStop).toFixed(2)}</td>
-        <td>${stratEsc(ymdToMmdd(p.sellDate))}</td>
-        <td class="track-adv ${ad.tone}">${stratEsc(ad.text)}</td>
-      </tr>`;
-    }).join('');
-    return `<div class="tp-card">
-      <div class="tp-head">
-        <b>${STRAT_NAME[k] || k}</b><span class="tp-buy">${TRACK_BUYPOINT[k] || ''}</span>
-        <span class="tp-num">总资产 <b>${money(a.equity)}</b></span>
-        <span class="tp-num">现金 <b>${money(a.cash)}</b></span>
-        <span class="tp-num">在手 <b>${poss.length}</b></span>
-        <span class="tp-num">今日买入 <b>${boughtToday.length}</b></span>
+    const poss = a.positions || [];
+    const buys = poss.filter(p => String(p.buyDate) === String(today) && p.buyPrice > 0);
+    const sells = closedToday.filter(r => String(r.strategy) === k);
+    const buyAmt = buys.reduce((s, p) => s + Number(p.buyPrice) * Number(p.qty || 0), 0);
+    const sellAmt = sells.reduce((s, r) => s + Number(r.closePrice) * Number(r.qty || 0), 0);
+    const pnlAmt = sells.reduce((s, r) => s + (Number(r.pnlAmount) || 0), 0);
+    const buyTxt = buys.length
+      ? buys.map(p => stratEsc(p.name) + ' ' + Number(p.buyPrice).toFixed(2) + '×' + Number(p.qty) +
+        '（' + ((String(p.buyTs || '').match(/(\d{2}:\d{2})/) || [])[1] || '—') + '）').join('、')
+      : '';
+    const sellTxt = sells.length
+      ? sells.map(r => stratEsc(r.name) + ' ' + Number(r.closePrice).toFixed(2) + '×' + Number(r.qty) +
+        '（' + (r.pnlPct == null ? '—' : (Number(r.pnlPct) > 0 ? '+' : '') + Number(r.pnlPct).toFixed(1) + '%') + '）').join('、')
+      : '';
+    return `<div class="tp-line">
+      <b>${STRAT_NAME[k] || k}</b>
+      <div class="tp-flows">
+        <span class="tp-flow buy">${buys.length
+          ? '买 <em>' + buys.length + ' 笔 ' + yuan(buyAmt) + '</em>：' + buyTxt
+          : '今天没买'}</span>
+        <span class="tp-flow sell">${sells.length
+          ? '卖 <em>' + sells.length + ' 笔 ' + yuan(sellAmt) + '</em><i class="' + (pnlAmt >= 0 ? 'up' : 'dn') + '">' +
+            (pnlAmt >= 0 ? '+' : '−') + Math.abs(Math.round(pnlAmt)).toLocaleString('zh-CN') + '</i>：' + sellTxt
+          : '今天没卖'}</span>
       </div>
-      ${poss.length ? `<table class="track-table tp-table">
-        <thead><tr><th>名称</th><th>买入</th><th>成本</th><th>股数</th><th>现价</th><th>浮动</th><th>止损</th><th>卖出日</th><th>处置建议</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>`
-        : `<div class="track-empty">${dayGate().stale
-          ? '今天' + (dayGate().tradeDay ? '竞价还没出' : '休市') + '，' + (STRAT_NAME[k] || k) + '空仓。'
-          : '今天还没买，等买点触发（9:25 后才有记录）。'}</div>`}
+      <span class="tp-cash">现金 ${yuan(a.cash)} · 总资产 ${yuan(a.equity)}</span>
     </div>`;
   }).join('');
 
-  const histBox = hist.length ? `
-    <details class="track-hist">
-      <summary>最近结算（${hist.reduce((n, x) => n + (x.records || []).length, 0)} 笔）</summary>
-      <table class="track-table">
-        <thead><tr><th>日期</th><th>名称</th><th>账户</th><th>买价</th><th>卖价</th><th>盈亏</th></tr></thead>
-        <tbody>
-        ${hist.flatMap(x => (x.records || []).map(r => `<tr>
-          <td>${stratEsc(String(x.date || '')).slice(4, 6)}-${stratEsc(String(x.date || '')).slice(6, 8)}</td>
-          <td><b>${stratEsc(r.name)}</b> <em>${stratEsc(r.code)}</em></td>
-          <td>${stratEsc(STRAT_NAME[r.strategy] || r.strategy)}</td>
-          <td>${r.buyPrice == null ? '—' : Number(r.buyPrice).toFixed(2)}</td>
-          <td>${r.closePrice == null ? '—' : Number(r.closePrice).toFixed(2)}</td>
-          <td class="${r.pnlPct == null ? '' : (r.pnlPct > 0 ? 'up' : 'dn')}">${r.pnlPct == null ? '—' : (r.pnlPct > 0 ? '+' : '') + Number(r.pnlPct).toFixed(1) + '%'}</td>
-        </tr>`)).join('')}
-        </tbody>
-      </table>
-    </details>` : '';
+  host.innerHTML = `<div class="track-box">${head}
+    <div class="tp-lines">${lines}</div>
+    <div class="track-note">口径：四个人四本账，各自从当日全池按本人教材选票、按本人买点成交、按本人卖点卖出，互不共用资金与仓位；同一只票被两人以上买到，会在各自那一行各算一遍。金额＝成交价×股数（买入不含费用，卖出不含费用）；卖出行的括号里是该笔盈亏比例。到期没结算的仓位按卖出日收盘价补平。${AUTO.err ? '<span class="track-err">' + stratEsc(AUTO.err) + '</span>' : ''}</div></div>`;
+  renderHoldBoxes();
+}
 
-  host.innerHTML = `<div class="track-box">${head}<div class="tp-grid">${cards}</div>${histBox}
-    <div class="track-note">口径：四个人四本账，各自从当日全池按本人教材选票、按本人买点成交，互不共用资金与仓位；同一只票被两人以上买到，会在各自的卡里各出现一行。成本＝触发那一刻的现价（小冰按开盘价），股数＝以各自 10 万本金与本战法仓位折算；卖出按本人教材盘中触发，到期没结算的按卖出日收盘价补平。${AUTO.err ? '<span class="track-err">' + stratEsc(AUTO.err) + '</span>' : ''}</div></div>`;
+/** 各人页签里的"手里的票 + 怎么操作"：成本、股数、现价、浮动、止损、卖出日、处置建议 */
+function personHoldBox(k) {
+  if (!(AUTO.at || AUTO.loading) || !AUTO.accounts[k]) {
+    return `<div class="tp-card"><div class="tp-head"><b>${STRAT_NAME[k] || k} · 手里的票</b></div>
+      <div class="track-empty">持仓还没读到。</div></div>`;
+  }
+  const a = AUTO.accounts[k];
+  const poss = (a.positions || []).slice()
+    .sort((x, y) => String(y.buyDate || '').localeCompare(String(x.buyDate || '')));
+  const today = String(AUTO.dataDate || AUTO.date() || '');
+  const hist = (AUTO.history || []).flatMap(d => (d.records || [])
+    .filter(r => String(r.strategy) === k && Number(r.closePrice) > 0)
+    .map(r => ({ date: d.date, r: r })));
+  const rows = poss.map(p => {
+    const q = (state.today.quotes || {})[p.code] || (state.realtimeQuotes || {})[p.code] || {};
+    const price = q.price != null && !isNaN(q.price) ? Number(q.price) : null;
+    const cost = p.buyPrice != null ? Number(p.buyPrice) : null;
+    const pnl = (price != null && cost) ? (price / cost - 1) * 100 : null;
+    const ad = trackAdvise(Object.assign({}, p, { planSellDay: ymdToMmdd(p.sellDate) }), price);
+    const isNew = String(p.buyDate) === String(today);
+    const buyT = (String(p.buyTs || '').match(/(\d{2}:\d{2})/) || [])[1] || '';
+    const buyTxt = (String(p.buyDate || '').length === 8 ? ymdToMmdd(p.buyDate) : '') + (buyT ? ' ' + buyT : '');
+    return `<tr${isNew ? ' class="tp-new-row"' : ''}>
+      <td><b>${stratEsc(p.name)}</b> <em>${stratEsc(p.code)}</em>${isNew ? '<span class="tp-new">今日</span>' : ''}</td>
+      <td>${stratEsc(buyTxt || '—')}</td>
+      <td>${cost == null ? '—' : cost.toFixed(2)}</td>
+      <td>${p.qty == null ? '—' : Number(p.qty)}</td>
+      <td>${price == null ? '—' : price.toFixed(2)}</td>
+      <td class="${pnl == null ? '' : (pnl > 0 ? 'up' : 'dn')}">${pnl == null ? '—' : (pnl > 0 ? '+' : '') + pnl.toFixed(1) + '%'}</td>
+      <td>${p.planStop == null ? '—' : Number(p.planStop).toFixed(2)}</td>
+      <td>${stratEsc(ymdToMmdd(p.sellDate))}</td>
+      <td class="track-adv ${ad.tone}">${stratEsc(ad.text)}</td>
+    </tr>`;
+  }).join('');
+  const histBox = hist.length ? `<details class="track-hist"><summary>${STRAT_NAME[k] || k} 最近结算（${hist.length} 笔）</summary>
+    <table class="track-table">
+      <thead><tr><th>日期</th><th>名称</th><th>买价</th><th>股数</th><th>卖价</th><th>盈亏</th><th>原因</th></tr></thead>
+      <tbody>${hist.slice(0, 12).map(x => `<tr>
+        <td>${stratEsc(ymdToMmdd(String(x.date || '')))}</td>
+        <td><b>${stratEsc(x.r.name)}</b> <em>${stratEsc(x.r.code)}</em></td>
+        <td>${x.r.buyPrice == null ? '—' : Number(x.r.buyPrice).toFixed(2)}</td>
+        <td>${x.r.qty == null ? '—' : Number(x.r.qty)}</td>
+        <td>${Number(x.r.closePrice).toFixed(2)}</td>
+        <td class="${x.r.pnlPct == null ? '' : (Number(x.r.pnlPct) > 0 ? 'up' : 'dn')}">${x.r.pnlPct == null ? '—' : (Number(x.r.pnlPct) > 0 ? '+' : '') + Number(x.r.pnlPct).toFixed(1) + '%'}</td>
+        <td class="track-adv">${stratEsc(x.r.closeReason || '—')}</td>
+      </tr>`).join('')}</tbody>
+    </table></details>` : '';
+  return `<div class="tp-card">
+    <div class="tp-head"><b>${STRAT_NAME[k] || k} · 手里的票</b><span class="tp-buy">${TRACK_BUYPOINT[k] || ''}</span>
+      <span class="tp-num">在手 <b>${poss.length}</b></span>
+      <span class="tp-num">现金 <b>${yuan(a.cash)}</b></span>
+      <span class="tp-num">总资产 <b>${yuan(a.equity)}</b></span>
+    </div>
+    ${poss.length ? `<table class="track-table tp-table">
+      <thead><tr><th>名称</th><th>买入</th><th>成本</th><th>股数</th><th>现价</th><th>浮动</th><th>止损</th><th>卖出日</th><th>处置建议</th></tr></thead>
+      <tbody>${rows}</tbody></table>`
+      : `<div class="track-empty">${dayGate().stale
+        ? '今天' + (dayGate().tradeDay ? '竞价还没出' : '休市') + '，' + (STRAT_NAME[k] || k) + '空仓。'
+        : '今天还没买，等买点触发（9:25 后才有记录）。'}</div>`}
+    ${histBox}
+  </div>`;
+}
+
+/** 四个页签里的持仓块统一刷新（不动页签里其它内容，避免每次跟着现价重排整页） */
+function renderHoldBoxes() {
+  TRACK_ORDER.forEach(k => {
+    const el = document.getElementById('hold-' + k);
+    if (el) el.innerHTML = personHoldBox(k);
+  });
 }
 
 /**
