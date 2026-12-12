@@ -1,8 +1,8 @@
 name: 小冰模型 · 发布
 
-# 触发方式：
-#  1) GitHub 页面手动 Run workflow（可填版本/说明）
-#  2) push 到 main 且改动了 VERSION —— 开发机没有 git 时，改 VERSION 即触发自动打包
+# 触发：
+#  1) 手动 Run workflow（可填版本/说明）
+#  2) push 到 main 且改动 VERSION 或本文件 —— 开发机没有 git 时，改 VERSION 即自动打包
 # 注意：workflow 用 GITHUB_TOKEN 回写 release/，该推送不会再触发本 workflow（不会死循环）。
 on:
   workflow_dispatch:
@@ -17,6 +17,7 @@ on:
     branches: [main]
     paths:
       - VERSION
+      - '.github/workflows/release.yml'
 
 permissions:
   contents: write
@@ -30,6 +31,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
@@ -59,7 +62,8 @@ jobs:
             echo "release/ 无变化，跳过提交"
           else
             git commit -m "release: v${V} 发布包与清单（Actions 自动构建）"
-            git push
+            git pull --rebase origin main || true
+            git push origin HEAD:main
           fi
 
       - name: 发布到 GitHub Releases
