@@ -1564,7 +1564,7 @@ function trackAdvise(h, priceIn) {
   const cost = h.buyPrice || (h.cost != null ? Number(h.cost) : null);
   const stop = h.planStop || (h.stop != null ? Number(h.stop) : null);
   const st = h.strategy || 'manual';
-  const nameOf = { zhuangzhu: '庄主', zqnvwang: '周期女王', lxs: '龙行刺', xiaobing: '小冰', manual: '手工/实盘' }[st] || st;
+  const nameOf = { zhuangzhu: '庄主', zqnvwang: '周期女王', lxs: '龙行刺', xiaobing: '小冰同学', manual: '手工/实盘' }[st] || st;
   if (price == null) {
     return { tone: '', text: '等实时报价…先按止损 ' + (stop == null ? '—' : stop.toFixed(2)) + ' 盯住' };
   }
@@ -1598,7 +1598,7 @@ function trackAdvise(h, priceIn) {
     if (pnl != null && pnl <= -2) {
       return { tone: 'warn', text: '回踩 ' + pnl.toFixed(1) + '%、未破止损：可小仓补（≤原仓一半）；破止损无条件走' + sellTxt };
     }
-    return { tone: '', text: '小冰按挂单计划：未破止损持有，冲高不封板减半' + sellTxt };
+    return { tone: '', text: '小冰同学按挂单计划：未破止损持有，冲高不封板减半' + sellTxt };
   }
   return { tone: '', text: '未绑定战法：按止损 ' + (stop == null ? '—' : stop.toFixed(2)) + ' 执行，跌破即走' };
 }
@@ -1653,7 +1653,7 @@ const AUTO = {
   }
 };
 
-const STRAT_NAME = { xiaobing: '小冰', zhuangzhu: '庄主', zqnvwang: '周期女王', lxs: '龙行刺', manual: '实盘' };
+const STRAT_NAME = { xiaobing: '小冰同学', zhuangzhu: '庄主', zqnvwang: '周期女王', lxs: '龙行刺', manual: '实盘' };
 
 /** 四本账的固定顺序与各人买点（口径要能一眼看懂，别再统一写成一回事） */
 const TRACK_ORDER = ['xiaobing', 'zhuangzhu', 'zqnvwang', 'lxs'];
@@ -1678,9 +1678,9 @@ function trackTimeText(v) {
     p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
 }
 
-/** 自动跟踪（v2.3.11）：置顶，只回答"四人今天花了多少钱买了什么、收了多少钱卖了什么"。
- *  细账（在手持仓、止损、卖出日、处置建议、最近结算）全部下沉到下面各人页签。
- */
+/** 自动追踪（v2.3.12）：置顶的实时成交流——今天谁买了什么、什么价、现在浮盈浮亏多少；
+ *  谁卖了什么、盈亏多少。最新在上，最多 30 条。细账（止损、卖出日、处置建议、最近结算）
+ *  仍在下面各人页签的持仓块里。 */
 function yuan(v) {
   if (v == null || isNaN(v)) return '—';
   return '¥' + Number(v).toLocaleString('zh-CN', { maximumFractionDigits: 0 });
@@ -1704,49 +1704,112 @@ function trackClosedToday(today) {
   return out;
 }
 
+function hhmmOf(v) {
+  const m = String(v || '').match(/(\d{2}):(\d{2})/);
+  return m ? m[1] + ':' + m[2] : '';
+}
+function sellSortKey(v) {
+  const s = String(v || '');
+  if (!s) return '';
+  const d = new Date(s);
+  if (isNaN(d.getTime())) return s.replace(/[-:T]/g, '').slice(0, 11);
+  const p = n => (n < 10 ? '0' : '') + n;
+  return '' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + ' ' +
+    p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function mmddText(ymd) {
+  return String(ymd || '').length === 8 ? ymd.slice(4, 6) + '-' + ymd.slice(6, 8) : '—';
+}
+/** 报价里取现价（今日竞价报价 + 实时报价合并） */
+function feedQuote(code) {
+  return (state.today.quotes || {})[code] || (state.realtimeQuotes || {})[code] || {};
+}
+
+/** 组装今日成交事件：买入腿（在持的今日买入 + 当日已平掉的）+ 今日卖出腿，按时间倒序 */
+function trackFeedEvents(today) {
+  const evs = [];
+  const seen = {};
+  const addBuy = (person, code, name, qty, cost, buyDate, buyTs) => {
+    if (!code || !(Number(qty) > 0)) return;
+    const key = 'b|' + person + '|' + code + '|' + (buyTs || '') + '|' + qty;
+    if (seen[key]) return;
+    seen[key] = 1;
+    evs.push({ type: 'buy', person, ymd: String(buyDate || ''), hhmm: hhmmOf(buyTs),
+      code: String(code), name: name || code, qty: Number(qty), cost: Number(cost) });
+  };
+  TRACK_ORDER.forEach(k => {
+    const a = AUTO.accounts[k] || {};
+    (a.positions || []).forEach(p => {
+      if (!p || String(p.buyDate) !== String(today)) return;
+      addBuy(k, p.code, p.name, p.qty, p.buyPrice, p.buyDate, p.buyTs);
+    });
+  });
+  const collectClosed = r => {
+    if (!r || String(r.buyDate) !== String(today)) return;
+    addBuy(r.strategy, r.code, r.name, r.qty, r.buyPrice, r.buyDate, r.buyTs);
+  };
+  (AUTO.rows || []).forEach(collectClosed);
+  (AUTO.history || []).forEach(d => (d.records || []).forEach(collectClosed));
+
+  trackClosedToday(today).forEach(r => {
+    if (!r || !(Number(r.qty) > 0)) return;
+    const sk = sellSortKey(r.closedAt || r.closeTs);
+    evs.push({ type: 'sell', person: r.strategy, tsKey: sk, ymd: sk.slice(0, 8), hhmm: sk.slice(9, 14),
+      code: String(r.code), name: r.name || r.code, qty: Number(r.qty),
+      price: Number(r.closePrice), pnlPct: r.pnlPct, reason: r.closeReason });
+  });
+
+  evs.forEach(e => { if (!e.tsKey) e.tsKey = (e.ymd || '19700101') + ' ' + (e.hhmm || '00:00'); });
+  evs.sort((a, b) => b.tsKey.localeCompare(a.tsKey));
+  return evs.slice(0, 30);
+}
+
 function renderTrackPanel() {
   const host = document.getElementById('trackPanel');
   if (!host) return;
   if (!AUTO.at && !AUTO.loading) AUTO.load();
   const today = String(AUTO.dataDate || AUTO.date() || '');
-  const closedToday = trackClosedToday(today);
-  const head = `<div class="track-head"><b>自动追踪 · 今日成交</b><em>四个人四本账：今天各花了多少钱买了什么、收了多少钱卖了什么 · 每人 10 万本金</em></div>
-    <div class="track-sub">无需任何操作。服务端 9:24 起自己抓竞价，9:25 后第一份即锁定；盘中约 10 秒刷一次现价、30 秒同步一次成交。更新时间：${stratEsc(trackTimeText(AUTO.updatedAt))}　·　明细看下面各人页签</div>`;
+  const events = trackFeedEvents(today);
 
-  const lines = TRACK_ORDER.map(k => {
-    const a = AUTO.accounts[k] || {};
-    const poss = a.positions || [];
-    const buys = poss.filter(p => String(p.buyDate) === String(today) && p.buyPrice > 0);
-    const sells = closedToday.filter(r => String(r.strategy) === k);
-    const buyAmt = buys.reduce((s, p) => s + Number(p.buyPrice) * Number(p.qty || 0), 0);
-    const sellAmt = sells.reduce((s, r) => s + Number(r.closePrice) * Number(r.qty || 0), 0);
-    const pnlAmt = sells.reduce((s, r) => s + (Number(r.pnlAmount) || 0), 0);
-    const buyTxt = buys.length
-      ? buys.map(p => stratEsc(p.name) + ' ' + Number(p.buyPrice).toFixed(2) + '×' + Number(p.qty) +
-        '（' + ((String(p.buyTs || '').match(/(\d{2}:\d{2})/) || [])[1] || '—') + '）').join('、')
-      : '';
-    const sellTxt = sells.length
-      ? sells.map(r => stratEsc(r.name) + ' ' + Number(r.closePrice).toFixed(2) + '×' + Number(r.qty) +
-        '（' + (r.pnlPct == null ? '—' : (Number(r.pnlPct) > 0 ? '+' : '') + Number(r.pnlPct).toFixed(1) + '%') + '）').join('、')
-      : '';
-    return `<div class="tp-line">
-      <b>${STRAT_NAME[k] || k}</b>
-      <div class="tp-flows">
-        <span class="tp-flow buy">${buys.length
-          ? '买 <em>' + buys.length + ' 笔 ' + yuan(buyAmt) + '</em>：' + buyTxt
-          : '今天没买'}</span>
-        <span class="tp-flow sell">${sells.length
-          ? '卖 <em>' + sells.length + ' 笔 ' + yuan(sellAmt) + '</em><i class="' + (pnlAmt >= 0 ? 'up' : 'dn') + '">' +
-            (pnlAmt >= 0 ? '+' : '−') + Math.abs(Math.round(pnlAmt)).toLocaleString('zh-CN') + '</i>：' + sellTxt
-          : '今天没卖'}</span>
-      </div>
-      <span class="tp-cash">现金 ${yuan(a.cash)} · 总资产 ${yuan(a.equity)}</span>
+  const rows = events.map(e => {
+    const name = stratEsc(e.name);
+    const code = stratEsc(e.code);
+    if (e.type === 'buy') {
+      const q = feedQuote(e.code);
+      const price = q.price != null && !isNaN(q.price) ? Number(q.price) : null;
+      const float = (price != null && e.cost) ? (price / e.cost - 1) * 100 : null;
+      const priceTxt = price == null ? '—' : price.toFixed(2);
+      const floatTxt = float == null ? '—' : (float > 0 ? '+' : '') + float.toFixed(1) + '%';
+      const floatCls = float == null ? '' : (float > 0 ? 'up' : 'dn');
+      const timeTxt = mmddText(e.ymd) + ' ' + (e.hhmm || '—');
+      return `<div class="feed-row buy">
+        <span class="feed-time">${stratEsc(timeTxt)}</span>
+        <span class="feed-person">${stratEsc(STRAT_NAME[e.person] || e.person)}</span>
+        <span class="feed-act buy">买入</span>
+        <span class="feed-stock">${name} <em>${code}</em></span>
+        <span class="feed-meta">${e.qty} 股 · 成本 ${e.cost == null ? '—' : e.cost.toFixed(2)} · 现价 ${priceTxt} · 浮动 <i class="${floatCls}">${floatTxt}</i></span>
+      </div>`;
+    }
+    const timeTxt = mmddText(e.ymd) + ' ' + (e.hhmm || '—');
+    const pnlCls = e.pnlPct == null ? '' : (Number(e.pnlPct) > 0 ? 'up' : 'dn');
+    const pnlTxt = e.pnlPct == null ? '—' : (Number(e.pnlPct) > 0 ? '+' : '') + Number(e.pnlPct).toFixed(1) + '%';
+    return `<div class="feed-row sell">
+      <span class="feed-time">${stratEsc(timeTxt)}</span>
+      <span class="feed-person">${stratEsc(STRAT_NAME[e.person] || e.person)}</span>
+      <span class="feed-act sell">卖出</span>
+      <span class="feed-stock">${name} <em>${code}</em></span>
+      <span class="feed-meta">${e.qty} 股 · 卖价 ${e.price == null ? '—' : e.price.toFixed(2)} · 盈亏 <i class="${pnlCls}">${pnlTxt}</i></span>
     </div>`;
   }).join('');
 
-  host.innerHTML = `<div class="track-box">${head}
-    <div class="tp-lines">${lines}</div>
-    <div class="track-note">口径：四个人四本账，各自从当日全池按本人教材选票、按本人买点成交、按本人卖点卖出，互不共用资金与仓位；同一只票被两人以上买到，会在各自那一行各算一遍。金额＝成交价×股数（买入不含费用，卖出不含费用）；卖出行的括号里是该笔盈亏比例。到期没结算的仓位按卖出日收盘价补平。${AUTO.err ? '<span class="track-err">' + stratEsc(AUTO.err) + '</span>' : ''}</div></div>`;
+  const head = `<div class="track-head"><b>自动追踪 · 实时成交流</b><em>四人四本账：今天谁买了什么、什么价，谁卖了什么、盈亏多少 · 最新在上 · 每人 10 万本金</em></div>
+    <div class="track-sub">无需任何操作。服务端 9:24 起自己抓竞价，9:25 后第一笔即锁定；盘中约 10 秒刷一次现价、30 秒同步一次成交。更新时间：${stratEsc(trackTimeText(AUTO.updatedAt))}　·　持仓与处置建议看下面各人页签</div>`;
+  const body = events.length
+    ? `<div class="feed-list">${rows}</div>`
+    : `<div class="track-empty">今天还没有成交记录，9:25 竞价后第一笔触发会出现在这里。</div>`;
+
+  host.innerHTML = `<div class="track-box">${head}${body}
+    <div class="track-note">口径：四个人四本账，各自从当日全池按本人教材选票、按本人买点成交、按本人卖点卖出，互不共用资金与仓位；同一只票被两人以上买到，会在各自那条各记一遍。买入行的浮动＝现价相对成本；卖出行的盈亏＝该笔扣完费用的净额比例。到期没结算的仓位按卖出日收盘价补平。${AUTO.err ? '<span class="track-err">' + stratEsc(AUTO.err) + '</span>' : ''}</div></div>`;
   renderHoldBoxes();
 }
 
@@ -5363,7 +5426,7 @@ function renderPapersimDot() {
 /* ===== 小冰实盘 · 四个人的账户（每人 10 万，按战法仓位，四页签切换） ===== */
 const FOUR = {
   keys: ['xiaobing', 'zhuangzhu', 'zqnvwang', 'lxs'],
-  name: { xiaobing: '小冰', zhuangzhu: '庄主', zqnvwang: '周期女王', lxs: '龙行刺' },
+  name: { xiaobing: '小冰同学', zhuangzhu: '庄主', zqnvwang: '周期女王', lxs: '龙行刺' },
   rules: { xiaobing: '仓位 2 成', zhuangzhu: '仓位 3 成', zqnvwang: '按阶段 3/7 成', lxs: '仓位 3 成' },
   tab() {
     const u = new URLSearchParams(location.search).get('ftab');
@@ -5536,14 +5599,14 @@ function renderFourAccounts() {
           <div class="fa-stat"><span>手续费合计</span><b>${p.fees.toFixed(0)}</b></div>
           <div class="fa-stat"><span>已结算</span><b>${a.closed || 0} 笔 · 胜 ${a.wins || 0} 笔</b></div>
           <div class="fa-stat"><span>胜率</span><b>${a.winRate == null ? '—' : a.winRate + '%'}</b></div>
-          ${tab === 'xiaobing' && AUTO.entry ? `<div class="fa-stat fa-entry"><span>小冰买点</span><b>${stratEsc((AUTO.entry.config && AUTO.entry.config.mode) === 'open' ? '开盘价' : ((AUTO.entry.config && AUTO.entry.config.note) || AUTO.entry.config.mode))}</b><i>分时样本 ${AUTO.entry.sampleDays || 0} 天，够 10 天后自动重估</i></div>` : ''}
+          ${tab === 'xiaobing' && AUTO.entry ? `<div class="fa-stat fa-entry"><span>小冰同学买点</span><b>${stratEsc((AUTO.entry.config && AUTO.entry.config.mode) === 'open' ? '开盘价' : ((AUTO.entry.config && AUTO.entry.config.note) || AUTO.entry.config.mode))}</b><i>分时样本 ${AUTO.entry.sampleDays || 0} 天，够 10 天后自动重估</i></div>` : ''}
           <div class="fa-stat"><span>持仓</span><b>${rows.length} 只（${FOUR.rules[tab]}）</b></div>
           <div class="fa-stat"><span>待触发计划</span><b>${plans.filter(r => r.status === 'planned').length} 只</b></div>
         </div>
         ${planBox}
         ${holdings}
         ${closedBox}
-        <div class="track-note">口径：9:25 出计划买点与区间，<b>盘中现价进入本人区间才确认成交</b>，成交价取确认那一刻的现价快照、时间记到秒（例如 10:07:33），不再统一按 9:30 开盘价。买入从现金扣（成交额 + 佣金万 2.5 最低 5 元 + 过户费 0.001%），卖出回款扣（佣金 + 印花税 0.05% + 过户费），结算的盈亏是扣完双边费用的净额。每人起始 10 万、跨日滚动：亏了本金变少，第二天只能拿剩下的钱下单，买不起 1 手就不做。四人统一不买一字板、不在涨停价买入。各人卖点按教材：小冰 D2 收盘、庄主破买入日低点次日开盘走、周期女王跌破买入日最低价即走、龙行刺 4% 止损或次日开盘走。</div>
+        <div class="track-note">口径：9:25 出计划买点与区间，<b>盘中现价进入本人区间才确认成交</b>，成交价取确认那一刻的现价快照、时间记到秒（例如 10:07:33），不再统一按 9:30 开盘价。买入从现金扣（成交额 + 佣金万 2.5 最低 5 元 + 过户费 0.001%），卖出回款扣（佣金 + 印花税 0.05% + 过户费），结算的盈亏是扣完双边费用的净额。每人起始 10 万、跨日滚动：亏了本金变少，第二天只能拿剩下的钱下单，买不起 1 手就不做。四人统一不买一字板、不在涨停价买入。各人卖点按教材：小冰同学 D2 收盘、庄主破买入日低点次日开盘走、周期女王跌破买入日最低价即走、龙行刺 4% 止损或次日开盘走。</div>
       </div>
     </div>`;
   host.querySelectorAll('.fa-tab').forEach(b => b.onclick = () => {
