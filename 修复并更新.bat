@@ -12,6 +12,10 @@ rem    · bat/vbs 是 LF 行尾   -> 转 CRLF（否则 cmd 把整文件当一行，
 rem                              满屏「不是内部或外部命令」）
 rem    · ps1 缺 UTF-8 BOM     -> 补 BOM（WinPS 5.1 才不乱码）
 rem  治完自动复扫，确认全干净再往下更新。
+rem
+rem  v2.3.18 起更新顺序改为「本地包优先」：
+rem    先看 deploy_in\ 里有没有比当前新的 zip，有就直接装（不联网）；
+rem    没有或没装成功，才走在线下载（服务器常处内网/弱网，在线拉 6MB 包常超时）。
 rem ============================================================
 
 echo ============================================================
@@ -53,18 +57,27 @@ if errorlevel 1 (
   echo.
 )
 
-echo [2/3] 更新到最新版本...
-"%PY%" deploy.py update
-if errorlevel 1 (
-  echo.
-  echo     在线更新失败（可能是服务器不能上外网），改用 deploy_in 里的本地包...
+echo [2/3] 更新到最新版本（本地包优先）...
+set "HASPKG="
+for %%Z in ("deploy_in\*.zip") do set "HASPKG=1"
+if defined HASPKG (
+  echo     发现 deploy_in 里有安装包，先走本地更新（不联网）...
   "%PY%" deploy.py local
   if errorlevel 1 (
     echo.
-    echo [x] 本地包也没装上。请把 xiaobing-v2.3.17.zip 放进 deploy_in\ 后重试。
-    pause
-    exit /b 1
+    echo     本地更新没成功，转在线下载...
+    "%PY%" deploy.py update
   )
+) else (
+  echo     deploy_in 里没有安装包，走在线下载...
+  "%PY%" deploy.py update
+)
+if errorlevel 1 (
+  echo.
+  echo [x] 更新失败。
+  echo     把新版 xiaobing-v*.zip 拷进本目录的 deploy_in\ 文件夹，再双击本文件重试。
+  pause
+  exit /b 1
 )
 
 echo [3/3] 复验脚本编码...
