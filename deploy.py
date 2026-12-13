@@ -614,6 +614,140 @@ def cleanup_orphans(root, staging_files, dry=False):
     return removed, kept
 
 
+def _has_bare_lf(data):
+    """是否存在裸 LF（前面不是 CR）——cmd 最怕的就是这个。"""
+    for i, b in enumerate(data):
+        if b == 10 and (i == 0 or data[i - 1] != 13):
+            return True
+    return False
+
+
+def _looks_utf8_cjk(data):
+    """严格按 UTF-8 能否解码，且解出来含中文 → 判定「误存成 UTF-8 的中文脚本」。
+
+    真正的 GBK 中文几乎不可能同时满足这两条（GBK 双字节多不构成合法 UTF-8），
+    所以这个判断足够稳，不会把 GBK 文件误转。
+    """
+    if data[:3] == b'\xef\xbb\xbf':
+        data = data[3:]
+    try:
+        text = data.decode('utf-8')
+    except UnicodeDecodeError:
+        return False
+    return any('\u4e00' <= ch <= '\u9fff' for ch in text)
+
+
+def scan_scripts(root, exts=None):
+    """扫描目录下脚本的编码/行尾问题，返回 [(相对路径, 问题列表)]。
+
+    问题类型：
+      'lf'   —— .bat/.cmd/.vbs 有裸 LF（cmd 会把整文件当一行）
+      'utf8' —— .bat/.cmd/.vbs 是 UTF-8 中文（cmd 936 码页下满屏乱码）
+      'bom'  —— .ps1 缺 UTF-8 BOM（Windows PowerShell 5.1 下会乱码）
+    """
+    exts = exts or (SCRIPT_CRLF_EXTS | {'.ps1'})
+    issues = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        rel_dir = os.path.relpath(dirpath, root).replace('\\', '/')
+        top = rel_dir.split('/')[0] if rel_dir != '.' else ''
+        if top in PROTECTED_TOP_DIRS:
+            dirnames[:] = []
+            continue
+        dirnames[:] = [d for d in dirnames
+                       if d not in PROTECTED_TOP_DIRS and not d.startswith('_edge_profile')]
+        for fn in filenames:
+            ext = os.path.splitext(fn)[1].lower()
+            if ext not in exts:
+                continue
+            full = os.path.join(dirpath, fn)
+            try:
+                with open(full, 'rb') as f:
+                    data = f.read()
+            except OSError:
+                continue
+            rel = os.path.relpath(full, root).replace('\\', '/')
+            probs = []
+            if ext in SCRIPT_CRLF_EXTS:
+                if _has_bare_lf(data):
+                    probs.append('lf')
+                if _looks_utf8_cjk(data):
+                    probs.append('utf8')
+            elif ext == '.ps1' and data[:3] != b'\xef\xbb\xbf' and (
+                    _looks_utf8_cjk(data) or any(b > 127 for b in data)):
+                probs.append('bom')
+            if probs:
+                issues.append((rel, probs))
+    return issues
+
+
+def fix_scripts(root, dry=False):
+    """就地修复脚本编码/行尾：bat/vbs 转 GBK+CRLF，ps1 补 BOM。返回 (修复清单, 失败清单)。"""
+    fixed, failed = [], []
+    for rel, probs in scan_scripts(root):
+        full = os.path.join(root, rel.replace('/', os.sep))
+        ext = os.path.splitext(rel)[1].lower()
+        try:
+            with open(full, 'rb') as f:
+                data = f.read()
+            if 'utf8' in probs:
+                raw = data[3:] if data[:3] == b'\xef\xbb\xbf' else data
+                text = raw.decode('utf-8')
+                try:
+                    data = text.encode('gbk')
+                except UnicodeEncodeError:
+                    failed.append((rel, '含 GBK 编不出的字符（如 emoji），需手工处理'))
+                    continue
+            if ext in SCRIPT_CRLF_EXTS:
+                data = _crlf_bytes(data)
+            if ext == '.ps1' and data[:3] != b'\xef\xbb\xbf':
+                data = b'\xef\xbb\xbf' + data
+            if dry:
+                fixed.append(rel)
+            else:
+                with open(full, 'wb') as f:
+                    f.write(data)
+                fixed.append(rel)
+        except OSError as e:
+            failed.append((rel, str(e)))
+    return fixed, failed
+
+
+def cmd_fix_scripts(args):
+    root = root_dir() if not getattr(args, 'root', None) else args.root
+    fixed, failed = fix_scripts(root, dry=getattr(args, 'dry', False))
+    tag = '[dry] 待修复' if getattr(args, 'dry', False) else '已修复'
+    if fixed:
+        print(f'{tag} {len(fixed)} 个脚本：')
+        for rel in fixed:
+            print('   · ' + rel)
+    else:
+        print('脚本编码/行尾全部正常，无需修复。')
+    for rel, err in failed:
+        print(f'  [warn] {rel}: {err}')
+    # 修完再复扫一遍，确保真的干净
+    left = scan_scripts(root)
+    if left:
+        print(f'[!] 仍有 {len(left)} 个脚本不合规：')
+        for rel, probs in left:
+            print('   · %s (%s)' % (rel, '/'.join(probs)))
+        return 1
+    print('[ok] 复扫通过：全部脚本 GBK + CRLF（ps1 带 BOM）。')
+    return 0
+
+
+def cmd_check_scripts(args):
+    root = root_dir() if not getattr(args, 'root', None) else args.root
+    issues = scan_scripts(root)
+    if not issues:
+        print('[ok] 脚本编码自检通过：全部 GBK + CRLF（ps1 带 BOM）。')
+        return 0
+    print(f'[!] 脚本编码自检发现 {len(issues)} 个问题：')
+    for rel, probs in issues[:40]:
+        print('   · %s (%s)' % (rel, '/'.join(probs)))
+    print('     修复：python deploy.py fix-scripts')
+    return 1
+
+
 def health_check(root):
     """健康检查：读端口 + 探活 /api/health。返回 (ok, 消息, 快照数据)。"""
     port = read_port(root)
@@ -870,6 +1004,14 @@ def cmd_deploy(args):
             print(f'  [5/6] 保留 {len(kept)} 个非发布包脚本（不在下线名单，未删除）：')
             for rel in kept[:8]:
                 print('        · ' + rel)
+    # 就地修复脚本编码/行尾：无论包是哪儿打的、服务器上是哪版旧脚本，装完一律是 GBK+CRLF
+    healed, heal_failed = fix_scripts(root)
+    if healed:
+        print(f'  [5/6] 顺手修复脚本编码/行尾 {len(healed)} 个（GBK + CRLF）')
+        for rel in healed[:8]:
+            print('        · ' + rel)
+    for rel, err in heal_failed:
+        print(f'        [warn] 编码修复跳过 {rel}: {err}')
     shutil.rmtree(staging, ignore_errors=True)
     print(f'  [5/6] 已覆盖安装 {copied} 个文件' + (f'，{len(failed)} 个失败' if failed else ''))
     for rel, err in failed[:5]:
@@ -1274,6 +1416,11 @@ def main():
     u.add_argument('--from', dest='_from', help='本地升级包路径（zip）。上传升级包后执行 update --from <zip> 即完成更新')
 
     sub.add_parser('rollback', help='回滚到最近一次备份')
+    fs = sub.add_parser('fix-scripts', help='就地修复脚本编码/行尾（bat/vbs 转 GBK+CRLF，ps1 补 BOM）')
+    fs.add_argument('--dry', action='store_true', help='只列出待修复，不落盘')
+    fs.add_argument('--root', help='要处理的目录（默认当前程序目录）')
+    ck = sub.add_parser('check-scripts', help='自检脚本编码/行尾，有问题返回非 0')
+    ck.add_argument('--root', help='要检查的目录（默认当前程序目录）')
     sub.add_parser('status', help='查看版本与健康状态')
 
     args = ap.parse_args()
@@ -1285,6 +1432,10 @@ def main():
         return cmd_local(args)
     if args.cmd == 'update':
         return cmd_update(args)
+    if args.cmd == 'fix-scripts':
+        return cmd_fix_scripts(args)
+    if args.cmd == 'check-scripts':
+        return cmd_check_scripts(args)
     if args.cmd == 'rollback':
         return cmd_rollback(args)
     if args.cmd == 'status':
