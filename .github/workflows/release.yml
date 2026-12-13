@@ -43,6 +43,12 @@ jobs:
       - name: 脚本编码自检
         run: python deploy.py check-scripts
 
+      # 闸门：部署脚本自身的接口契约（体检三元组解包、版本比较、CRLF、打包链路）。
+      # 2026-12-13 就是 health_check 改了三元组、wait_health 还按两元组解包，
+      # 装完 199 个文件后才炸，用户只看到一句 ValueError。
+      - name: 部署器自检
+        run: python deploy.py selftest
+
       - name: 构建发布包
         env:
           REL_VERSION: ${{ github.event.inputs.version }}
