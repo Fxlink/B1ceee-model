@@ -2,6 +2,20 @@
 
 版本号规则：`主版本.次版本.修订号`。改功能升次版本，修 bug 升修订号，改数据结构升主版本。
 
+## v2.3.17 · 2026-12-13
+**主题：一个 bat 搞定编码问题，并把它变成「再也犯不了」的机制**
+
+- 新增根目录 **`修复并更新.bat`**（GBK + CRLF，本身不会再乱码）：
+  · 先 `deploy.py fix-scripts` 就地治好本目录所有脚本（bat/vbs 转 GBK+CRLF，ps1 补 BOM），治完立刻复扫；
+  · 再 `deploy.py update` 在线更新；失败自动回落 `deploy.py local`（用 `deploy_in\` 里的包，服务器不能上外网也能升）；
+  · 最后 `check-scripts` 复验 + 打印版本，双击即可，不需要会命令行。
+- `deploy.py` 新增两条命令与一项内置修复：
+  · `fix-scripts [--dry] [--root]`：批量修编码/行尾，只认「严格可 UTF-8 解码且含中文」的脚本才当误存 UTF-8 处理，不会误转 GBK 文件；白名单目录（data/pg/vendor/backup…）不碰；
+  · `check-scripts`：自检，有问题返回非 0，可直接进 CI；
+  · **每次 `deploy` 覆盖安装后自动跑一遍 fix-scripts**——不管包是哪台机器打的、服务器上原本是哪版旧脚本，装完一律是 GBK+CRLF。
+- CI 闸门：`.github/workflows/release.yml` 构建前先跑 `python deploy.py check-scripts`，脚本编码不合规直接 fail，坏包发不出去。
+- 验证：隔离环境造了 4 种坏法（GBK+LF 的 bat、UTF-8+CRLF 的 bat、UTF-8+BOM+LF 的 vbs、无 BOM 的 ps1）——全部被修好且复扫为 0，正常文件与 `data/` 下同名文件一个字节未动；仓库 `check-scripts` 通过。
+
 ## v2.3.16 · 2026-12-12
 **主题：修「在线更新后 bat 全废」——包内脚本强制 CRLF + GBK，编码问题从根上封死**
 

@@ -38,6 +38,11 @@ jobs:
         with:
           python-version: '3.11'
 
+      # 闸门：脚本编码不合规（bat/vbs 非 GBK、含裸 LF，ps1 缺 BOM）直接失败，
+      # 不把坏包发出去。2026-12-12 就是 Linux 打包把 bat 变 LF，服务器整屏乱码。
+      - name: 脚本编码自检
+        run: python deploy.py check-scripts
+
       - name: 构建发布包
         env:
           REL_VERSION: ${{ github.event.inputs.version }}
