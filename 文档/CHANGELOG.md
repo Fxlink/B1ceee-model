@@ -3,7 +3,9 @@
 版本号规则：`主版本.次版本.修订号`。改功能升次版本，修 bug 升修订号，改数据结构升主版本。
 
 ## v2.3.18 · 2026-12-13
-**主题：服务器一律「本地包优先」，不再拿弱网去赌在线下载**
+**主题：服务器一律「本地包优先」，并修掉装完就砸 Traceback 的体检解包 bug**
+
+- **修 bug（服务器 2.3.17 实拍）**：`deploy.py` 的 `wait_health` 仍按两元组解包 `health_check()`，而 `health_check` 自 v2.3.16 起返回三元组 `(ok, msg, 快照)`，于是**文件已覆盖、服务已起来之后**在体检阶段抛 `ValueError: too many values to unpack (expected 2)`，整条命令崩溃，bat 误报「本地包也没装上」。改为按元组取前两项并容错；同时在 `__main__` 加兜底，任何未预期异常都打印「文件可能已覆盖 → 用 status/rollback 确认现场」，不再裸抛堆栈。
 
 - 服务器实拍：`修复并更新.bat` 第 1 步因 2.3.14 无 `fix-scripts` 报 invalid choice（设计内降级），第 2 步在线下载 `xiaobing-v2.3.17.zip` 从 jsDelivr **read operation timed out**，又转 raw.githubusercontent.com 继续超时——6.6MB 的包在服务器这条网上根本下不动。
 - `deploy.py update` 新增**本地优先**：开始就查 `deploy_in\` 里有没有比当前版本新的 zip，有就直接本地装（完全不联网）；没有或版本不更新才转在线。加 `--no-local-first` 可关掉该策略，强制走在线。

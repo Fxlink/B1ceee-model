@@ -765,12 +765,18 @@ def health_check(root):
 
 
 def wait_health(root, timeout=20):
-    """启动后轮询等待服务真正就绪再判定，避免启动瞬间被误判失败而回滚。"""
+    """启动后轮询等待服务真正就绪再判定，避免启动瞬间被误判失败而回滚。
+
+    v2.3.18 修复：health_check 从 v2.3.16 起返回三元组 (ok, msg, 快照)，
+    这里还按两元组解包，装完就在体检阶段抛 ValueError: too many values to unpack，
+    部署被误判失败（服务器 2.3.17 实拍）。改为按三元组解包并容错。
+    """
     import time
     deadline = time.time() + timeout
     last = ''
     while True:
-        ok, msg = health_check(root)
+        got = health_check(root)
+        ok, msg = got[0], got[1]
         if ok:
             return True, msg
         last = msg
@@ -1461,4 +1467,20 @@ def main():
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        print('\n[!] 已中断。若正处在覆盖安装阶段，请再跑一次 python deploy.py status 确认服务状态。')
+        sys.exit(130)
+    except Exception as e:
+        # v2.3.18：任何未预期异常都不该以裸 Traceback 砸在用户脸上
+        # （服务器 2.3.17 实拍：体检解包报 ValueError，只看到堆栈不知道服务其实已经起来了）
+        import traceback
+        print()
+        print('[x] 部署脚本自身出错：' + type(e).__name__ + ': ' + str(e))
+        traceback.print_exc()
+        print()
+        print('    文件可能已经覆盖，但最后一步没走完。请执行以下命令确认现场：')
+        print('      python deploy.py status')
+        print('    服务不通就用：python deploy.py rollback')
+        sys.exit(1)
