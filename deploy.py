@@ -748,6 +748,88 @@ def cmd_check_scripts(args):
     return 1
 
 
+def cmd_selftest(args):
+    """部署脚本自检（v2.3.18）：把「装完才炸」这类低级错误挡在发布之前。
+
+    起因：health_check 改成三元组返回后，wait_health 仍按两元组解包，
+    结果文件装好了、服务也起来了，却在收尾体检时抛
+    ValueError: too many values to unpack —— 只在真机安装那一刻才会暴露。
+    这里用桩函数把这类接口契约逐个跑一遍。
+    """
+    fails = []
+
+    def check(name, fn):
+        try:
+            fn()
+            print(f'  [ok] {name}')
+        except Exception as e:
+            fails.append(f'{name}: {type(e).__name__}: {e}')
+            print(f'  [x ] {name} -> {type(e).__name__}: {e}')
+
+    # 1) 体检接口契约：三元组返回，wait_health 必须吃得下
+    def t_wait_health():
+        old = health_check
+        try:
+            globals()['health_check'] = lambda root: (True, '服务在线', {'ok': True})
+            ok, msg = wait_health('dummy')
+            assert ok is True and msg == '服务在线', (ok, msg)
+            globals()['health_check'] = lambda root: (False, '不通', None)
+            ok2, msg2 = wait_health('dummy', timeout=0.2)
+            assert ok2 is False and msg2 == '不通', (ok2, msg2)
+        finally:
+            globals()['health_check'] = old
+
+    # 2) 版本比较
+    def t_version():
+        assert version_gt('2.3.18', '2.3.17')
+        assert not version_gt('2.3.17', '2.3.18')
+        assert version_ge('2.3.17', '2.3.17')
+        assert version_lt('2.3.9', '2.3.10')
+
+    # 3) 脚本行尾：bat 打成 CRLF，且 _has_bare_lf 能识别裸 LF
+    def t_crlf():
+        raw = 'echo 中文\npause\n'.encode('gbk')
+        fixed = _crlf_bytes(raw)
+        assert _has_bare_lf(fixed) is False
+        assert _has_bare_lf(raw) is True
+
+    # 4) 打包/解包一条最小链路（zip_add_script_safe 不破坏内容）
+    def t_zip():
+        import io, zipfile, tempfile
+        with tempfile.NamedTemporaryFile('wb', suffix='.bat', delete=False) as f:
+            f.write('echo 测试\n'.encode('gbk'))
+            p = f.name
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, 'w') as z:
+            zip_add_script_safe(z, '工具/测试.bat', p)
+        os.unlink(p)
+        with zipfile.ZipFile(io.BytesIO(buf.getvalue())) as z:
+            names = z.namelist()
+            target = [n for n in names if n.endswith('测试.bat')]
+            assert target, f'包里找不到测试脚本：{names}'
+            data = z.read(target[0])
+        assert _has_bare_lf(data) is False, '包内 bat 仍是裸 LF'
+
+    # 5) 必须存在的子命令（防止改注册时漏掉）
+    def t_subcommands():
+        src = open(os.path.abspath(__file__), encoding='utf-8').read()
+        for c in ('fix-scripts', 'check-scripts', 'selftest'):
+            assert f"add_parser('{c}'" in src, c
+
+    print('部署脚本自检（v2.3.18）')
+    check('体检接口契约 wait_health', t_wait_health)
+    check('版本比较 version_gt/ge/lt', t_version)
+    check('脚本行尾 CRLF 规范化', t_crlf)
+    check('打包链路 zip_add_script_safe', t_zip)
+    check('子命令注册完整性', t_subcommands)
+    print()
+    if fails:
+        print(f'[x] 自检失败 {len(fails)} 项')
+        return 1
+    print('[ok] 自检全部通过')
+    return 0
+
+
 def health_check(root):
     """健康检查：读端口 + 探活 /api/health。返回 (ok, 消息, 快照数据)。"""
     port = read_port(root)
@@ -1443,6 +1525,7 @@ def main():
     fs.add_argument('--root', help='要处理的目录（默认当前程序目录）')
     ck = sub.add_parser('check-scripts', help='自检脚本编码/行尾，有问题返回非 0')
     ck.add_argument('--root', help='要检查的目录（默认当前程序目录）')
+    sub.add_parser('selftest', help='部署脚本自检（体检契约/版本比较/CRLF/打包/子命令）')
     sub.add_parser('status', help='查看版本与健康状态')
 
     args = ap.parse_args()
@@ -1458,6 +1541,8 @@ def main():
         return cmd_fix_scripts(args)
     if args.cmd == 'check-scripts':
         return cmd_check_scripts(args)
+    if args.cmd == 'selftest':
+        return cmd_selftest(args)
     if args.cmd == 'rollback':
         return cmd_rollback(args)
     if args.cmd == 'status':

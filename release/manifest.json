@@ -1,9 +1,9 @@
 {
   "product": "小冰模型",
-  "version": "2.3.17",
-  "package": "xiaobing-v2.3.17.zip",
-  "package_sha256": "d760a0f822c36a31afab52bf8abaa3d4d9f4b687a41e8d17da98d1ba0e7ac9e9",
-  "built_at": "2026-12-13T13:21:15",
+  "version": "2.3.18",
+  "package": "xiaobing-v2.3.18.zip",
+  "package_sha256": "29fe22b649f98279e08dbec4ceb34523103dbb16d6574da5019684f87541f930",
+  "built_at": "2026-12-13T14:23:44",
   "file_count": 555,
   "files": {
     ".gitattributes": {
@@ -11,8 +11,8 @@
       "sha256": "ba2ca68b9545a05765513352d088526bf0198086e546e27b7253756a54208491"
     },
     ".github/workflows/release.yml": {
-      "size": 3005,
-      "sha256": "b4240b1d36ee181e3dd715ce857f4d989cb67a78dfdd79c09c1e8d5aa7156f7e"
+      "size": 3369,
+      "sha256": "bbf444fbc3d3a77e6e074db825560b8a7b64a2eb9f8444b9fb989510897c55cc"
     },
     ".gitignore": {
       "size": 1225,
@@ -20,7 +20,7 @@
     },
     "VERSION": {
       "size": 6,
-      "sha256": "8d942e3595c00d67f68e6e468d23be03660ebc7c5dfcbd84baa5d54de4e2f246"
+      "sha256": "2aa0370c2873f2b2b227ecbf8204f4f036bd898124aebb0808ef621a50f8a768"
     },
     "css/style.css": {
       "size": 167603,
@@ -1435,8 +1435,8 @@
       "sha256": "d858df7a82f64e6d557b00049c5552c8a895f53094feb2ab6fba02ee5c5c9912"
     },
     "deploy.py": {
-      "size": 61370,
-      "sha256": "5f37df136bbc32f4062426417df827200332f83c62e1f093c0e003abaed35dc2"
+      "size": 67265,
+      "sha256": "3e35c51a65fa14837754c728c6af5051c6e5bf33397249d3bde59834f249eacb"
     },
     "index.html": {
       "size": 25342,
@@ -1835,16 +1835,16 @@
       "sha256": "c7cf6771ab46a9fff86e4f415066a64965abec4acaace7b187b1e6dc772b896c"
     },
     "一键更新.bat": {
-      "size": 914,
-      "sha256": "80829f43afb5fcae7cba32991f59bf77a104a4021e6ed279c134e12f02d9a8d0"
+      "size": 1077,
+      "sha256": "342d76a4b005617a2bd52d7faf37a93b457401852a06e81f812f50be1082856f"
     },
     "一键部署.bat": {
       "size": 4189,
       "sha256": "c342d9e1ad8a60ae9963e00e89dd6689129678ba45583b42d208ac67e93a5f9c"
     },
     "修复并更新.bat": {
-      "size": 2491,
-      "sha256": "417c9cf8b07d447b8ae7f39e5f5cca30c9863a31c09c2de7ecd1ac390474ec43"
+      "size": 3543,
+      "sha256": "661bd70c790354b9f03eb7ec7f5d3e53adcf0902e7f30021051b4c6881fe8e35"
     },
     "启动工作台.bat": {
       "size": 2718,
@@ -1903,8 +1903,8 @@
       "sha256": "f5bd45b5547f5f31ad1f48e0ca9913b1e620dd834799c6a2a52ab485d694ff0d"
     },
     "文档/CHANGELOG.md": {
-      "size": 153066,
-      "sha256": "65d633fc53bf0732d06eeebd50109063e627ef5de5a2955ae0700b5ae8dda254"
+      "size": 155610,
+      "sha256": "19825fbc2a5b2043dafb1d237aa6fa5b86f1fcb8d07b20f8f5dea6c75628c228"
     },
     "文档/PostgreSQL迁移说明.md": {
       "size": 6459,
@@ -2175,8 +2175,8 @@
       "sha256": "98be0b466e5d966afdeb105dc8abb72985485c5e47c063c07fa5fa39bc66b704"
     },
     "文档/部署与工具索引.md": {
-      "size": 7207,
-      "sha256": "52a198de6b0701c6f902c2ba9e0094cf8a19e9c53da4ecbae711caa3b3da53e9"
+      "size": 7560,
+      "sha256": "cb4fa59abc883e00cbde97ddd938563f4525242a919c9cf7241ae2adbbbc59e1"
     },
     "文档/闸门逐日信号与空仓分布.md": {
       "size": 5522,
