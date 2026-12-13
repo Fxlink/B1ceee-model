@@ -1273,6 +1273,20 @@ def cmd_update(args):
             return 1
         return cmd_deploy(argparse.Namespace(_from=pkg))
 
+    # v2.3.18 本地优先：服务器常处内网/弱网，在线拉 6MB 包经常超时。
+    # 只要 deploy_in/ 里有一版比当前新的包，就直接本地装，完全不碰网络。
+    if not getattr(args, 'no_local_first', False):
+        cur0 = read_version(root)
+        inbox_zip = find_inbox_zip(root)
+        if inbox_zip:
+            inbox_ver = _version_in_zip(inbox_zip) or ''
+            if inbox_ver and version_gt(inbox_ver, cur0):
+                print(f'[本地优先] deploy_in 里有 v{inbox_ver}（当前 v{cur0}），直接用本地包更新，不联网。')
+                return cmd_deploy(argparse.Namespace(_from=inbox_zip))
+            print(f'[本地优先] deploy_in 里最新是 v{inbox_ver or "未知"}，不比当前 v{cur0} 新，转在线拉取……')
+        else:
+            print('[本地优先] deploy_in 里没有安装包，转在线拉取……')
+
     repo = args.repo or os.environ.get('XIAOBING_REPO') or DEFAULT_REPO
     if not repo:
         print('[!] 未指定 GitHub 仓库。用法：--repo <owner>/<name>，或设环境变量 XIAOBING_REPO')
@@ -1414,6 +1428,8 @@ def main():
     u.add_argument('--force', action='store_true', help='同版本也强制重装')
     u.add_argument('--no-clean', action='store_true', help='不清理旧版本残留脚本')
     u.add_argument('--from', dest='_from', help='本地升级包路径（zip）。上传升级包后执行 update --from <zip> 即完成更新')
+    u.add_argument('--no-local-first', action='store_true',
+                   help='跳过「本地优先」策略，直接走在线拉取（默认会先看 deploy_in 里有没有更新的包）')
 
     sub.add_parser('rollback', help='回滚到最近一次备份')
     fs = sub.add_parser('fix-scripts', help='就地修复脚本编码/行尾（bat/vbs 转 GBK+CRLF，ps1 补 BOM）')
