@@ -69,7 +69,15 @@ function loadEngines(files) {
   // 结果全局对象上没有 TEXTBOOK/AUCTION，auction.js 就找不到教材引擎。
   const sb = {
     console, Math, JSON, Number, String, Array, Object, Date, Boolean, RegExp,
-    isFinite, isNaN, parseFloat, parseInt, require,
+    isFinite, isNaN, parseFloat, parseInt,
+    // 相对路径一律按 js/ 解析：js/*.js 里的 require('./xxx.js') 指的是同目录模块，
+    // 若直接用调用方的 require，就会解析成 server/xxx.js → MODULE_NOT_FOUND。
+    // 2026-12-14 事故根因：v2.3.0 给 auction.js 加了 require('./policy230.js')，
+    // 而这里既没把 policy230.js 放进沙箱、注入的又是 server/ 的 require，
+    // 于是采集器每次拉起都在加载阶段崩掉（_collector.log: Cannot find module）。
+    require: function (p) {
+      return require(/^\.\//.test(p) ? path.join(ROOT, 'js', p) : p);
+    },
   };
   sb.window = sb;
   sb.self = sb;
@@ -80,8 +88,9 @@ function loadEngines(files) {
   return sb;
 }
 
-// 教材细则引擎（庄主 + 周期女王）→ 竞价引擎 → 周期阶段机，同一沙箱
-const SB = loadEngines(['textbook.js', 'textbook_lxs.js', 'board.js', 'auction.js', 'cycle.js']);
+// 教材细则引擎（庄主 + 周期女王）→ 龙行刺细则 → 板别 → 教材边界层 → 竞价引擎 → 周期阶段机
+// 顺序有依赖：auction.js 顶部要读 window.TEXTBOOK / BOARD / LXS / POLICY，先加载的先挂上。
+const SB = loadEngines(['textbook.js', 'textbook_lxs.js', 'board.js', 'policy230.js', 'auction.js', 'cycle.js']);
 const TEXTBOOK = SB.TEXTBOOK;
 const AUCTION = SB.AUCTION;
 const CYCLE = SB.CYCLE;
