@@ -9,7 +9,7 @@ $sdk    = "$tool\sdk"
 $jdk    = "$tool\x-jdk17\jdk-17.0.2"
 $bt     = "$sdk\build-tools\34.0.0"
 $ajar   = "$sdk\platforms\android-34\android.jar"
-$apkName = [char]0x5C0F + [char]0x51B0 + [char]0x7B2C + [char]0x4E00 + [char]0x6B65 + "_v1.4.apk"
+$apkName = [char]0x5C0F + [char]0x51B0 + [char]0x7B2C + [char]0x4E00 + [char]0x6B65 + "_v1.5.apk"
 $out    = Join-Path (Split-Path -Parent $src) $apkName
 
 if (-not (Test-Path $bt)) { throw "Android build-tools not found: $bt" }
@@ -26,7 +26,7 @@ Write-Host "==> 1/7 aapt2 compile"
 if ($LASTEXITCODE -ne 0) { throw "aapt2 compile failed" }
 
 Write-Host "==> 2/7 aapt2 link"
-& "$bt\aapt2.exe" link -o "$work\app.ap_" -I $ajar --manifest "$src\AndroidManifest.xml" -R "$work\res.zip" --auto-add-overlay --java "$work\gen" --min-sdk-version 21 --target-sdk-version 28 --version-code 5 --version-name "1.4"
+& "$bt\aapt2.exe" link -o "$work\app.ap_" -I $ajar --manifest "$src\AndroidManifest.xml" -R "$work\res.zip" --auto-add-overlay --java "$work\gen" --min-sdk-version 21 --target-sdk-version 28 --version-code 6 --version-name "1.5"
 if ($LASTEXITCODE -ne 0) { throw "aapt2 link failed" }
 
 Write-Host "==> 3/7 javac"
