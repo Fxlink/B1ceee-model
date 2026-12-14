@@ -455,10 +455,35 @@ function planFor(c, x, pool, entry) {
     // 庄主/周期女王：教材允许盘中回踩买，窗口放到 10:30（原来只到 09:33，回踩点永远等不到）
     : '09:30–10:30';
 
-  // 9:25 竞价价已在涨停：一字板，实际跟不进，整套战法这只直接不做
-  if (atLimitUp(auc, lim)) {
+  // 一字板：9:25 竞价价就在涨停，当下确实跟不进。
+  // v2.3.24：但如果盘中开板了（c.openBreak=true），不整只丢掉——
+  // 教材里盘中唯一明确的买点是「回封」（龙行刺买三；庄主「弱转强=重新封回最强承接」），
+  // 所以只给回封买点，其余人（小冰开盘价、女王要回踩）开板也不追。
+  if (atLimitUp(auc, lim) && !c.openBreak) {
     out.skip = true;
     out.skipReason = '竞价即涨停（一字板），实盘无法跟买';
+    return out;
+  }
+  if (c.openBreak) {
+    const lu = c.limitUp != null ? round2(Number(c.limitUp)) : lim;
+    if (c.strategy === 'lxs' || c.strategy === 'zhuangzhu') {
+      out.limitUp = lu;
+      out.planLow = lu;
+      out.planHigh = lu;
+      out.planPrice = lu;
+      out.planWindow = '09:30–10:30';
+      out.allowAtLimit = true;      // 回封买点本身就是涨停价成交
+      out.lxsMode = c.strategy === 'lxs' ? 'refill' : null;
+      out.openBreakMode = 'reseal';
+      out.planNote = c.strategy === 'lxs'
+        ? '买三·回封：竞价封死买不到，盘中开板后再次封回才以涨停价成交（≤10:30）'
+        : '弱转强·回封：竞价封死买不到，开板后重新封回＝承接转强，以涨停价成交（≤10:30）';
+      return out;
+    }
+    out.skip = true;
+    out.skipReason = c.strategy === 'xiaobing'
+      ? '一字开板：小冰按 9:30 开盘价成交，开板后不追'
+      : '一字开板：周期女王要等回踩，封板票没有回踩过程，今日不追';
     return out;
   }
 
@@ -681,6 +706,35 @@ async function main() {
     if (nAlert) console.log('  盘口提醒新增 ' + nAlert + ' 条（一字/封板开板·回封）');
   } catch (e) { /* 提醒失败不影响主流程 */ }
 
+  // ── 开板票补进候选：回封才是教材承认的买点（v2.3.24）─────────────────
+  // 9:25 封死买不到是事实；开板后再次封回（龙行刺买三 / 庄主弱转强）才是买点，
+  // 所以只补「回封」这一档，小冰（开盘价口径）和女王（要回踩）开板也不追。
+  try {
+    (result.all || []).filter(a => a && a.oneWord && a.code).forEach(a => {
+      const code = String(a.code);
+      const x = quotes[code] || {};
+      const lu = Number(a.limitUp || x.limitUp);
+      const px = Number(x.price);
+      if (!(lu > 0) || !(px > 0)) return;
+      const brokeOpen = px < lu - 0.005 ||
+        (store.alerts || []).some(z => z && z.code === code && z.type === 'open');
+      if (!brokeOpen) return;                       // 还封着：首封不买
+      if (cands.some(c => String(c.code) === code && c.openBreak)) return;
+      cands.push({
+        strategy: 'lxs', code: code, name: a.name || code, stopPct: 4, mode: 'lxs',
+        openBreak: true, limitUp: lu, lbc: a.lbc != null ? Number(a.lbc) : null,
+        planText: '开板回封（买三）：涨停价成交，固定 4% 止损，次日开盘走'
+      });
+      cands.push({
+        strategy: 'zhuangzhu', code: code, name: a.name || code, pct: 30, basePct: 30, mode: 'range',
+        openBreak: true, limitUp: lu, lbc: a.lbc != null ? Number(a.lbc) : null,
+        planText: '开板回封（弱转强）：涨停价成交，破买入日低点次日开盘走'
+      });
+      console.log('  开板票进候选 ' + (a.name || code) + '（' + code + '）涨停 ' + round2(lu) +
+        ' 现价 ' + round2(px) + '（回封才成交）');
+    });
+  } catch (e) { }
+
   // 先结算跨日持仓（释放出来的现金今天还能用），再考虑新单
   const nowD = new Date();
   const todayHm = Number(pad(nowD.getHours()) + pad(nowD.getMinutes()));
@@ -742,6 +796,8 @@ async function main() {
         planText: c.planText || '',
         planTime: plan.planTime, planLow: plan.planLow, planHigh: plan.planHigh,
         planPrice: plan.planPrice, planNote: plan.planNote,
+        limitUp: plan.limitUp != null ? plan.limitUp : null,
+        openBreak: !!c.openBreak, openBreakMode: plan.openBreakMode || null,
         status: 'planned', source: 'auto', buyMode: c.mode,
         lbc: c.lbc != null ? Number(c.lbc) : null,
         lbc3Pass: c.lbc != null ? Number(c.lbc) >= 3 : null,
@@ -829,6 +885,11 @@ async function main() {
           trig = { px: hit.px, at: hit.t, filled: true, firstSeal: hit.firstSeal };
         }
       }
+    } else if (c.openBreak && c.strategy === 'zhuangzhu') {
+      // 庄主开板回封：必须「开过板 + 现在回到涨停价」才算成立，首封不买
+      if (todayHm >= 930 && todayHm <= CUTOFF_HM && pxNow && atLimitUp(pxNow, plan.limitUp)) {
+        trig = { px: plan.limitUp, filled: true };
+      }
     } else if (todayHm >= 930 && todayHm <= CUTOFF_HM) {
       // 庄主/周期女王/龙行刺竞价档：现价落进本人计划区间才确认，不再一律 9:30 开盘价
       const okPx = inPlanRange(plan, pxNow);
@@ -854,6 +915,13 @@ async function main() {
         r.planNote = '涨停价无法跟买，已跳过（不参与）';
       }
       r.updatedAt = new Date().toISOString();
+      // 买点成立但挂不进：这是一条真「可买信号」，只是当场成交不了，照样推给人看
+      try {
+        pushBuyable(store, r, {
+          at: hms(nowD), price: trig.px, limitUp: plan.limitUp,
+          reason: '触发价即涨停，挂不进；信号成立，仅供参考'
+        });
+      } catch (e) { }
       continue;
     }
 
@@ -933,6 +1001,13 @@ async function main() {
         const maxQ = LED.affordableQty(acct.cash, r.buyPrice, led.feeModel);
         if (qty > maxQ) qty = maxQ;
         if (qty < 100) {
+          // 买点成立了、只是钱不够：这条也算「可买信号」，推一条参考，别让它静默消失
+          try {
+            pushBuyable(store, r, {
+              at: r.recSec || hms(nowD), price: r.buyPrice, limitUp: r.limitUp, qty: 0,
+              reason: '资金不足（现金 ' + Math.round(acct.cash) + ' 元，连 1 手都买不起）；买点成立，仅供参考'
+            });
+          } catch (e) { }
           r.status = 'skipped';
           r.skipReason = '资金不足，买不起 1 手';
           r.planNote = '资金不足（现金 ' + acct.cash.toFixed(0) + ' 元），今日不做';
@@ -951,6 +1026,12 @@ async function main() {
         };
         const res = LED.openPosition(led, k, pos);
         if (!res.ok) {
+          try {
+            pushBuyable(store, r, {
+              at: r.recSec || hms(nowD), price: r.buyPrice, limitUp: r.limitUp, qty: 0,
+              reason: '账本拒单（' + (res.error || '资金/仓位限制') + '）；买点成立，仅供参考'
+            });
+          } catch (e) { }
           r.status = 'skipped';
           r.skipReason = '资金不足，买不起 1 手';
           r.buyPrice = null; r.recTs = null; r.recSec = null;
@@ -1019,6 +1100,30 @@ async function settleOnly() {
 }
 
 /**
+ * 「可买入」参考提醒（v2.3.24）
+ * 用户口径：不只要成交才推，凡是按本人教材买点成立的票都要推一条参考（哪怕最后没买成）。
+ * 这里只记事实：谁、什么票、触发价、涨停价、为什么没成交；同一天同一人同一票只记一条。
+ */
+function pushBuyable(store, r, info) {
+  if (!store || !r || !r.code) return 0;
+  if (!Array.isArray(store.alerts)) store.alerts = [];
+  const id = String(r.date) + '|buyable|' + r.strategy + '|' + r.code;
+  if (store.alerts.some(z => z && z.id === id)) return 0;
+  const at = (info && info.at) || '';
+  store.alerts.push({
+    id: id, type: 'buyable', strategy: r.strategy, code: String(r.code), name: r.name || String(r.code),
+    at: at, ts: r.date + ' ' + at,
+    price: info && info.price != null ? round2(info.price) : null,
+    limitUp: info && info.limitUp != null ? round2(info.limitUp) : null,
+    qty: info && info.qty != null ? Number(info.qty) : null,
+    reason: (info && info.reason) || '',
+    basis: (info && info.basis) || r.planNote || '',
+    created: new Date().toISOString()
+  });
+  return 1;
+}
+
+/**
  * 一字/封板票的开板 / 回封提醒（v2.3.23）
  * ------------------------------------------------------------
  * 一字票 9:25 买不到，实盘四人不买，但盘中一旦开板就是「封单被砸开」的分歧信号，
@@ -1070,4 +1175,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { settleLedger, settleOnly, ensureClosePrices, overduePairs, applyOpenAlerts };
+module.exports = { settleLedger, settleOnly, ensureClosePrices, overduePairs, applyOpenAlerts, pushBuyable, planFor };

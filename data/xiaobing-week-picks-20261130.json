@@ -1,0 +1,106 @@
+{
+  "window": "20261130-20261204",
+  "asOf": "2026-12-05",
+  "method": "12/1、12/3 用 09:25 快照；11/30、12/2、12/4 用 PostgreSQL 日线 + S50 代理重建。历史评分最高 80，无线上 S/A 级，代理不等于实盘。",
+  "s50Proxy": "score>=77 && lbc>=2 && floatMvYi>=50",
+  "days": [
+    {
+      "date": "20261130",
+      "weekday": "周一",
+      "picks": [
+        {
+          "code": "603203",
+          "name": "快克智能",
+          "score": 77,
+          "grade": "B",
+          "lbc": 2,
+          "gap": 4.73,
+          "floatMvYi": 105.7,
+          "source": "日线代理 S50",
+          "retClose": -2.79
+        }
+      ],
+      "note": "无当日快照；代理层唯一符合 S50 的票。"
+    },
+    {
+      "date": "20261201",
+      "weekday": "周二",
+      "picks": [
+        {
+          "code": "600410",
+          "name": "华胜天成",
+          "score": 100,
+          "grade": "S",
+          "lbc": 2,
+          "gap": 4.39,
+          "source": "09:25 快照",
+          "actualLedger": null
+        },
+        {
+          "code": "000034",
+          "name": "神州数码",
+          "score": 100,
+          "grade": "S",
+          "lbc": 2,
+          "gap": 4.73,
+          "source": "09:25 快照",
+          "actualLedger": null
+        }
+      ],
+      "note": "实际 results.jsonl 当天 picks 为空，快照与执行器不一致。"
+    },
+    {
+      "date": "20261202",
+      "weekday": "周三",
+      "picks": [],
+      "fallback": [
+        { "code": "002585", "name": "双星新材", "score": 73, "grade": "C", "lbc": 1 },
+        { "code": "603186", "name": "华正新材", "score": 71, "grade": "C", "lbc": 3 }
+      ],
+      "note": "代理可执行仅 2 只，均 C 级；小冰只做 S/A，故 0 只。"
+    },
+    {
+      "date": "20261203",
+      "weekday": "周四",
+      "picks": [
+        {
+          "code": "002642",
+          "name": "荣联科技",
+          "score": 91,
+          "grade": "S",
+          "lbc": 2,
+          "gap": 4.80,
+          "source": "09:25 快照",
+          "actualLedger": null
+        },
+        {
+          "code": "000525",
+          "name": "红太阳",
+          "score": 88,
+          "grade": "S",
+          "lbc": 3,
+          "gap": 4.44,
+          "source": "09:25 快照",
+          "actualLedger": "红太阳 buy 5.41"
+        }
+      ],
+      "note": "实盘账本为 黑芝麻（000716，buy 6.93）+ 红太阳；与快照重放不一致。"
+    },
+    {
+      "date": "20261204",
+      "weekday": "周五",
+      "picks": [],
+      "fallback": [
+        { "code": "002017", "name": "东信和平", "score": 73, "grade": "C", "lbc": 1 },
+        { "code": "003040", "name": "楚天龙", "score": 77, "grade": "B", "lbc": 1 }
+      ],
+      "note": "代理可执行仅 2 只，B/C 级；无 S/A，故 0 只。"
+    }
+  ],
+  "totals": {
+    "picks": 5,
+    "daysWithPicks": 3,
+    "daysEmpty": 2,
+    "caveat": "12/1、12/3 为快照重放；其余为日线代理；不可等同于完整实盘。"
+  }
+}

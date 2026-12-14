@@ -1,10 +1,10 @@
 {
   "product": "小冰模型",
-  "version": "2.3.23",
-  "package": "xiaobing-v2.3.23.zip",
-  "package_sha256": "8df36feb7bbb9a2024f90909372d94ea87d075b915f3eb75bede9893f7f29dab",
-  "built_at": "2026-12-14T13:57:43",
-  "file_count": 559,
+  "version": "2.3.24",
+  "package": "xiaobing-v2.3.24.zip",
+  "package_sha256": "17cd2df2da5efccede3b6d3ebb8efa8f20b8ff61a7647d6c8119c21cc3a03cae",
+  "built_at": "2026-12-14T14:17:10",
+  "file_count": 560,
   "files": {
     ".gitattributes": {
       "size": 342,
@@ -19,12 +19,12 @@
       "sha256": "02483e32c61efcf1150a9064d829aa3381002da42e8ed72e309dde4df87adb04"
     },
     "VERSION": {
-      "size": 8,
-      "sha256": "ac7794cbfc31a1492a73edc5589505c40090f3d4a594ecbc53b744b524a560cb"
+      "size": 6,
+      "sha256": "33d015c7b55a131e31bd840b3a47e6c73728bcd7677dda56cace81f9c0705e84"
     },
     "css/style.css": {
-      "size": 174351,
-      "sha256": "a5ef652e94ea5da5f655ad5c52cd6a65dcf8d01690e6b7ca8a4c9ba7fd5acd45"
+      "size": 174744,
+      "sha256": "049fb8bb2ac609b5b5f96c7e91b771b771bb716c0e03c2c064939a56f58518a4"
     },
     "data/_601188_kline.json": {
       "size": 12208,
@@ -1439,12 +1439,12 @@
       "sha256": "bc2e6e8092e1339170ab39c5ae45a59e4927bcfdbadd1439f960378f5ffcd124"
     },
     "index.html": {
-      "size": 25853,
-      "sha256": "e1f8eb9040630cd9a04cb2cf6046d369dd943c425d84e0817297e14f2408b0d7"
+      "size": 25890,
+      "sha256": "026e7e3065c443ce73897cbea2506cde4f6cb987f28c263101707c0a89efd77f"
     },
     "js/app.js": {
-      "size": 312951,
-      "sha256": "6ea8f96d9f71d79c3542c7c4e795c4915301505f03722139f30e8d43723dd949"
+      "size": 314380,
+      "sha256": "903f115cfec344bb9c666d089df9c0485ac94999b84bf941142468b867e023b2"
     },
     "js/auction.js": {
       "size": 59421,
@@ -1583,8 +1583,8 @@
       "sha256": "eb01d3432c979c1971eadf5553e08fc205d18d298026bfe8555972b94f6b84f0"
     },
     "server/auto_track_once.js": {
-      "size": 50227,
-      "sha256": "ead11dc7f5e75e1d93b3056b4104f2fb1a0e512330895119facb689ac91edc98"
+      "size": 55979,
+      "sha256": "e54fed484d390d0dd7dc65abaa6ac18887fe67bf021b26ca8a0cb52b1e642c55"
     },
     "server/backfill_settle.js": {
       "size": 4157,
@@ -1733,6 +1733,10 @@
     "server/test_open_alerts.js": {
       "size": 4968,
       "sha256": "812c6fc6b21c60394515cec0e8677a459f78cc33f50a7b112b7f014f0424824c"
+    },
+    "server/test_openbreak_buy.js": {
+      "size": 5005,
+      "sha256": "8befca576b5268042c9ab18b1db7ddcb5e7954dd3053e69622e190b670d3a859"
     },
     "server/test_papersim.js": {
       "size": 13375,

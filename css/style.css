@@ -2226,6 +2226,13 @@ body.float-mode{font-size:12px;min-width:520px;min-height:420px}
 .feed-act.sell { background: #ecfdf3; color: #067647; }
 .feed-act.alert { background: #fff4e5; color: #b54708; }
 .feed-row.alert { background: #fffdf7; border-color: #f5e3c3; }
+/* 「可买」信号行（买点成立但未必成交）v2.3.24 */
+.feed-act.buyable { background: #eef4ff; color: #1d4ed8; }
+.feed-row.buyable { background: #f8fbff; border-color: #d7e3f7; }
+.feed-basis { grid-column: 1 / -1; font-size: 11.5px; color: #6b7785; margin-top: 2px; }
+@media (max-width: 760px) {
+  .feed-basis { grid-column: 1 / -1; font-size: 11px; line-height: 1.4; }
+}
 
 /* 采集健康度提示（断档 / 盘中补采）v2.3.23 */
 .live-meta-tip { margin: 10px 0 0; display: flex; flex-direction: column; gap: 6px; }

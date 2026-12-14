@@ -1,0 +1,105 @@
+{
+  "generatedAt": "2026-12-05T10:19:51.550Z",
+  "rules": {
+    "raw": "attack: 涨停≥80 且最高板≥5；split: 涨停≥45 且最高板≥4；其余 retreat",
+    "gate": "confirmed state != retreat 才允许 S50 开新仓",
+    "note": "本脚本只做研究；线上 market_style.js 仍是单日判定，未改默认行为"
+  },
+  "variants": {
+    "confirm1": {
+      "confirmDays": 1,
+      "stateDays": {
+        "attack": 19,
+        "split": 133,
+        "retreat": 72
+      },
+      "transitions": 114,
+      "s50gate": {
+        "n": 32,
+        "win": 75,
+        "avg": 5.12
+      }
+    },
+    "confirm2": {
+      "confirmDays": 2,
+      "stateDays": {
+        "attack": 6,
+        "split": 162,
+        "retreat": 56
+      },
+      "transitions": 30,
+      "s50gate": {
+        "n": 38,
+        "win": 68.4,
+        "avg": 4.55
+      }
+    },
+    "confirm3": {
+      "confirmDays": 3,
+      "stateDays": {
+        "attack": 0,
+        "split": 166,
+        "retreat": 58
+      },
+      "transitions": 7,
+      "s50gate": {
+        "n": 32,
+        "win": 62.5,
+        "avg": 3.21
+      }
+    }
+  },
+  "windows": {
+    "confirm1": {
+      "W1": {
+        "n": 6,
+        "win": 50,
+        "avg": 1.63
+      },
+      "W2": {
+        "n": 8,
+        "win": 75,
+        "avg": 4.06
+      },
+      "W3": {
+        "n": 18,
+        "win": 83.3,
+        "avg": 6.75
+      }
+    },
+    "confirm2": {
+      "W1": {
+        "n": 10,
+        "win": 50,
+        "avg": 3.67
+      },
+      "W2": {
+        "n": 12,
+        "win": 75,
+        "avg": 4.19
+      },
+      "W3": {
+        "n": 16,
+        "win": 75,
+        "avg": 5.38
+      }
+    },
+    "confirm3": {
+      "W1": {
+        "n": 10,
+        "win": 50,
+        "avg": 3.67
+      },
+      "W2": {
+        "n": 10,
+        "win": 80,
+        "avg": 3.7
+      },
+      "W3": {
+        "n": 12,
+        "win": 58.3,
+        "avg": 2.41
+      }
+    }
+  }
+}

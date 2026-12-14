@@ -1,0 +1,76 @@
+{
+  "generatedAt": "2026-12-05T14:57:37.005Z",
+  "mode": "observe",
+  "thresholds": {
+    "minPass": 20,
+    "winEdgePp": 3,
+    "avgNotBelowBaseline": true
+  },
+  "progress": {
+    "pass": 0,
+    "need": 20,
+    "ready": false
+  },
+  "lbc3Thresholds": {
+    "minPass": 20,
+    "winEdgePp": 10,
+    "avgPositive": true,
+    "avgNotBelowLbc2": true
+  },
+  "lbc3Progress": {
+    "n": 0,
+    "need": 20,
+    "ready": false,
+    "win": null,
+    "avg": null,
+    "baseline": {
+      "n": 0,
+      "win": null,
+      "avg": null,
+      "sum": null
+    },
+    "winEdgePp": null,
+    "avgDiff": null,
+    "verdict": "waiting"
+  },
+  "files": [
+    "20261203.json"
+  ],
+  "totalXiaobing": 2,
+  "closed": 0,
+  "holding": 2,
+  "groups": {
+    "pass": {
+      "n": 0,
+      "win": null,
+      "avg": null,
+      "sum": null
+    },
+    "block": {
+      "n": 0,
+      "win": null,
+      "avg": null,
+      "sum": null
+    },
+    "noField": {
+      "n": 0,
+      "win": null,
+      "avg": null,
+      "sum": null
+    },
+    "lbc3": {
+      "n": 0,
+      "win": null,
+      "avg": null,
+      "sum": null
+    },
+    "lbc2": {
+      "n": 0,
+      "win": null,
+      "avg": null,
+      "sum": null
+    }
+  },
+  "trades": [],
+  "note": "还没有已结算且带 tempBand 的小冰记录；下一交易日 auto_track 生成并结算后再看。"
+}

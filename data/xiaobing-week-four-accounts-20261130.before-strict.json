@@ -1,0 +1,2775 @@
+{
+  "window": "20261130-20261204",
+  "generatedAt": "2026-12-06T03:07:34.674Z",
+  "method": "日线代理回放：信号池用前一日涨停池；开盘价取执行日 open；T+1 收益按下一交易日 close 计算；12/1、12/3 小冰名单来自历史 09:25 快照，其余为日线代理。",
+  "caveat": "没有完整 9:25 竞价额/竞价换手/未匹配买量/板块梯队时，四账户名单只能算“日线代理回放”，不能等同于实盘胜率。",
+  "days": [
+    {
+      "date": "20261130",
+      "weekday": "周一",
+      "signalDate": "20261127",
+      "cycle": {
+        "phase": "yunhua",
+        "name": "运化攻击（孕育期）",
+        "position": "3 成探路（探成功加，探失败撤）",
+        "positionPct": 30,
+        "source": "sentiment-history 20261127",
+        "reasons": [
+          "涨停 51→413 家（+710%），赚钱效应快速修复",
+          "最高板 6 板、连板 24 家，新标的有，但阵型未成型",
+          "未满足确认条件：强硬度不足（炸板率偏高）；只有一天，还没走出连续验证",
+          "按教材，运化阶段只给 3 成探路，探成功再加，探失败就撤"
+        ]
+      },
+      "poolSize": 333,
+      "accounts": {
+        "xiaobing": {
+          "picks": [
+            {
+              "code": "603203",
+              "name": "快克智能",
+              "score": 77,
+              "grade": "B",
+              "lbc": 2,
+              "gap": 4.73,
+              "floatMvYi": 105.7,
+              "source": "日线代理 S50",
+              "retClose": -2.79,
+              "account": "小冰",
+              "role": "主",
+              "buyable": true,
+              "buy": 35.66,
+              "sell": 34.72,
+              "retDay": 1.51,
+              "retT1": -2.64,
+              "retLast": -2.64,
+              "t1Date": "20261201",
+              "t1Missing": false,
+              "date": "20261130"
+            }
+          ],
+          "fallback": [],
+          "note": "无当日快照；代理层唯一符合 S50 的票。",
+          "source": "week-picks"
+        },
+        "zhuangzhu": {
+          "picks": [
+            {
+              "account": "庄主",
+              "role": "主",
+              "code": "001309",
+              "name": "德明利",
+              "score": 2,
+              "grade": "C",
+              "gap": 4.36,
+              "lbc": 1,
+              "amountYi": 37.16,
+              "floatMvYi": 387.12,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 181,
+                  "to": 182.1,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "收盘确认破买入日最低价 → 次日开盘无条件走（庄主：收盘确认止损）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖；期间老龙头负反馈/被卡位则次日开盘走",
+                "sellDay": "D2",
+                "note": null
+              },
+              "buy": 181,
+              "sell": 192.12,
+              "retDay": 5.4,
+              "retT1": 6.14,
+              "retLast": 6.14,
+              "t1Date": "20261201",
+              "t1Missing": false,
+              "date": "20261130"
+            },
+            {
+              "account": "庄主",
+              "role": "备选1",
+              "code": "001388",
+              "name": "信通电子",
+              "score": 2,
+              "grade": "C",
+              "gap": 4.82,
+              "lbc": 1,
+              "amountYi": 1.03,
+              "floatMvYi": 22.6,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 19.8,
+                  "to": 19.83,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "收盘确认破买入日最低价 → 次日开盘无条件走（庄主：收盘确认止损）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖；期间老龙头负反馈/被卡位则次日开盘走",
+                "sellDay": "D2",
+                "note": "已接近 5% 上限，冲高回落风险偏高，宁可少买"
+              },
+              "buy": 19.8,
+              "sell": 19.62,
+              "retDay": 1.01,
+              "retT1": -0.91,
+              "retLast": -0.91,
+              "t1Date": "20261201",
+              "t1Missing": false,
+              "date": "20261130"
+            },
+            {
+              "account": "庄主",
+              "role": "备选2",
+              "code": "002008",
+              "name": "大族激光",
+              "score": 2,
+              "grade": "C",
+              "gap": 5,
+              "lbc": 1,
+              "amountYi": 23.8,
+              "floatMvYi": 435.94,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 50,
+                  "to": 50,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "收盘确认破买入日最低价 → 次日开盘无条件走（庄主：收盘确认止损）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖；期间老龙头负反馈/被卡位则次日开盘走",
+                "sellDay": "D2",
+                "note": "已接近 5% 上限，冲高回落风险偏高，宁可少买"
+              },
+              "buy": 50,
+              "sell": 54.36,
+              "retDay": 4.76,
+              "retT1": 8.72,
+              "retLast": 8.72,
+              "t1Date": "20261201",
+              "t1Missing": false,
+              "date": "20261130"
+            },
+            {
+              "account": "庄主",
+              "role": "备选3",
+              "code": "002123",
+              "name": "梦网科技",
+              "score": 2,
+              "grade": "C",
+              "gap": 4.71,
+              "lbc": 1,
+              "amountYi": 1.85,
+              "floatMvYi": 47.4,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 7.11,
+                  "to": 7.13,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "收盘确认破买入日最低价 → 次日开盘无条件走（庄主：收盘确认止损）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖；期间老龙头负反馈/被卡位则次日开盘走",
+                "sellDay": "D2",
+                "note": "已接近 5% 上限，冲高回落风险偏高，宁可少买"
+              },
+              "buy": 7.11,
+              "sell": 6.89,
+              "retDay": 1.41,
+              "retT1": -3.09,
+              "retLast": -3.09,
+              "t1Date": "20261201",
+              "t1Missing": false,
+              "date": "20261130"
+            }
+          ],
+          "conclusion": {
+            "text": "庄主口径今天出 德明利 一只主买",
+            "reason": "竞价高开落在 3–5%、昨日涨停且非高位板"
+          },
+          "title": "庄主战法"
+        },
+        "zqnvwang": {
+          "picks": [
+            {
+              "account": "周期女王",
+              "role": "主",
+              "code": "603960",
+              "name": "克来机电",
+              "score": 0,
+              "grade": "C",
+              "gap": 0,
+              "lbc": 6,
+              "amountYi": 13.28,
+              "floatMvYi": 55.85,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 22.51,
+                  "to": 23.41,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.0%"
+                },
+                "stop": "领涨示弱即处理：收盘不再新高或破前一日最低 → 次日开盘走（九死处理）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖；先示弱就先走，不等收盘",
+                "sellDay": "D2",
+                "note": "运化攻击（孕育期）：教材 3 成试错，一只一只试"
+              },
+              "buy": 22.51,
+              "sell": 21.27,
+              "retDay": 4.98,
+              "retT1": -5.51,
+              "retLast": -5.51,
+              "t1Date": "20261201",
+              "t1Missing": false,
+              "date": "20261130"
+            }
+          ],
+          "conclusion": {
+            "text": "周期＝运化攻击（孕育期），今天打领涨 克来机电",
+            "reason": "运化攻击（孕育期）：教材 3 成试错，一只一只试"
+          },
+          "title": "周期女王战法"
+        },
+        "longxing": {
+          "picks": [
+            {
+              "account": "龙行刺",
+              "role": "主",
+              "code": "000034",
+              "name": "神州数码",
+              "score": 2,
+              "grade": "C",
+              "gap": 9.51,
+              "lbc": 1,
+              "amountYi": 9.2,
+              "floatMvYi": 177.68,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 23.38,
+                  "to": 23.38,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 23.38,
+              "sell": 23.79,
+              "retDay": 0.47,
+              "retT1": 1.75,
+              "retLast": 1.75,
+              "t1Date": "20261201",
+              "t1Missing": false,
+              "date": "20261130"
+            },
+            {
+              "account": "龙行刺",
+              "role": "备选1",
+              "code": "000628",
+              "name": "高新发展",
+              "score": 2,
+              "grade": "C",
+              "gap": 5.84,
+              "lbc": 1,
+              "amountYi": 8.22,
+              "floatMvYi": 91.03,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 52,
+                  "to": 52,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 52,
+              "sell": 52.32,
+              "retDay": 3.83,
+              "retT1": 0.62,
+              "retLast": 0.62,
+              "t1Date": "20261201",
+              "t1Missing": false,
+              "date": "20261130"
+            },
+            {
+              "account": "龙行刺",
+              "role": "备选2",
+              "code": "001339",
+              "name": "智微智能",
+              "score": 2,
+              "grade": "C",
+              "gap": 5.14,
+              "lbc": 1,
+              "amountYi": 7.91,
+              "floatMvYi": 85.01,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 57.32,
+                  "to": 57.32,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 57.32,
+              "sell": 60.42,
+              "retDay": 4.62,
+              "retT1": 5.41,
+              "retLast": 5.41,
+              "t1Date": "20261201",
+              "t1Missing": false,
+              "date": "20261130"
+            },
+            {
+              "account": "龙行刺",
+              "role": "备选3",
+              "code": "002046",
+              "name": "国机精工",
+              "score": 2,
+              "grade": "C",
+              "gap": 6.17,
+              "lbc": 1,
+              "amountYi": 5.58,
+              "floatMvYi": 154.17,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 31.99,
+                  "to": 31.99,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 31.99,
+              "sell": 33.71,
+              "retDay": 3.59,
+              "retT1": 5.38,
+              "retLast": 5.38,
+              "t1Date": "20261201",
+              "t1Missing": false,
+              "date": "20261130"
+            },
+            {
+              "account": "龙行刺",
+              "role": "强中强1",
+              "code": "002651",
+              "name": "利君股份",
+              "score": 0,
+              "grade": "C",
+              "gap": -3.03,
+              "lbc": 4,
+              "amountYi": 7.31,
+              "floatMvYi": 53.85,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 9.27,
+                  "to": 9.94,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 9.27,
+              "sell": 9.13,
+              "retDay": 9.39,
+              "retT1": -1.51,
+              "retLast": -1.51,
+              "t1Date": "20261201",
+              "t1Missing": false,
+              "date": "20261130"
+            },
+            {
+              "account": "龙行刺",
+              "role": "强中强2",
+              "code": "002872",
+              "name": "天圣制药",
+              "score": 0,
+              "grade": "C",
+              "gap": 3.14,
+              "lbc": 4,
+              "amountYi": 8.34,
+              "floatMvYi": 18.12,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 8.86,
+                  "to": 8.95,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.1%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 8.86,
+              "sell": 9.29,
+              "retDay": 6.66,
+              "retT1": 4.85,
+              "retLast": 4.85,
+              "t1Date": "20261201",
+              "t1Missing": false,
+              "date": "20261130"
+            },
+            {
+              "account": "龙行刺",
+              "role": "强中强3",
+              "code": "603960",
+              "name": "克来机电",
+              "score": 0,
+              "grade": "C",
+              "gap": 0,
+              "lbc": 6,
+              "amountYi": 13.28,
+              "floatMvYi": 55.85,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 22.51,
+                  "to": 23.41,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 22.51,
+              "sell": 21.27,
+              "retDay": 4.98,
+              "retT1": -5.51,
+              "retLast": -5.51,
+              "t1Date": "20261201",
+              "t1Missing": false,
+              "date": "20261130"
+            }
+          ],
+          "conclusion": {
+            "text": "龙行刺口径今天打 神州数码（首板进 1 进 2）",
+            "reason": "昨日首板 + 成交额 5–20 亿 + 市值 >35 亿"
+          },
+          "title": "龙行刺战法"
+        }
+      }
+    },
+    {
+      "date": "20261201",
+      "weekday": "周二",
+      "signalDate": "20261130",
+      "cycle": {
+        "phase": "yuwin",
+        "name": "余温期",
+        "position": "0 成（全部舍弃）",
+        "positionPct": 0,
+        "source": "12/1 09:25 快照"
+      },
+      "poolSize": 192,
+      "accounts": {
+        "xiaobing": {
+          "picks": [
+            {
+              "code": "600410",
+              "name": "华胜天成",
+              "score": 100,
+              "grade": "S",
+              "lbc": 2,
+              "gap": 4.39,
+              "source": "09:25 快照",
+              "actualLedger": null,
+              "account": "小冰",
+              "role": "主",
+              "buyable": true,
+              "buy": 24,
+              "sell": 26.18,
+              "retDay": -0.83,
+              "retT1": 9.08,
+              "retLast": 9.08,
+              "t1Date": "20261202",
+              "t1Missing": false,
+              "date": "20261201"
+            },
+            {
+              "code": "000034",
+              "name": "神州数码",
+              "score": 100,
+              "grade": "S",
+              "lbc": 2,
+              "gap": 4.73,
+              "source": "09:25 快照",
+              "actualLedger": null,
+              "account": "小冰",
+              "role": "主",
+              "buyable": true,
+              "buy": 24.6,
+              "sell": 26.17,
+              "retDay": -3.29,
+              "retT1": 6.38,
+              "retLast": 6.38,
+              "t1Date": "20261202",
+              "t1Missing": false,
+              "date": "20261201"
+            }
+          ],
+          "fallback": [],
+          "note": "results.jsonl 同日 18 行（9 个代码，重复一轮），已包含华胜天成、神州数码；快照与执行器并非空，需核对执行时点。",
+          "source": "week-picks"
+        },
+        "zhuangzhu": {
+          "picks": [
+            {
+              "account": "庄主",
+              "role": "主",
+              "code": "000034",
+              "name": "神州数码",
+              "score": 2,
+              "grade": "C",
+              "gap": 4.73,
+              "lbc": 2,
+              "amountYi": 12.21,
+              "floatMvYi": 199.19,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 24.6,
+                  "to": 24.66,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "收盘确认破买入日最低价 → 次日开盘无条件走（庄主：收盘确认止损）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖；期间老龙头负反馈/被卡位则次日开盘走",
+                "sellDay": "D2",
+                "note": "已接近 5% 上限，冲高回落风险偏高，宁可少买"
+              },
+              "buy": 24.6,
+              "sell": 26.17,
+              "retDay": -3.29,
+              "retT1": 6.38,
+              "retLast": 6.38,
+              "t1Date": "20261202",
+              "t1Missing": false,
+              "date": "20261201"
+            },
+            {
+              "account": "庄主",
+              "role": "备选1",
+              "code": "000410",
+              "name": "沈阳机床",
+              "score": 2,
+              "grade": "C",
+              "gap": 4.11,
+              "lbc": 1,
+              "amountYi": 6.36,
+              "floatMvYi": 128.84,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 7.1,
+                  "to": 7.16,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "收盘确认破买入日最低价 → 次日开盘无条件走（庄主：收盘确认止损）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖；期间老龙头负反馈/被卡位则次日开盘走",
+                "sellDay": "D2",
+                "note": null
+              },
+              "buy": 7.1,
+              "sell": 6.76,
+              "retDay": -6.48,
+              "retT1": -4.79,
+              "retLast": -4.79,
+              "t1Date": "20261202",
+              "t1Missing": false,
+              "date": "20261201"
+            },
+            {
+              "account": "庄主",
+              "role": "备选2",
+              "code": "002222",
+              "name": "福晶科技",
+              "score": 2,
+              "grade": "C",
+              "gap": 4.23,
+              "lbc": 2,
+              "amountYi": 16.19,
+              "floatMvYi": 243.12,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 54.41,
+                  "to": 54.81,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "收盘确认破买入日最低价 → 次日开盘无条件走（庄主：收盘确认止损）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖；期间老龙头负反馈/被卡位则次日开盘走",
+                "sellDay": "D2",
+                "note": null
+              },
+              "buy": 54.41,
+              "sell": 57.45,
+              "retDay": 2.74,
+              "retT1": 5.59,
+              "retLast": 5.59,
+              "t1Date": "20261202",
+              "t1Missing": false,
+              "date": "20261201"
+            },
+            {
+              "account": "庄主",
+              "role": "备选3",
+              "code": "002436",
+              "name": "兴森科技",
+              "score": 2,
+              "grade": "C",
+              "gap": 4.58,
+              "lbc": 2,
+              "amountYi": 39.56,
+              "floatMvYi": 438.6,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 30.38,
+                  "to": 30.5,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "收盘确认破买入日最低价 → 次日开盘无条件走（庄主：收盘确认止损）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖；期间老龙头负反馈/被卡位则次日开盘走",
+                "sellDay": "D2",
+                "note": "已接近 5% 上限，冲高回落风险偏高，宁可少买"
+              },
+              "buy": 30.38,
+              "sell": 33.58,
+              "retDay": 0.49,
+              "retT1": 10.53,
+              "retLast": 10.53,
+              "t1Date": "20261202",
+              "t1Missing": false,
+              "date": "20261201"
+            }
+          ],
+          "conclusion": {
+            "text": "庄主口径今天出 神州数码 一只主买",
+            "reason": "竞价高开落在 3–5%、昨日涨停且非高位板"
+          },
+          "title": "庄主战法"
+        },
+        "zqnvwang": {
+          "picks": [],
+          "conclusion": {
+            "text": "今天周期不让你出手",
+            "reason": "余温期：教材「整个余温阶段全部舍弃，一股都不碰」"
+          },
+          "title": "周期女王战法"
+        },
+        "longxing": {
+          "picks": [
+            {
+              "account": "龙行刺",
+              "role": "主",
+              "code": "000410",
+              "name": "沈阳机床",
+              "score": 2,
+              "grade": "C",
+              "gap": 4.11,
+              "lbc": 1,
+              "amountYi": 6.36,
+              "floatMvYi": 128.84,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 7.1,
+                  "to": 7.16,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 7.1,
+              "sell": 6.76,
+              "retDay": -6.48,
+              "retT1": -4.79,
+              "retLast": -4.79,
+              "t1Date": "20261202",
+              "t1Missing": false,
+              "date": "20261201"
+            },
+            {
+              "account": "龙行刺",
+              "role": "备选1",
+              "code": "605018",
+              "name": "长华集团",
+              "score": 2,
+              "grade": "C",
+              "gap": 5.04,
+              "lbc": 1,
+              "amountYi": 5.47,
+              "floatMvYi": 63.45,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 14.6,
+                  "to": 14.6,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 14.6,
+              "sell": 13.19,
+              "retDay": -7.95,
+              "retT1": -9.66,
+              "retLast": -9.66,
+              "t1Date": "20261202",
+              "t1Missing": false,
+              "date": "20261201"
+            },
+            {
+              "account": "龙行刺",
+              "role": "备选2",
+              "code": "000559",
+              "name": "万向钱潮",
+              "score": 0,
+              "grade": "C",
+              "gap": -1.23,
+              "lbc": 1,
+              "amountYi": 11.15,
+              "floatMvYi": 362.02,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 11.2,
+                  "to": 11.79,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 11.2,
+              "sell": 11.05,
+              "retDay": -1.61,
+              "retT1": -1.34,
+              "retLast": -1.34,
+              "t1Date": "20261202",
+              "t1Missing": false,
+              "date": "20261201"
+            },
+            {
+              "account": "龙行刺",
+              "role": "备选3",
+              "code": "000676",
+              "name": "智度股份",
+              "score": 0,
+              "grade": "C",
+              "gap": -1.43,
+              "lbc": 1,
+              "amountYi": 9.59,
+              "floatMvYi": 85.7,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 6.9,
+                  "to": 7.28,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 6.9,
+              "sell": 6.69,
+              "retDay": -5.07,
+              "retT1": -3.04,
+              "retLast": -3.04,
+              "t1Date": "20261202",
+              "t1Missing": false,
+              "date": "20261201"
+            },
+            {
+              "account": "龙行刺",
+              "role": "强中强1",
+              "code": "002144",
+              "name": "宏达高科",
+              "score": 0,
+              "grade": "C",
+              "gap": -10.01,
+              "lbc": 4,
+              "amountYi": 5.73,
+              "floatMvYi": 15.6,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 10.88,
+                  "to": 12.57,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 10.88,
+              "sell": 11.29,
+              "retDay": 0,
+              "retT1": 3.77,
+              "retLast": 3.77,
+              "t1Date": "20261202",
+              "t1Missing": false,
+              "date": "20261201"
+            },
+            {
+              "account": "龙行刺",
+              "role": "强中强2",
+              "code": "002872",
+              "name": "天圣制药",
+              "score": 0,
+              "grade": "C",
+              "gap": 1.38,
+              "lbc": 5,
+              "amountYi": 3.04,
+              "floatMvYi": 19.72,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 9.58,
+                  "to": 9.83,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 9.58,
+              "sell": 9.1,
+              "retDay": -3.03,
+              "retT1": -5.01,
+              "retLast": -5.01,
+              "t1Date": "20261202",
+              "t1Missing": false,
+              "date": "20261201"
+            }
+          ],
+          "conclusion": {
+            "text": "龙行刺口径今天打 沈阳机床（首板进 1 进 2）",
+            "reason": "昨日首板 + 成交额 5–20 亿 + 市值 >35 亿"
+          },
+          "title": "龙行刺战法"
+        }
+      }
+    },
+    {
+      "date": "20261202",
+      "weekday": "周三",
+      "signalDate": "20261201",
+      "cycle": {
+        "phase": "yuwin",
+        "name": "余温期",
+        "position": "0 成（缺数据按余温）",
+        "positionPct": 0,
+        "source": "缺情绪数据，按余温空仓"
+      },
+      "poolSize": 60,
+      "accounts": {
+        "xiaobing": {
+          "picks": [],
+          "fallback": [
+            {
+              "code": "002585",
+              "name": "双星新材",
+              "score": 73,
+              "grade": "C",
+              "lbc": 1
+            },
+            {
+              "code": "603186",
+              "name": "华正新材",
+              "score": 71,
+              "grade": "C",
+              "lbc": 3
+            }
+          ],
+          "note": "代理可执行仅 2 只，均 C 级；小冰只做 S/A，故 0 只。",
+          "source": "empty"
+        },
+        "zhuangzhu": {
+          "picks": [
+            {
+              "account": "庄主",
+              "role": "主",
+              "code": "000544",
+              "name": "中原环保",
+              "score": 2,
+              "grade": "C",
+              "gap": 4.25,
+              "lbc": 1,
+              "amountYi": 1.5,
+              "floatMvYi": 69.79,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 7.6,
+                  "to": 7.65,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "收盘确认破买入日最低价 → 次日开盘无条件走（庄主：收盘确认止损）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖；期间老龙头负反馈/被卡位则次日开盘走",
+                "sellDay": "D2",
+                "note": null
+              },
+              "buy": 7.6,
+              "sell": 7.5,
+              "retDay": 5.53,
+              "retT1": -1.32,
+              "retLast": -1.32,
+              "t1Date": "20261203",
+              "t1Missing": false,
+              "date": "20261202"
+            },
+            {
+              "account": "庄主",
+              "role": "备选1",
+              "code": "603186",
+              "name": "华正新材",
+              "score": 2,
+              "grade": "C",
+              "gap": 4.82,
+              "lbc": 3,
+              "amountYi": 25.74,
+              "floatMvYi": 236.17,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 158.87,
+                  "to": 159.14,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "收盘确认破买入日最低价 → 次日开盘无条件走（庄主：收盘确认止损）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖；期间老龙头负反馈/被卡位则次日开盘走",
+                "sellDay": "D2",
+                "note": "已接近 5% 上限，冲高回落风险偏高，宁可少买"
+              },
+              "buy": 158.87,
+              "sell": 154.98,
+              "retDay": -0.62,
+              "retT1": -2.45,
+              "retLast": -2.45,
+              "t1Date": "20261203",
+              "t1Missing": false,
+              "date": "20261202"
+            },
+            {
+              "account": "庄主",
+              "role": "备选2",
+              "code": "002585",
+              "name": "双星新材",
+              "score": 0,
+              "grade": "C",
+              "gap": 3.34,
+              "lbc": 1,
+              "amountYi": 4.38,
+              "floatMvYi": 73.51,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 8.96,
+                  "to": 9.05,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.3%"
+                },
+                "stop": "收盘确认破买入日最低价 → 次日开盘无条件走（庄主：收盘确认止损）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖；期间老龙头负反馈/被卡位则次日开盘走",
+                "sellDay": "D2",
+                "note": null
+              },
+              "buy": 8.96,
+              "sell": 8.59,
+              "retDay": 1.9,
+              "retT1": -4.13,
+              "retLast": -4.13,
+              "t1Date": "20261203",
+              "t1Missing": false,
+              "date": "20261202"
+            },
+            {
+              "account": "庄主",
+              "role": "备选3",
+              "code": "600165",
+              "name": "宁科生物",
+              "score": 0,
+              "grade": "C",
+              "gap": 3.93,
+              "lbc": 2,
+              "amountYi": 0.35,
+              "floatMvYi": 22.33,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 3.17,
+                  "to": 3.2,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.9%"
+                },
+                "stop": "收盘确认破买入日最低价 → 次日开盘无条件走（庄主：收盘确认止损）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖；期间老龙头负反馈/被卡位则次日开盘走",
+                "sellDay": "D2",
+                "note": null
+              },
+              "buy": 3.17,
+              "sell": 2.97,
+              "retDay": -5.36,
+              "retT1": -6.31,
+              "retLast": -6.31,
+              "t1Date": "20261203",
+              "t1Missing": false,
+              "date": "20261202"
+            }
+          ],
+          "conclusion": {
+            "text": "庄主口径今天出 中原环保 一只主买",
+            "reason": "竞价高开落在 3–5%、昨日涨停且非高位板"
+          },
+          "title": "庄主战法"
+        },
+        "zqnvwang": {
+          "picks": [],
+          "conclusion": {
+            "text": "今天周期不让你出手",
+            "reason": "余温期：教材「整个余温阶段全部舍弃，一股都不碰」"
+          },
+          "title": "周期女王战法"
+        },
+        "longxing": {
+          "picks": [
+            {
+              "account": "龙行刺",
+              "role": "主",
+              "code": "000002",
+              "name": "万科A",
+              "score": 0,
+              "grade": "C",
+              "gap": -0.95,
+              "lbc": 1,
+              "amountYi": 13.31,
+              "floatMvYi": 296.36,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 3.12,
+                  "to": 3.28,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 3.12,
+              "sell": 2.98,
+              "retDay": -0.96,
+              "retT1": -4.49,
+              "retLast": -4.49,
+              "t1Date": "20261203",
+              "t1Missing": false,
+              "date": "20261202"
+            },
+            {
+              "account": "龙行刺",
+              "role": "备选1",
+              "code": "000525",
+              "name": "红太阳",
+              "score": 0,
+              "grade": "C",
+              "gap": -0.42,
+              "lbc": 1,
+              "amountYi": 5.34,
+              "floatMvYi": 49.5,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 4.69,
+                  "to": 4.9,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 4.69,
+              "sell": 5.7,
+              "retDay": 10.45,
+              "retT1": 21.54,
+              "retLast": 21.54,
+              "t1Date": "20261203",
+              "t1Missing": false,
+              "date": "20261202"
+            },
+            {
+              "account": "龙行刺",
+              "role": "备选2",
+              "code": "000711",
+              "name": "京蓝科技",
+              "score": 0,
+              "grade": "C",
+              "gap": -0.82,
+              "lbc": 1,
+              "amountYi": 16.3,
+              "floatMvYi": 108.38,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 4.82,
+                  "to": 5.05,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 4.82,
+              "sell": 4.33,
+              "retDay": -2.28,
+              "retT1": -10.17,
+              "retLast": -10.17,
+              "t1Date": "20261203",
+              "t1Missing": false,
+              "date": "20261202"
+            },
+            {
+              "account": "龙行刺",
+              "role": "备选3",
+              "code": "000993",
+              "name": "闽东电力",
+              "score": 0,
+              "grade": "C",
+              "gap": -2.21,
+              "lbc": 1,
+              "amountYi": 12.51,
+              "floatMvYi": 54.54,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 12.39,
+                  "to": 13.18,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 12.39,
+              "sell": 11.97,
+              "retDay": 1.86,
+              "retT1": -3.39,
+              "retLast": -3.39,
+              "t1Date": "20261203",
+              "t1Missing": false,
+              "date": "20261202"
+            },
+            {
+              "account": "龙行刺",
+              "role": "强中强1",
+              "code": "002197",
+              "name": "证通电子",
+              "score": 0,
+              "grade": "C",
+              "gap": -0.43,
+              "lbc": 5,
+              "amountYi": 1.95,
+              "floatMvYi": 50.14,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 9.35,
+                  "to": 9.77,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 9.35,
+              "sell": 9.73,
+              "retDay": 10.48,
+              "retT1": 4.06,
+              "retLast": 4.06,
+              "t1Date": "20261203",
+              "t1Missing": false,
+              "date": "20261202"
+            },
+            {
+              "account": "龙行刺",
+              "role": "强中强2",
+              "code": "002261",
+              "name": "拓维信息",
+              "score": 2,
+              "grade": "C",
+              "gap": 5.7,
+              "lbc": 4,
+              "amountYi": 19.88,
+              "floatMvYi": 319.65,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 29.5,
+                  "to": 29.5,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 29.5,
+              "sell": 30.88,
+              "retDay": 4.07,
+              "retT1": 4.68,
+              "retLast": 4.68,
+              "t1Date": "20261203",
+              "t1Missing": false,
+              "date": "20261202"
+            }
+          ],
+          "conclusion": {
+            "text": "龙行刺口径今天打 万科A（首板进 1 进 2）",
+            "reason": "昨日首板 + 成交额 5–20 亿 + 市值 >35 亿"
+          },
+          "title": "龙行刺战法"
+        }
+      }
+    },
+    {
+      "date": "20261203",
+      "weekday": "周四",
+      "signalDate": "20261202",
+      "cycle": {
+        "phase": "yuwin",
+        "name": "余温期",
+        "position": "0 成（全部舍弃）",
+        "positionPct": 0,
+        "source": "12/3 信号快照"
+      },
+      "poolSize": 73,
+      "accounts": {
+        "xiaobing": {
+          "picks": [
+            {
+              "code": "002642",
+              "name": "荣联科技",
+              "score": 91,
+              "grade": "S",
+              "lbc": 2,
+              "gap": 4.8,
+              "source": "09:25 快照",
+              "actualLedger": null,
+              "account": "小冰",
+              "role": "主",
+              "buyable": true,
+              "buy": 12,
+              "sell": 13.77,
+              "retDay": 5,
+              "retT1": 14.75,
+              "retLast": 14.75,
+              "t1Date": "20261204",
+              "t1Missing": false,
+              "date": "20261203"
+            },
+            {
+              "code": "000525",
+              "name": "红太阳",
+              "score": 88,
+              "grade": "S",
+              "lbc": 3,
+              "gap": 4.44,
+              "source": "09:25 快照",
+              "actualLedger": "红太阳 buy 5.41",
+              "account": "小冰",
+              "role": "主",
+              "buyable": true,
+              "buy": 5.41,
+              "sell": 5.24,
+              "retDay": 5.36,
+              "retT1": -3.14,
+              "retLast": -3.14,
+              "t1Date": "20261204",
+              "t1Missing": false,
+              "date": "20261203"
+            }
+          ],
+          "fallback": [],
+          "note": "实盘账本为 黑芝麻（000716，buy 6.93）+ 红太阳；与快照重放不一致。",
+          "source": "week-picks"
+        },
+        "zhuangzhu": {
+          "picks": [
+            {
+              "account": "庄主",
+              "role": "主",
+              "code": "000525",
+              "name": "红太阳",
+              "score": 2,
+              "grade": "C",
+              "gap": 4.44,
+              "lbc": 2,
+              "amountYi": 9.66,
+              "floatMvYi": 54.57,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 5.41,
+                  "to": 5.44,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "收盘确认破买入日最低价 → 次日开盘无条件走（庄主：收盘确认止损）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖；期间老龙头负反馈/被卡位则次日开盘走",
+                "sellDay": "D2",
+                "note": null
+              },
+              "buy": 5.41,
+              "sell": 5.24,
+              "retDay": 5.36,
+              "retT1": -3.14,
+              "retLast": -3.14,
+              "t1Date": "20261204",
+              "t1Missing": false,
+              "date": "20261203"
+            },
+            {
+              "account": "庄主",
+              "role": "备选1",
+              "code": "000716",
+              "name": "黑芝麻",
+              "score": 2,
+              "grade": "C",
+              "gap": 4.05,
+              "lbc": 3,
+              "amountYi": 13.53,
+              "floatMvYi": 47.96,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 6.93,
+                  "to": 6.99,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "收盘确认破买入日最低价 → 次日开盘无条件走（庄主：收盘确认止损）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖；期间老龙头负反馈/被卡位则次日开盘走",
+                "sellDay": "D2",
+                "note": null
+              },
+              "buy": 6.93,
+              "sell": 6.09,
+              "retDay": -2.31,
+              "retT1": -12.12,
+              "retLast": -12.12,
+              "t1Date": "20261204",
+              "t1Missing": false,
+              "date": "20261203"
+            },
+            {
+              "account": "庄主",
+              "role": "备选2",
+              "code": "002642",
+              "name": "荣联科技",
+              "score": 2,
+              "grade": "C",
+              "gap": 4.8,
+              "lbc": 1,
+              "amountYi": 3.59,
+              "floatMvYi": 75.73,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 12,
+                  "to": 12.02,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "收盘确认破买入日最低价 → 次日开盘无条件走（庄主：收盘确认止损）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖；期间老龙头负反馈/被卡位则次日开盘走",
+                "sellDay": "D2",
+                "note": "已接近 5% 上限，冲高回落风险偏高，宁可少买"
+              },
+              "buy": 12,
+              "sell": 13.77,
+              "retDay": 5,
+              "retT1": 14.75,
+              "retLast": 14.75,
+              "t1Date": "20261204",
+              "t1Missing": false,
+              "date": "20261203"
+            },
+            {
+              "account": "庄主",
+              "role": "备选3",
+              "code": "600510",
+              "name": "黑牡丹",
+              "score": 2,
+              "grade": "C",
+              "gap": 4.4,
+              "lbc": 1,
+              "amountYi": 1.97,
+              "floatMvYi": 78.82,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 8.31,
+                  "to": 8.36,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "收盘确认破买入日最低价 → 次日开盘无条件走（庄主：收盘确认止损）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖；期间老龙头负反馈/被卡位则次日开盘走",
+                "sellDay": "D2",
+                "note": null
+              },
+              "buy": 8.31,
+              "sell": 7.74,
+              "retDay": -4.57,
+              "retT1": -6.86,
+              "retLast": -6.86,
+              "t1Date": "20261204",
+              "t1Missing": false,
+              "date": "20261203"
+            }
+          ],
+          "conclusion": {
+            "text": "庄主口径今天出 红太阳 一只主买",
+            "reason": "竞价高开落在 3–5%、昨日涨停且非高位板"
+          },
+          "title": "庄主战法"
+        },
+        "zqnvwang": {
+          "picks": [],
+          "conclusion": {
+            "text": "今天周期不让你出手",
+            "reason": "余温期：教材「整个余温阶段全部舍弃，一股都不碰」"
+          },
+          "title": "周期女王战法"
+        },
+        "longxing": {
+          "picks": [
+            {
+              "account": "龙行刺",
+              "role": "主",
+              "code": "000034",
+              "name": "神州数码",
+              "score": 2,
+              "grade": "C",
+              "gap": 7.26,
+              "lbc": 1,
+              "amountYi": 6.82,
+              "floatMvYi": 220.6,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 28.07,
+                  "to": 28.07,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 28.07,
+              "sell": 28.71,
+              "retDay": 0.93,
+              "retT1": 2.28,
+              "retLast": 2.28,
+              "t1Date": "20261204",
+              "t1Missing": false,
+              "date": "20261203"
+            },
+            {
+              "account": "龙行刺",
+              "role": "备选1",
+              "code": "002026",
+              "name": "山东威达",
+              "score": 0,
+              "grade": "C",
+              "gap": 2.04,
+              "lbc": 1,
+              "amountYi": 11.55,
+              "floatMvYi": 60.76,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 14.49,
+                  "to": 14.77,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 14.49,
+              "sell": 16.08,
+              "retDay": 0.9,
+              "retT1": 10.97,
+              "retLast": 10.97,
+              "t1Date": "20261204",
+              "t1Missing": false,
+              "date": "20261203"
+            },
+            {
+              "account": "龙行刺",
+              "role": "备选2",
+              "code": "002065",
+              "name": "东华软件",
+              "score": 0,
+              "grade": "C",
+              "gap": 2.53,
+              "lbc": 1,
+              "amountYi": 7.12,
+              "floatMvYi": 191.01,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 6.88,
+                  "to": 6.98,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 6.88,
+              "sell": 7.35,
+              "retDay": 7.27,
+              "retT1": 6.83,
+              "retLast": 6.83,
+              "t1Date": "20261204",
+              "t1Missing": false,
+              "date": "20261203"
+            },
+            {
+              "account": "龙行刺",
+              "role": "备选3",
+              "code": "002439",
+              "name": "启明星辰",
+              "score": 0,
+              "grade": "C",
+              "gap": -1.5,
+              "lbc": 1,
+              "amountYi": 11.94,
+              "floatMvYi": 105.71,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 14.49,
+                  "to": 15.3,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 14.49,
+              "sell": 15.09,
+              "retDay": 8.07,
+              "retT1": 4.14,
+              "retLast": 4.14,
+              "t1Date": "20261204",
+              "t1Missing": false,
+              "date": "20261203"
+            },
+            {
+              "account": "龙行刺",
+              "role": "强中强1",
+              "code": "002197",
+              "name": "证通电子",
+              "score": 0,
+              "grade": "C",
+              "gap": -4.07,
+              "lbc": 6,
+              "amountYi": 27.29,
+              "floatMvYi": 52.45,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 9.91,
+                  "to": 10.74,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 9.91,
+              "sell": 10.12,
+              "retDay": -1.82,
+              "retT1": 2.12,
+              "retLast": 2.12,
+              "t1Date": "20261204",
+              "t1Missing": false,
+              "date": "20261203"
+            },
+            {
+              "account": "龙行刺",
+              "role": "强中强2",
+              "code": "002261",
+              "name": "拓维信息",
+              "score": 0,
+              "grade": "C",
+              "gap": -2.28,
+              "lbc": 5,
+              "amountYi": 90.12,
+              "floatMvYi": 339.83,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 30,
+                  "to": 31.93,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 30,
+              "sell": 32.36,
+              "retDay": 2.93,
+              "retT1": 7.87,
+              "retLast": 7.87,
+              "t1Date": "20261204",
+              "t1Missing": false,
+              "date": "20261203"
+            },
+            {
+              "account": "龙行刺",
+              "role": "强中强3",
+              "code": "002281",
+              "name": "光迅科技",
+              "score": 2,
+              "grade": "C",
+              "gap": 4.92,
+              "lbc": 4,
+              "amountYi": 42.19,
+              "floatMvYi": 884.54,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 121.57,
+                  "to": 121.66,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 121.57,
+              "sell": 112,
+              "retDay": 1.75,
+              "retT1": -7.87,
+              "retLast": -7.87,
+              "t1Date": "20261204",
+              "t1Missing": false,
+              "date": "20261203"
+            },
+            {
+              "account": "龙行刺",
+              "role": "强中强4",
+              "code": "603608",
+              "name": "天创股份",
+              "score": 0,
+              "grade": "C",
+              "gap": 0.2,
+              "lbc": 4,
+              "amountYi": 1.39,
+              "floatMvYi": 83.56,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 19.74,
+                  "to": 20.49,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 19.74,
+              "sell": 19.54,
+              "retDay": 6.89,
+              "retT1": -1.01,
+              "retLast": -1.01,
+              "t1Date": "20261204",
+              "t1Missing": false,
+              "date": "20261203"
+            }
+          ],
+          "conclusion": {
+            "text": "龙行刺口径今天打 神州数码（首板进 1 进 2）",
+            "reason": "昨日首板 + 成交额 5–20 亿 + 市值 >35 亿"
+          },
+          "title": "龙行刺战法"
+        }
+      }
+    },
+    {
+      "date": "20261204",
+      "weekday": "周五",
+      "signalDate": "20261203",
+      "cycle": {
+        "phase": "yuwin",
+        "name": "余温期",
+        "position": "0 成（全部舍弃）",
+        "positionPct": 0,
+        "source": "sentiment-history 20261203",
+        "reasons": [
+          "涨停 88 家、炸板率 23.5%，方向不明",
+          "环比：涨停 -325 家、连板 -10 家、最高板 +0",
+          "没有出现明确的阶段信号 → 按“不确定”处理，仓位给 0，等信号清晰"
+        ]
+      },
+      "poolSize": 74,
+      "accounts": {
+        "xiaobing": {
+          "picks": [],
+          "fallback": [
+            {
+              "code": "002017",
+              "name": "东信和平",
+              "score": 73,
+              "grade": "C",
+              "lbc": 1
+            },
+            {
+              "code": "003040",
+              "name": "楚天龙",
+              "score": 77,
+              "grade": "B",
+              "lbc": 1
+            }
+          ],
+          "note": "代理可执行仅 2 只，B/C 级；无 S/A，故 0 只。",
+          "source": "empty"
+        },
+        "zhuangzhu": {
+          "picks": [
+            {
+              "account": "庄主",
+              "role": "主",
+              "code": "000545",
+              "name": "金浦钛业",
+              "score": 2,
+              "grade": "C",
+              "gap": 4.5,
+              "lbc": 1,
+              "amountYi": 1.66,
+              "floatMvYi": 19.09,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 2.09,
+                  "to": 2.1,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "收盘确认破买入日最低价 → 次日开盘无条件走（庄主：收盘确认止损）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖；期间老龙头负反馈/被卡位则次日开盘走",
+                "sellDay": "D2",
+                "note": null
+              },
+              "buy": 2.09,
+              "sell": null,
+              "retDay": 5.26,
+              "retT1": null,
+              "retLast": 5.26,
+              "t1Date": null,
+              "t1Missing": true,
+              "date": "20261204"
+            },
+            {
+              "account": "庄主",
+              "role": "备选1",
+              "code": "002017",
+              "name": "东信和平",
+              "score": 2,
+              "grade": "C",
+              "gap": 5,
+              "lbc": 1,
+              "amountYi": 4.65,
+              "floatMvYi": 72.45,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 13.66,
+                  "to": 13.66,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "收盘确认破买入日最低价 → 次日开盘无条件走（庄主：收盘确认止损）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖；期间老龙头负反馈/被卡位则次日开盘走",
+                "sellDay": "D2",
+                "note": "已接近 5% 上限，冲高回落风险偏高，宁可少买"
+              },
+              "buy": 13.66,
+              "sell": null,
+              "retDay": 1.68,
+              "retT1": null,
+              "retLast": 1.68,
+              "t1Date": null,
+              "t1Missing": true,
+              "date": "20261204"
+            },
+            {
+              "account": "庄主",
+              "role": "备选2",
+              "code": "003040",
+              "name": "楚天龙",
+              "score": 2,
+              "grade": "C",
+              "gap": 4.47,
+              "lbc": 1,
+              "amountYi": 11.31,
+              "floatMvYi": 58.54,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 14.27,
+                  "to": 14.34,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "收盘确认破买入日最低价 → 次日开盘无条件走（庄主：收盘确认止损）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖；期间老龙头负反馈/被卡位则次日开盘走",
+                "sellDay": "D2",
+                "note": null
+              },
+              "buy": 14.27,
+              "sell": null,
+              "retDay": 0.56,
+              "retT1": null,
+              "retLast": 0.56,
+              "t1Date": null,
+              "t1Missing": true,
+              "date": "20261204"
+            },
+            {
+              "account": "庄主",
+              "role": "备选3",
+              "code": "001223",
+              "name": "欧克科技",
+              "score": 0,
+              "grade": "C",
+              "gap": 3.25,
+              "lbc": 1,
+              "amountYi": 1,
+              "floatMvYi": 22.93,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 34.62,
+                  "to": 34.96,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.3%"
+                },
+                "stop": "收盘确认破买入日最低价 → 次日开盘无条件走（庄主：收盘确认止损）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖；期间老龙头负反馈/被卡位则次日开盘走",
+                "sellDay": "D2",
+                "note": null
+              },
+              "buy": 34.62,
+              "sell": null,
+              "retDay": -3.52,
+              "retT1": null,
+              "retLast": -3.52,
+              "t1Date": null,
+              "t1Missing": true,
+              "date": "20261204"
+            }
+          ],
+          "conclusion": {
+            "text": "庄主口径今天出 金浦钛业 一只主买",
+            "reason": "竞价高开落在 3–5%、昨日涨停且非高位板"
+          },
+          "title": "庄主战法"
+        },
+        "zqnvwang": {
+          "picks": [],
+          "conclusion": {
+            "text": "今天周期不让你出手",
+            "reason": "余温期：教材「整个余温阶段全部舍弃，一股都不碰」"
+          },
+          "title": "周期女王战法"
+        },
+        "longxing": {
+          "picks": [
+            {
+              "account": "龙行刺",
+              "role": "主",
+              "code": "003040",
+              "name": "楚天龙",
+              "score": 2,
+              "grade": "C",
+              "gap": 4.47,
+              "lbc": 1,
+              "amountYi": 11.31,
+              "floatMvYi": 58.54,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 14.27,
+                  "to": 14.34,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 14.27,
+              "sell": null,
+              "retDay": 0.56,
+              "retT1": null,
+              "retLast": 0.56,
+              "t1Date": null,
+              "t1Missing": true,
+              "date": "20261204"
+            },
+            {
+              "account": "龙行刺",
+              "role": "备选1",
+              "code": "000564",
+              "name": "供销大集",
+              "score": 0,
+              "grade": "C",
+              "gap": -2.11,
+              "lbc": 1,
+              "amountYi": 8.42,
+              "floatMvYi": 209.86,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 1.39,
+                  "to": 1.48,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 1.39,
+              "sell": null,
+              "retDay": -3.6,
+              "retT1": null,
+              "retLast": -3.6,
+              "t1Date": null,
+              "t1Missing": true,
+              "date": "20261204"
+            },
+            {
+              "account": "龙行刺",
+              "role": "备选2",
+              "code": "002046",
+              "name": "国机精工",
+              "score": 0,
+              "grade": "C",
+              "gap": 0,
+              "lbc": 1,
+              "amountYi": 5.02,
+              "floatMvYi": 203.15,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 38.94,
+                  "to": 40.5,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 38.94,
+              "sell": null,
+              "retDay": -9.99,
+              "retT1": null,
+              "retLast": -9.99,
+              "t1Date": null,
+              "t1Missing": true,
+              "date": "20261204"
+            },
+            {
+              "account": "龙行刺",
+              "role": "备选3",
+              "code": "002152",
+              "name": "广电运通",
+              "score": 0,
+              "grade": "C",
+              "gap": -3.42,
+              "lbc": 1,
+              "amountYi": 12.11,
+              "floatMvYi": 241.71,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 9.6,
+                  "to": 10.34,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +4.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 9.6,
+              "sell": null,
+              "retDay": -2.81,
+              "retT1": null,
+              "retLast": -2.81,
+              "t1Date": null,
+              "t1Missing": true,
+              "date": "20261204"
+            },
+            {
+              "account": "龙行刺",
+              "role": "强中强1",
+              "code": "000158",
+              "name": "常山北明",
+              "score": 2,
+              "grade": "C",
+              "gap": 4.29,
+              "lbc": 6,
+              "amountYi": 64.44,
+              "floatMvYi": 354.64,
+              "buyable": true,
+              "plan": {
+                "buy": {
+                  "from": 23.32,
+                  "to": 23.48,
+                  "basis": "9:30 开盘价起，最高不超过昨收 +5.0%"
+                },
+                "stop": "固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）",
+                "positionPct": 30,
+                "sell": "T+1，次日（D2）收盘卖",
+                "sellDay": "D2",
+                "note": "高度到 5 进 6 要防兑现"
+              },
+              "buy": 23.32,
+              "sell": null,
+              "retDay": 3.73,
+              "retT1": null,
+              "retLast": 3.73,
+              "t1Date": null,
+              "t1Missing": true,
+              "date": "20261204"
+            }
+          ],
+          "conclusion": {
+            "text": "龙行刺口径今天打 楚天龙（首板进 1 进 2）",
+            "reason": "昨日首板 + 成交额 5–20 亿 + 市值 >35 亿"
+          },
+          "title": "龙行刺战法"
+        }
+      }
+    }
+  ],
+  "stats": {
+    "xiaobing": {
+      "label": "小冰",
+      "n": 5,
+      "wins": 3,
+      "winRate": 60,
+      "avgT1": 4.89,
+      "avgDay": 1.55,
+      "picks": [
+        {
+          "date": "20261130",
+          "code": "603203",
+          "name": "快克智能",
+          "retT1": -2.64
+        },
+        {
+          "date": "20261201",
+          "code": "600410",
+          "name": "华胜天成",
+          "retT1": 9.08
+        },
+        {
+          "date": "20261201",
+          "code": "000034",
+          "name": "神州数码",
+          "retT1": 6.38
+        },
+        {
+          "date": "20261203",
+          "code": "002642",
+          "name": "荣联科技",
+          "retT1": 14.75
+        },
+        {
+          "date": "20261203",
+          "code": "000525",
+          "name": "红太阳",
+          "retT1": -3.14
+        }
+      ]
+    },
+    "zhuangzhu": {
+      "label": "庄主",
+      "n": 16,
+      "wins": 6,
+      "winRate": 37.5,
+      "avgT1": 0.44,
+      "avgDay": 0.69,
+      "picks": [
+        {
+          "date": "20261130",
+          "code": "001309",
+          "name": "德明利",
+          "retT1": 6.14
+        },
+        {
+          "date": "20261130",
+          "code": "001388",
+          "name": "信通电子",
+          "retT1": -0.91
+        },
+        {
+          "date": "20261130",
+          "code": "002008",
+          "name": "大族激光",
+          "retT1": 8.72
+        },
+        {
+          "date": "20261130",
+          "code": "002123",
+          "name": "梦网科技",
+          "retT1": -3.09
+        },
+        {
+          "date": "20261201",
+          "code": "000034",
+          "name": "神州数码",
+          "retT1": 6.38
+        },
+        {
+          "date": "20261201",
+          "code": "000410",
+          "name": "沈阳机床",
+          "retT1": -4.79
+        },
+        {
+          "date": "20261201",
+          "code": "002222",
+          "name": "福晶科技",
+          "retT1": 5.59
+        },
+        {
+          "date": "20261201",
+          "code": "002436",
+          "name": "兴森科技",
+          "retT1": 10.53
+        },
+        {
+          "date": "20261202",
+          "code": "000544",
+          "name": "中原环保",
+          "retT1": -1.32
+        },
+        {
+          "date": "20261202",
+          "code": "603186",
+          "name": "华正新材",
+          "retT1": -2.45
+        },
+        {
+          "date": "20261202",
+          "code": "002585",
+          "name": "双星新材",
+          "retT1": -4.13
+        },
+        {
+          "date": "20261202",
+          "code": "600165",
+          "name": "宁科生物",
+          "retT1": -6.31
+        },
+        {
+          "date": "20261203",
+          "code": "000525",
+          "name": "红太阳",
+          "retT1": -3.14
+        },
+        {
+          "date": "20261203",
+          "code": "000716",
+          "name": "黑芝麻",
+          "retT1": -12.12
+        },
+        {
+          "date": "20261203",
+          "code": "002642",
+          "name": "荣联科技",
+          "retT1": 14.75
+        },
+        {
+          "date": "20261203",
+          "code": "600510",
+          "name": "黑牡丹",
+          "retT1": -6.86
+        }
+      ]
+    },
+    "zqnvwang": {
+      "label": "周期女王",
+      "n": 1,
+      "wins": 0,
+      "winRate": 0,
+      "avgT1": -5.51,
+      "avgDay": 4.98,
+      "picks": [
+        {
+          "date": "20261130",
+          "code": "603960",
+          "name": "克来机电",
+          "retT1": -5.51
+        }
+      ]
+    },
+    "longxing": {
+      "label": "龙行刺",
+      "n": 27,
+      "wins": 15,
+      "winRate": 55.6,
+      "avgT1": 1.05,
+      "avgDay": 2.22,
+      "picks": [
+        {
+          "date": "20261130",
+          "code": "000034",
+          "name": "神州数码",
+          "retT1": 1.75
+        },
+        {
+          "date": "20261130",
+          "code": "000628",
+          "name": "高新发展",
+          "retT1": 0.62
+        },
+        {
+          "date": "20261130",
+          "code": "001339",
+          "name": "智微智能",
+          "retT1": 5.41
+        },
+        {
+          "date": "20261130",
+          "code": "002046",
+          "name": "国机精工",
+          "retT1": 5.38
+        },
+        {
+          "date": "20261130",
+          "code": "002651",
+          "name": "利君股份",
+          "retT1": -1.51
+        },
+        {
+          "date": "20261130",
+          "code": "002872",
+          "name": "天圣制药",
+          "retT1": 4.85
+        },
+        {
+          "date": "20261130",
+          "code": "603960",
+          "name": "克来机电",
+          "retT1": -5.51
+        },
+        {
+          "date": "20261201",
+          "code": "000410",
+          "name": "沈阳机床",
+          "retT1": -4.79
+        },
+        {
+          "date": "20261201",
+          "code": "605018",
+          "name": "长华集团",
+          "retT1": -9.66
+        },
+        {
+          "date": "20261201",
+          "code": "000559",
+          "name": "万向钱潮",
+          "retT1": -1.34
+        },
+        {
+          "date": "20261201",
+          "code": "000676",
+          "name": "智度股份",
+          "retT1": -3.04
+        },
+        {
+          "date": "20261201",
+          "code": "002144",
+          "name": "宏达高科",
+          "retT1": 3.77
+        },
+        {
+          "date": "20261201",
+          "code": "002872",
+          "name": "天圣制药",
+          "retT1": -5.01
+        },
+        {
+          "date": "20261202",
+          "code": "000002",
+          "name": "万科A",
+          "retT1": -4.49
+        },
+        {
+          "date": "20261202",
+          "code": "000525",
+          "name": "红太阳",
+          "retT1": 21.54
+        },
+        {
+          "date": "20261202",
+          "code": "000711",
+          "name": "京蓝科技",
+          "retT1": -10.17
+        },
+        {
+          "date": "20261202",
+          "code": "000993",
+          "name": "闽东电力",
+          "retT1": -3.39
+        },
+        {
+          "date": "20261202",
+          "code": "002197",
+          "name": "证通电子",
+          "retT1": 4.06
+        },
+        {
+          "date": "20261202",
+          "code": "002261",
+          "name": "拓维信息",
+          "retT1": 4.68
+        },
+        {
+          "date": "20261203",
+          "code": "000034",
+          "name": "神州数码",
+          "retT1": 2.28
+        },
+        {
+          "date": "20261203",
+          "code": "002026",
+          "name": "山东威达",
+          "retT1": 10.97
+        },
+        {
+          "date": "20261203",
+          "code": "002065",
+          "name": "东华软件",
+          "retT1": 6.83
+        },
+        {
+          "date": "20261203",
+          "code": "002439",
+          "name": "启明星辰",
+          "retT1": 4.14
+        },
+        {
+          "date": "20261203",
+          "code": "002197",
+          "name": "证通电子",
+          "retT1": 2.12
+        },
+        {
+          "date": "20261203",
+          "code": "002261",
+          "name": "拓维信息",
+          "retT1": 7.87
+        },
+        {
+          "date": "20261203",
+          "code": "002281",
+          "name": "光迅科技",
+          "retT1": -7.87
+        },
+        {
+          "date": "20261203",
+          "code": "603608",
+          "name": "天创股份",
+          "retT1": -1.01
+        }
+      ]
+    }
+  },
+  "mainStats": {
+    "xiaobing": {
+      "label": "小冰",
+      "n": 5,
+      "wins": 3,
+      "winRate": 60,
+      "avgT1": 4.89,
+      "picks": [
+        {
+          "date": "20261130",
+          "code": "603203",
+          "name": "快克智能",
+          "retT1": -2.64
+        },
+        {
+          "date": "20261201",
+          "code": "600410",
+          "name": "华胜天成",
+          "retT1": 9.08
+        },
+        {
+          "date": "20261201",
+          "code": "000034",
+          "name": "神州数码",
+          "retT1": 6.38
+        },
+        {
+          "date": "20261203",
+          "code": "002642",
+          "name": "荣联科技",
+          "retT1": 14.75
+        },
+        {
+          "date": "20261203",
+          "code": "000525",
+          "name": "红太阳",
+          "retT1": -3.14
+        }
+      ]
+    },
+    "zhuangzhu": {
+      "label": "庄主",
+      "n": 4,
+      "wins": 2,
+      "winRate": 50,
+      "avgT1": 2.01,
+      "picks": [
+        {
+          "date": "20261130",
+          "code": "001309",
+          "name": "德明利",
+          "retT1": 6.14
+        },
+        {
+          "date": "20261201",
+          "code": "000034",
+          "name": "神州数码",
+          "retT1": 6.38
+        },
+        {
+          "date": "20261202",
+          "code": "000544",
+          "name": "中原环保",
+          "retT1": -1.32
+        },
+        {
+          "date": "20261203",
+          "code": "000525",
+          "name": "红太阳",
+          "retT1": -3.14
+        }
+      ]
+    },
+    "zqnvwang": {
+      "label": "周期女王",
+      "n": 1,
+      "wins": 0,
+      "winRate": 0,
+      "avgT1": -5.51,
+      "picks": [
+        {
+          "date": "20261130",
+          "code": "603960",
+          "name": "克来机电",
+          "retT1": -5.51
+        }
+      ]
+    },
+    "longxing": {
+      "label": "龙行刺",
+      "n": 4,
+      "wins": 2,
+      "winRate": 50,
+      "avgT1": -1.31,
+      "picks": [
+        {
+          "date": "20261130",
+          "code": "000034",
+          "name": "神州数码",
+          "retT1": 1.75
+        },
+        {
+          "date": "20261201",
+          "code": "000410",
+          "name": "沈阳机床",
+          "retT1": -4.79
+        },
+        {
+          "date": "20261202",
+          "code": "000002",
+          "name": "万科A",
+          "retT1": -4.49
+        },
+        {
+          "date": "20261203",
+          "code": "000034",
+          "name": "神州数码",
+          "retT1": 2.28
+        }
+      ]
+    }
+  },
+  "actualResults": {
+    "20261201": [
+      {
+        "code": "600410",
+        "name": "华胜天成",
+        "grade": "S",
+        "ret": null,
+        "at": null
+      },
+      {
+        "code": "000034",
+        "name": "神州数码",
+        "grade": "S",
+        "ret": null,
+        "at": null
+      },
+      {
+        "code": "002119",
+        "name": "康强电子",
+        "grade": "S",
+        "ret": null,
+        "at": null
+      },
+      {
+        "code": "603306",
+        "name": "华懋科技",
+        "grade": "S",
+        "ret": null,
+        "at": null
+      },
+      {
+        "code": "000410",
+        "name": "沈阳机床",
+        "grade": "A",
+        "ret": null,
+        "at": null
+      },
+      {
+        "code": "002222",
+        "name": "福晶科技",
+        "grade": "S",
+        "ret": null,
+        "at": null
+      },
+      {
+        "code": "002436",
+        "name": "兴森科技",
+        "grade": "S",
+        "ret": null,
+        "at": null
+      },
+      {
+        "code": "003021",
+        "name": "兆威机电",
+        "grade": "S",
+        "ret": null,
+        "at": null
+      },
+      {
+        "code": "600371",
+        "name": "万向德农",
+        "grade": "A",
+        "ret": null,
+        "at": null
+      },
+      {
+        "code": "600410",
+        "name": "华胜天成",
+        "grade": "S",
+        "ret": 3.48,
+        "at": null
+      },
+      {
+        "code": "000034",
+        "name": "神州数码",
+        "grade": "S",
+        "ret": 3.31,
+        "at": null
+      },
+      {
+        "code": "002119",
+        "name": "康强电子",
+        "grade": "S",
+        "ret": -1.56,
+        "at": null
+      },
+      {
+        "code": "603306",
+        "name": "华懋科技",
+        "grade": "S",
+        "ret": 4.64,
+        "at": null
+      },
+      {
+        "code": "000410",
+        "name": "沈阳机床",
+        "grade": "A",
+        "ret": -4.66,
+        "at": null
+      },
+      {
+        "code": "002222",
+        "name": "福晶科技",
+        "grade": "S",
+        "ret": 4.06,
+        "at": null
+      },
+      {
+        "code": "002436",
+        "name": "兴森科技",
+        "grade": "S",
+        "ret": 3.37,
+        "at": null
+      },
+      {
+        "code": "003021",
+        "name": "兆威机电",
+        "grade": "S",
+        "ret": -2.22,
+        "at": null
+      },
+      {
+        "code": "600371",
+        "name": "万向德农",
+        "grade": "A",
+        "ret": -2.67,
+        "at": null
+      }
+    ],
+    "20261203": [
+      {
+        "code": "002165",
+        "name": "红 宝 丽",
+        "grade": "A",
+        "ret": null,
+        "at": null
+      },
+      {
+        "code": "002549",
+        "name": "凯美特气",
+        "grade": "A",
+        "ret": null,
+        "at": null
+      },
+      {
+        "code": "002971",
+        "name": "和远气体",
+        "grade": "A",
+        "ret": null,
+        "at": null
+      },
+      {
+        "code": "002642",
+        "name": "荣联科技",
+        "grade": "S",
+        "ret": null,
+        "at": null
+      },
+      {
+        "code": "000525",
+        "name": "红太阳",
+        "grade": "S",
+        "ret": null,
+        "at": null
+      },
+      {
+        "code": "002281",
+        "name": "光迅科技",
+        "grade": "B",
+        "ret": null,
+        "at": null
+      }
+    ]
+  }
+}
