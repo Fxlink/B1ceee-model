@@ -214,50 +214,19 @@ public class TradeWatchService extends Service {
         for (JSONObject a : newAlerts) notifyAlert(a);
     }
 
-    /** 提醒：一字/封板开板·回封（盘口观察），以及「可买入」参考信号（买点成立、未必成交） */
+    /** 提醒：一字/封板开板·回封（盘口观察）。
+     *  v1.6 口径：`buyable`（买点成立但没成交：备选/名额满/资金不足/挂不进/回踩未完）
+     *  一律不弹通知——门槛不能买的不打扰，只留在服务端账本与页面复盘。开板/回封保留。 */
     private void notifyAlert(JSONObject a) {
         String type = a.optString("type", "open");
+        if ("buyable".equals(type)) return;
         String name = a.optString("name", "-");
         String code = a.optString("code", "");
-        String strat = a.optString("strategy", "");
         String t = a.optString("at", "");
         if (t.length() >= 5) t = t.substring(0, 5);
 
         double px = a.optDouble("price", Double.NaN);
         double lu = a.optDouble("limitUp", Double.NaN);
-
-        if ("buyable".equals(type)) {
-            String who = STRAT_NAME.containsKey(strat) ? STRAT_NAME.get(strat) : strat;
-            // v2.3.29：小冰同学的并集票，标出买点来自哪本教材
-            String teach = a.optString("teach", "");
-            String kind = teach.length() > 0 ? teach : strat;
-            if (teach.length() > 0) {
-                String tn = STRAT_NAME.containsKey(teach) ? STRAT_NAME.get(teach) : teach;
-                who = who + "（" + tn + "口径）";
-            }
-            String title = who + " 可买 " + name + " " + code;
-            int qty = a.optInt("qty", 0);
-            String reason = a.optString("reason", "");
-            String basis = a.optString("basis", "");
-            String why = a.optString("why", "");
-            String whyBoard = a.optString("whyBoard", "");
-            String summary = "触发 " + fmt(px) + " · 涨停 " + fmt(lu)
-                    + (qty > 0 ? " · " + qty + " 股" : "");
-            StringBuilder bigSb = new StringBuilder();
-            bigSb.append(who).append(" 买点已成立（按本人教材，不是建议追高）\n")
-                    .append("触发价 ").append(fmt(px)).append(" · 涨停 ").append(fmt(lu))
-                    .append(qty > 0 ? " · 计划 " + qty + " 股" : "").append("\n");
-            if (why.length() > 0) bigSb.append("为什么买：").append(why).append("\n");
-            if (whyBoard.length() > 0 && !"zqnvwang".equals(kind) && !"xiaobing".equals(kind)) {
-                bigSb.append("为什么敢追板：").append(whyBoard).append("\n");
-            }
-            if (reason.length() > 0) bigSb.append("未成交原因：").append(reason).append("\n");
-            if (basis.length() > 0) bigSb.append("口径：").append(basis).append("\n");
-            bigSb.append("时间 ").append(t);
-            String big = bigSb.toString();
-            NotifyHelper.alertFor(this, alertKey(a), strat, title, summary, big);
-            return;
-        }
 
         boolean reseal = "reseal".equals(type);
         String title = (reseal ? "回封 " : "开板 ") + name + " " + code;
