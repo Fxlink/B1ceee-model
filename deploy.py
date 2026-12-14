@@ -108,6 +108,8 @@ EXCLUDE_DIRS = {
     '_归档_临时调试',
     # 离线研究/回测脚本目录：只在开发机跑，运行期与页面都不依赖
     '研究',
+    # 手机套壳 APK 的 Android 工程与产物：只在开发机出包，服务器运行期不需要
+    'mobile',
 }
 # 目录名前缀排除（当前只有 _edge_profile / _edge_profile2 / _edge_profile3 这类临时配置）
 EXCLUDE_DIR_PREFIX = ('_edge_profile',)

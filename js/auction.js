@@ -242,11 +242,11 @@ function scoreGap(it, out) {
   let s = 0;
 
   if (oneWord) {
-    // 竞价一字 = 开盘即封死，9:30 根本买不到（这是账户口径的硬事实，不是"分数低一点"）。
-    // 原代码只扣 2 分，结果一堆一字板排在推荐最前面 —— 看着最强、实际买不进。
-    s -= 18;
+    // 2026-12-14 用户口径：一字/开盘封板票不再额外压分、不压评级，
+    // 按其他维度真实评级后进推荐/观察列表展示（挂「一字·封板·实盘不买」标签）；
+    // 实盘四账户仍由 buyable 闸门 + 执行器拦截，一字板一律不买。
     out.tags.push('竞价涨停');
-    out.risks.unshift('竞价一字封死，9:30 开盘也买不进，不排队等开板（那是盘中动作，赶不上）');
+    out.risks.unshift('一字/开盘封板：竞价买不到，实盘不买入（仅展示）');
   } else if (gap >= 6) {
     s -= 10; out.risks.push('高开 ' + gap.toFixed(1) + '%，超过 5% 不接，容易冲高回落（参考 603687 大胜达）');
   } else if (gap >= 5) {
@@ -620,7 +620,7 @@ function scoreItem(it, ctx) {
   else if (score >= 65) { grade = 'C'; label = '放弃'; }
   else { grade = 'D'; label = '回避'; }
 
-  // 一字板买不到，不能算"可执行"，降一级展示但不改分
+  // 一字/封板票：展示不压级（2026-12-14 口径），但 buyable 闸门仍排除，实盘四账户不买。
   // v2：可执行区间收紧到 4%~7%（回测 1-3% 与 7-8% 都是负期望，不再给假买点），
   //     并要求昨日成交额 ≥3 亿（数据缺失时不误杀）
   // v3.2 修正：scoreGap 的最优区间是 3%~5%，AO.CRITERIA 也是 gapLow:3/gapHigh:5，
@@ -680,6 +680,7 @@ function scoreItem(it, ctx) {
   return {
     code: it.code, name: it.name,
     score, grade, label, buyable: buyableFinal,
+    oneWord: oneWord,
     gap: aNum(it.gap, 0),
     aucPrice: aNum(it.aucPrice, 0),
     // buy/stop 是 auction_order.js（竞价挂单执行器）的字段别名：

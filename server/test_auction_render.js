@@ -85,7 +85,17 @@ check('淘汰表', dropsHtml.includes('为什么不碰'), dropsHtml.length);
 check('持仓处置', holdHtml.includes('龙江交通') && holdHtml.includes('竞价'), holdHtml.length);
 check('三段式结论条', getEl('auctionTriage').innerHTML.includes('可挂单') &&
   getEl('auctionTriage').innerHTML.includes('只看不做'), getEl('auctionTriage').innerHTML.length);
-check('样本日无 S 级 → 候选区明确空仓', picksHtml.includes('没有 S 级') || picksHtml.includes('空仓'), picksHtml.replace(/<[^>]+>/g, '').slice(0, 60));
+// v2.3.21 口径：一字/封板票不再压级，可按真实评级进候选区；
+// 但 buyable=false 的一字票必须挂「实盘不买」标签，实盘照拦。
+const sCards = vm.runInContext(`(function(){
+  return state.auctionResult.picks.filter(c => c.grade === 'S')
+    .map(c => ({ name: c.name, buy: c.buyable, ow: c.oneWord }));
+})()`, sandbox);
+check('一字 S 级挂不可买标签 / 无 S 级时空仓',
+  sCards.length === 0
+    ? (picksHtml.includes('没有 S 级') || picksHtml.includes('空仓'))
+    : sCards.every(c => c.buy || !c.ow || picksHtml.includes('一字/封板·实盘不买')),
+  sCards.map(c => c.name + ':buy=' + c.buy + '/ow=' + c.ow).join(' | '));
 
 // 用真实样本里的一只改代码成主板，验证「S 级卡 + A 级观察行」两段都真的渲染出来
 vm.runInContext(`
