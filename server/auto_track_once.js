@@ -896,7 +896,7 @@ async function main() {
   try { store = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { }
   if (!Array.isArray(store.records)) store.records = [];
   if (!Array.isArray(store.alerts)) store.alerts = [];
-  normalizeAlerts(store.alerts);
+  store.alerts = normalizeAlerts(store.alerts);
   const byId = {};
   store.records.forEach(r => { byId[r.id] = r; });
 
@@ -1421,6 +1421,15 @@ async function main() {
  * 早盘那次运行里的 hm 是 9xx，永远进不了 1500 分支，于是仓位一直挂着、
  * 现金被吃干净。这里单独开一条只读持仓、只做结算的通道，供 15:00 调度调用。
  */
+/** 仅跑历史午后样本归一化 + 次日胜率回填（供 Python 桥接层非交易时段手动触发）。 */
+async function backfillOnly() {
+  const now = new Date();
+  const p2 = n => (n < 10 ? '0' : '') + n;
+  const date = '' + now.getFullYear() + p2(now.getMonth() + 1) + p2(now.getDate());
+  const n = await backfillLateSamples(date);
+  console.log('backfill-only ' + date + ' filled=' + n);
+}
+
 async function settleOnly() {
   const now = new Date();
   const p2 = n => (n < 10 ? '0' : '') + n;
@@ -1591,10 +1600,19 @@ async function backfillLateSamples(date, opts) {
     let doc = null;
     try { doc = JSON.parse(fs.readFileSync(fp, 'utf8')); } catch (e) { continue; }
     if (!Array.isArray(doc.alerts) || !doc.alerts.length) continue;
+    const before = JSON.stringify(doc.alerts);
     doc.alerts.forEach(normalizeAlert);
+    const marked = before !== JSON.stringify(doc.alerts);
     const todo = doc.alerts.filter(z => z.afterCutoff && z.nextStatus !== 'closed' &&
       z.nextDate && String(z.nextDate) <= String(date));
-    if (!todo.length) continue;
+    if (!todo.length) {
+      // 仅补了历史标记/样本元信息、次日尚未到：也要把标记落盘，避免下次再重复归一化。
+      if (marked) {
+        doc.updatedAt = new Date().toISOString();
+        fs.writeFileSync(fp, JSON.stringify(doc, null, 1), 'utf8');
+      }
+      continue;
+    }
 
     const byCode = {};
     todo.forEach(z => { (byCode[z.code] = byCode[z.code] || []).push(z); });
@@ -1618,7 +1636,7 @@ async function backfillLateSamples(date, opts) {
         filled++;
       }
     }
-    if (changed) {
+    if (marked || changed) {
       doc.updatedAt = new Date().toISOString();
       fs.writeFileSync(fp, JSON.stringify(doc, null, 1), 'utf8');
     }
@@ -1629,9 +1647,11 @@ async function backfillLateSamples(date, opts) {
 if (require.main === module) {
   if (process.argv.includes('--settle-only')) {
     settleOnly().catch(e => { console.error('settle-only failed: ' + e.message); process.exitCode = 1; });
+  } else if (process.argv.includes('--backfill-only')) {
+    backfillOnly().catch(e => { console.error('backfill-only failed: ' + e.message); process.exitCode = 1; });
   } else {
     main().catch(e => { console.error('auto-track failed: ' + e.message); process.exitCode = 1; });
   }
 }
 
-module.exports = { settleLedger, settleOnly, ensureClosePrices, overduePairs, applyOpenAlerts, pushBuyable, pushLateObservation, planFor, pullbackOk, inPlanRange, buildXiaobingUnion, XB_UNION, TEACH_LABEL, normalizeAlerts, normalizeAlert, backfillLateSamples, klineNextRows };
+module.exports = { settleLedger, settleOnly, backfillOnly, ensureClosePrices, overduePairs, applyOpenAlerts, pushBuyable, pushLateObservation, planFor, pullbackOk, inPlanRange, buildXiaobingUnion, XB_UNION, TEACH_LABEL, normalizeAlerts, normalizeAlert, backfillLateSamples, klineNextRows };

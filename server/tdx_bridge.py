@@ -2312,6 +2312,21 @@ def run_collector_now():
         return False, str(e)
 
 
+def run_backfill_now():
+    """手动触发一轮历史午后样本归一化 + 次日胜率回填（非交易时段也可跑）。"""
+    node = _node_bin()
+    if not node:
+        return False, '没找到 Node.js，无法运行回填'
+    try:
+        kw = no_window_kwargs()
+        kw.update(cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run([node, os.path.join(ROOT, 'server', 'auto_track_once.js'), '--backfill-only'],
+                       timeout=300, **kw)
+        return True, '已跑一轮历史样本回填'
+    except Exception as e:
+        return False, str(e)
+
+
 def _collector_running():
     """判断采集器常驻进程是否真的在跑（读 status.json 的 pid 再 tasklist 探活）。"""
     sp = os.path.join(ROOT, 'data', 'live', 'status.json')
@@ -3534,6 +3549,9 @@ class Handler(BaseHTTPRequestHandler):
             self._send({'ok': ok, 'message': msg, 'data': data})
         elif u.path == '/api/live/run':
             ok, msg = run_collector_now()
+            self._send({'ok': ok, 'message': msg})
+        elif u.path == '/api/backfill/now':
+            ok, msg = run_backfill_now()
             self._send({'ok': ok, 'message': msg})
         elif u.path == '/api/papersim':
             # 模拟交易账本落盘：前端/采集器算完 tick 后回传完整账户状态

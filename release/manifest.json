@@ -1,9 +1,9 @@
 {
   "product": "小冰模型",
-  "version": "2.3.35",
-  "package": "xiaobing-v2.3.35.zip",
-  "package_sha256": "cc4c65ecef2c4c3257011a8c945c1398d01255c50115e94df255eb93be079669",
-  "built_at": "2026-12-14T23:00:27",
+  "version": "2.3.37",
+  "package": "xiaobing-v2.3.37.zip",
+  "package_sha256": "4842080d7d643a1079665180598bf5cdbacbab93493a96cc9c1c00cae9e50722",
+  "built_at": "2026-12-14T23:32:57",
   "file_count": 564,
   "files": {
     ".gitattributes": {
@@ -20,7 +20,7 @@
     },
     "VERSION": {
       "size": 6,
-      "sha256": "4f48c834115fecb9dd301c7d76f002cc9d426a92f8a4f36d939982498addb9fd"
+      "sha256": "9df98bfd72163aa00f23614692c6d9f8b6153a33fd35beb09feac7aab84638d4"
     },
     "css/style.css": {
       "size": 177982,
@@ -1587,8 +1587,8 @@
       "sha256": "eb01d3432c979c1971eadf5553e08fc205d18d298026bfe8555972b94f6b84f0"
     },
     "server/auto_track_once.js": {
-      "size": 79594,
-      "sha256": "33758b4e25721ca8d0804ce4e8ca85c142d37fd3d47e187a694e47e4edd44bb6"
+      "size": 80599,
+      "sha256": "a3e0a6c84da6631618f96897db8fceeba4305f626b017af7f8931181a6088039"
     },
     "server/backfill_settle.js": {
       "size": 4157,
@@ -1647,8 +1647,8 @@
       "sha256": "7c8c0e91dc6037b56ccb732be10729a3aec77a6b7ff934852f4be8bcd66be84e"
     },
     "server/tdx_bridge.py": {
-      "size": 161171,
-      "sha256": "f4f5165255f20526fb697c21647ed56aa212c4941bd22b0bcf1f96517b954cf0"
+      "size": 161941,
+      "sha256": "00cb8435fae44533eb3f4d2587b9b8e75d861040b4e6bfb4f7d89eaaa7065350"
     },
     "server/test_auction.js": {
       "size": 7513,
@@ -1739,8 +1739,8 @@
       "sha256": "e52871900e90686168c72976b8e780e8708492bff305b32ed65f80cdcde2c9b2"
     },
     "server/test_open_alerts.js": {
-      "size": 11716,
-      "sha256": "592f880858f55ed806a8dd47ed27a87331f6d33b0741746e23676003839fe5c9"
+      "size": 12701,
+      "sha256": "82f8cc275ada9b09f4910cc47b28436880bd79e6bbde996ef41f530588935f8d"
     },
     "server/test_openbreak_buy.js": {
       "size": 7552,
@@ -1939,8 +1939,8 @@
       "sha256": "f5bd45b5547f5f31ad1f48e0ca9913b1e620dd834799c6a2a52ab485d694ff0d"
     },
     "文档/CHANGELOG.md": {
-      "size": 175209,
-      "sha256": "3dc0a2361ca1836dabe91f908aa30f12990f28703e55c97f07cb1a8d066bb1c7"
+      "size": 176319,
+      "sha256": "d4d1c956e084f08bd3e8674c2514f617fa84d14a361042aec869ca4d5d6cfe0c"
     },
     "文档/PostgreSQL迁移说明.md": {
       "size": 6459,

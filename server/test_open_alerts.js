@@ -249,6 +249,25 @@ t('取不到次日价标 missing 可重试', async () => {
   assert.strictEqual(back.alerts[0].nextStatus, 'missing');
 });
 
+// 21. 旧账本（缺 afterCutoff）：标记补全即落盘，次日未到仍保持 pending
+t('旧账本标记补全后落盘且次日未到保持 pending', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xb-late-'));
+  const doc = { date: '20261214', alerts: [
+    { date: '20261214', at: '14:21:06', code: '000721', name: '西安饮食', type: 'reseal',
+      price: 10.05, limitUp: 10.05 }
+  ]};
+  fs.writeFileSync(path.join(dir, '20261214.json'), JSON.stringify(doc));
+  const fetchRows = async () => { throw new Error('次日未到不应取行情'); };
+  const n = await backfillLateSamples('20261214', { dir, fetchRows });
+  assert.strictEqual(n, 0);
+  const back = JSON.parse(fs.readFileSync(path.join(dir, '20261214.json'), 'utf8'));
+  const z = back.alerts[0];
+  assert.strictEqual(z.afterCutoff, true);
+  assert.strictEqual(z.nextStatus, 'pending');
+  assert.strictEqual(z.samplePrice, 10.05);
+  assert.ok(z.nextDate && /^\d{8}$/.test(z.nextDate));
+});
+
 Promise.all(pending).then(() => {
   console.log('\n  开板提醒 ' + pass + '/' + (pass + fail) + ' 通过');
   if (fail) process.exitCode = 1;
