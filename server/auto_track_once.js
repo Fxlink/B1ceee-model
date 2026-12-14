@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const vm = require('vm');
+const { whyFor } = require('./buy_why.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const BASE = process.env.XB_API || 'http://127.0.0.1:8765';
@@ -773,6 +774,10 @@ async function main() {
     const openPx = Number(x.open) > 0 ? Number(x.open) : null;
     const id = date + '|' + c.strategy + '|' + c.code;
     const plan = planFor(c, x, pool, XB_ENTRY);
+    const whyText = whyFor({
+      strategy: c.strategy, openBreak: !!c.openBreak,
+      buyMode: c.mode, mode: c.mode
+    });
 
     let r = byId[id];
     // 一字板 / 计划价即涨停：不生成新计划；已有未成交计划标记跳过，避免页面上出现跟不进的买点
@@ -798,6 +803,7 @@ async function main() {
         planPrice: plan.planPrice, planNote: plan.planNote,
         limitUp: plan.limitUp != null ? plan.limitUp : null,
         openBreak: !!c.openBreak, openBreakMode: plan.openBreakMode || null,
+        whyBuy: whyText.why, whyEntry: whyText.whyEntry, whyNot: whyText.whyNot, whyBoard: whyText.whyBoard,
         status: 'planned', source: 'auto', buyMode: c.mode,
         lbc: c.lbc != null ? Number(c.lbc) : null,
         lbc3Pass: c.lbc != null ? Number(c.lbc) >= 3 : null,
@@ -828,6 +834,7 @@ async function main() {
       if (r.planHigh == null) r.planHigh = plan.planHigh;
       if (r.planPrice == null) r.planPrice = plan.planPrice;
       if (!r.planNote) r.planNote = plan.planNote;
+      if (!r.whyBuy) { r.whyBuy = whyText.why; r.whyEntry = whyText.whyEntry; r.whyNot = whyText.whyNot; r.whyBoard = whyText.whyBoard; }
       if (r.basePct == null) r.basePct = c.basePct || c.pct || 30;
       if (r.buyMode == null) r.buyMode = c.mode;
     }
@@ -1118,6 +1125,7 @@ function pushBuyable(store, r, info) {
     qty: info && info.qty != null ? Number(info.qty) : null,
     reason: (info && info.reason) || '',
     basis: (info && info.basis) || r.planNote || '',
+    why: r.whyBuy || '', whyEntry: r.whyEntry || '', whyBoard: r.whyBoard || '',
     created: new Date().toISOString()
   });
   return 1;

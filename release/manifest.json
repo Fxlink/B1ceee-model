@@ -1,10 +1,10 @@
 {
   "product": "小冰模型",
-  "version": "2.3.24",
-  "package": "xiaobing-v2.3.24.zip",
-  "package_sha256": "17cd2df2da5efccede3b6d3ebb8efa8f20b8ff61a7647d6c8119c21cc3a03cae",
-  "built_at": "2026-12-14T14:17:10",
-  "file_count": 560,
+  "version": "2.3.25",
+  "package": "xiaobing-v2.3.25.zip",
+  "package_sha256": "1e92cd0e8ab21a154ab006fb130e376cd4b1d957574fc16c39354651582b9548",
+  "built_at": "2026-12-14T14:21:21",
+  "file_count": 562,
   "files": {
     ".gitattributes": {
       "size": 342,
@@ -20,11 +20,11 @@
     },
     "VERSION": {
       "size": 6,
-      "sha256": "33d015c7b55a131e31bd840b3a47e6c73728bcd7677dda56cace81f9c0705e84"
+      "sha256": "bcc5ff1462ade408c59618331958f155a03e18cb4ffef26c2a1192e09b9e4793"
     },
     "css/style.css": {
-      "size": 174744,
-      "sha256": "049fb8bb2ac609b5b5f96c7e91b771b771bb716c0e03c2c064939a56f58518a4"
+      "size": 174876,
+      "sha256": "8d3211cf50208f2b4906650d87d2b549a744a1a3735c392fc36482608082f21e"
     },
     "data/_601188_kline.json": {
       "size": 12208,
@@ -1443,8 +1443,8 @@
       "sha256": "026e7e3065c443ce73897cbea2506cde4f6cb987f28c263101707c0a89efd77f"
     },
     "js/app.js": {
-      "size": 314380,
-      "sha256": "903f115cfec344bb9c666d089df9c0485ac94999b84bf941142468b867e023b2"
+      "size": 315804,
+      "sha256": "67b05e8a8f027f06573735bebe0d84f28cbf87e1a076c70d68318bf12dba0eda"
     },
     "js/auction.js": {
       "size": 59421,
@@ -1583,8 +1583,8 @@
       "sha256": "eb01d3432c979c1971eadf5553e08fc205d18d298026bfe8555972b94f6b84f0"
     },
     "server/auto_track_once.js": {
-      "size": 55979,
-      "sha256": "e54fed484d390d0dd7dc65abaa6ac18887fe67bf021b26ca8a0cb52b1e642c55"
+      "size": 56478,
+      "sha256": "22f5a6d91a4ae79a463c3ca2d10d2e30119d7db9f3b0f164cfd614286edcf7e9"
     },
     "server/backfill_settle.js": {
       "size": 4157,
@@ -1593,6 +1593,10 @@
     "server/backfill_t1.py": {
       "size": 10826,
       "sha256": "53b238219b0bab18716e7653c249d5ec3a4d0fda13ea90e49ab240b32d999faf"
+    },
+    "server/buy_why.js": {
+      "size": 5091,
+      "sha256": "43ad2908e92f09d8caf6dbfb392a98327a7dade030ee22ed054365169e8f8eab"
     },
     "server/config.py": {
       "size": 1188,
@@ -1661,6 +1665,10 @@
     "server/test_auction_render.js": {
       "size": 7940,
       "sha256": "1b741594d9c7bfef8f6e17266974b30f9d3f8308dadd0806fa12b34f842dd4c3"
+    },
+    "server/test_buy_why.js": {
+      "size": 2524,
+      "sha256": "3a4d68785d8c7ac182d67e397baedf9c1f6982cbfc08e105c2a99adb69dd708a"
     },
     "server/test_buypoint.js": {
       "size": 19136,
