@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "2.3.35",
-  "package": "xiaobing-v2.3.35.zip",
-  "package_sha256": "cc4c65ecef2c4c3257011a8c945c1398d01255c50115e94df255eb93be079669",
-  "published_at": "2026-12-14T23:00:27",
-  "note": "午后观察样本次日胜率回填；前端次日表现展示；四派战法口径复核；46/46 回归通过"
+  "version": "2.3.37",
+  "package": "xiaobing-v2.3.37.zip",
+  "package_sha256": "4842080d7d643a1079665180598bf5cdbacbab93493a96cc9c1c00cae9e50722",
+  "published_at": "2026-12-14T23:32:57",
+  "note": "新增/api/backfill/now手动回填接口与--backfill-only分支；走Python桥接层node链路；回归46/46"
 }
