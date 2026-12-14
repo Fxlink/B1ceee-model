@@ -2466,6 +2466,24 @@ body.mobile-nav-open{overflow:hidden}
   .bt-card{overflow-x:auto}
 }
 
+/* ===== v2.3.29 手机端：今日计划买点改卡片（并集后小冰同学会同时挂 3 只，宽表必挤断） ===== */
+@media (max-width:760px){
+  .fa-plan .fa-plan-table{display:block;overflow:visible;white-space:normal}
+  .fa-plan .fa-plan-table thead{display:none}
+  .fa-plan .fa-plan-table tbody{display:block}
+  .fa-plan .fa-plan-table tr{display:block;padding:10px 12px;border-bottom:1px solid #eef1f5}
+  .fa-plan .fa-plan-table tr:last-child{border-bottom:0}
+  .fa-plan .fa-plan-table td{display:flex;justify-content:space-between;align-items:baseline;
+    gap:12px;padding:3px 0;white-space:normal;border:0}
+  .fa-plan .fa-plan-table td::before{content:attr(data-label);color:#8a93a6;font-size:11px;flex:0 0 58px}
+  .fa-plan .fa-plan-table td.pl-name{display:block;padding-bottom:4px}
+  .fa-plan .fa-plan-table td.pl-name::before{content:''}
+  .fa-plan .fa-plan-table td.pl-name b{font-size:14.5px}
+  .fa-plan .fa-plan-table td.pl-long{display:block}
+  .fa-plan .fa-plan-table td.pl-long::before{display:block;margin-bottom:3px;flex:none}
+  .fa-plan .fa-plan-table .fa-src{margin-top:5px}
+}
+
 /* ===== v2.3.23 手机端密度优化（一字表 / 自动追踪 / 四账户 / 采集提示） ===== */
 @media (max-width:760px){
   /* 自动追踪：口径长文收进折叠，手机先看成交流，需要时点开 */
@@ -2478,6 +2496,19 @@ body.mobile-nav-open{overflow:hidden}
   .feed-row{padding:8px 10px;border-radius:8px}
   .feed-stock{font-size:13px}
   .feed-time{font-size:11px}
+
+  /* v2.3.31 成交流改三行：时间/谁/动作一行，票名一行，价位一行（原来 5 列在 375px 必挤断） */
+  .feed-row{grid-template-columns:auto auto 1fr;grid-template-areas:
+      "time person act"
+      "stock stock stock"
+      "meta meta meta";
+    row-gap:3px;column-gap:8px;align-items:center}
+  .feed-row .feed-time{grid-area:time}
+  .feed-row .feed-person{grid-area:person}
+  .feed-row .feed-act{grid-area:act;justify-self:start}
+  .feed-row .feed-stock{grid-area:stock}
+  .feed-row .feed-meta{grid-area:meta;font-size:12px;line-height:1.55}
+  .feed-row .feed-basis{grid-area:auto;grid-column:1/-1}
 
   /* 一字/封板：手机上先看「名字 + 现价 + 连板」，其余整行铺开 */
   .ow-row{grid-template-columns:1fr 1fr;gap:2px 10px;padding:9px 10px}

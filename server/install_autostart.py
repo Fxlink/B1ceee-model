@@ -64,16 +64,29 @@ def _tr(cmd):
 
 
 def install_one(name, cmd, schedule):
-    """注册一个 SYSTEM 计划任务。schedule: ONSTART / MINUTE 5。"""
+    """注册一个计划任务。schedule: ONSTART / MINUTE 5。
+
+    2026-12-14 实测：SYSTEM 身份下 `import psycopg` 抛 ImportError（psycopg 装在
+    python 安装目录的 site-packages，SYSTEM 的 Session 0 里加载 C 扩展失败），
+    结果就是「计划任务装上了、服务照样起不来」。所以默认改成用当前登录的
+    管理员账号跑（环境与服务手动启动时完全一致），账号密码从环境变量取：
+      XIAOBING_TASK_USER / XIAOBING_TASK_PASS
+    留空则退回 SYSTEM（老行为）。
+    """
+    user = os.environ.get('XIAOBING_TASK_USER', '').strip()
+    pwd = os.environ.get('XIAOBING_TASK_PASS', '')
     if schedule == 'ONSTART':
-        args = ['/Create', '/TN', name, '/TR', _tr(cmd),
-                '/SC', 'ONSTART', '/RU', 'SYSTEM', '/RL', 'HIGHEST', '/F']
+        args = ['/Create', '/TN', name, '/TR', _tr(cmd), '/SC', 'ONSTART']
     else:
-        args = ['/Create', '/TN', name, '/TR', _tr(cmd),
-                '/SC', 'MINUTE', '/MO', '5', '/RU', 'SYSTEM', '/RL', 'HIGHEST', '/F']
+        args = ['/Create', '/TN', name, '/TR', _tr(cmd), '/SC', 'MINUTE', '/MO', '5']
+    if user:
+        args += ['/RU', user, '/RP', pwd]
+    else:
+        args += ['/RU', 'SYSTEM']
+    args += ['/RL', 'HIGHEST', '/F']
     r = schtasks(*args)
     ok = r.returncode == 0
-    print('  %s %s' % ('[ok]' if ok else '[!!]', name))
+    print('  %s %s（身份：%s）' % ('[ok]' if ok else '[!!]', name, user or 'SYSTEM'))
     if not ok:
         print('       %s' % (r.stderr or r.stdout or '').strip())
     return ok

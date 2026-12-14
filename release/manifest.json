@@ -1,9 +1,9 @@
 {
   "product": "小冰模型",
-  "version": "2.3.30",
-  "package": "xiaobing-v2.3.30.zip",
-  "package_sha256": "e20cf7712d720bae6ec6f1d0c239b0e0a7b84b224fdd28f94377264f7820b15d",
-  "built_at": "2026-12-14T17:19:17",
+  "version": "2.3.32",
+  "package": "xiaobing-v2.3.32.zip",
+  "package_sha256": "57a305a71eaddff3d0a5c944a3eea05d09e6777d82042c4a0e0743867ff11d9e",
+  "built_at": "2026-12-14T17:32:13",
   "file_count": 564,
   "files": {
     ".gitattributes": {
@@ -20,11 +20,11 @@
     },
     "VERSION": {
       "size": 6,
-      "sha256": "c0d519785addcc09cb11ff15d86dc6e259340385b6072660e0c255764e7a3d58"
+      "sha256": "cef2057d5185c939a7d4c7e6b72184cf81113940f40e00fad83573f425c2f6c5"
     },
     "css/style.css": {
-      "size": 175815,
-      "sha256": "2abb40ad4400356542bc861aecde8ec5f48b08d88de53d39433ae95dffdce41b"
+      "size": 177586,
+      "sha256": "77d23ce47906cb5223c52f32cc7ab9efdff7f123ab8aca20ec496d5f4931fcea"
     },
     "data/_601188_kline.json": {
       "size": 12208,
@@ -1439,12 +1439,12 @@
       "sha256": "bc2e6e8092e1339170ab39c5ae45a59e4927bcfdbadd1439f960378f5ffcd124"
     },
     "index.html": {
-      "size": 25937,
-      "sha256": "6a5f3e536eb7768bfe721804443514c9fc8ae1928bf87239d57ac8b6082b0901"
+      "size": 26495,
+      "sha256": "3884206a640e7f3e7de035013fb12e704c5e404ac7e95fd0bb929a783145cd77"
     },
     "js/app.js": {
-      "size": 317724,
-      "sha256": "906c55c7c52691e60788feff7495d80236d127484ba4a1f5fe5acf75d01100ae"
+      "size": 318123,
+      "sha256": "11d481dffec5f250145cd0ab28b290d61cbf94873f11af0628b41abfb5809b2c"
     },
     "js/auction.js": {
       "size": 59421,
@@ -1647,8 +1647,8 @@
       "sha256": "7c8c0e91dc6037b56ccb732be10729a3aec77a6b7ff934852f4be8bcd66be84e"
     },
     "server/tdx_bridge.py": {
-      "size": 160589,
-      "sha256": "41b7a5516e5ca33f2bae6f31254b7c58b727ada98f11fa9011af5e16592b3084"
+      "size": 161171,
+      "sha256": "f4f5165255f20526fb697c21647ed56aa212c4941bd22b0bcf1f96517b954cf0"
     },
     "server/test_auction.js": {
       "size": 7513,
