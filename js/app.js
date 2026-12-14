@@ -1761,7 +1761,7 @@ function trackFeedEvents(today) {
   const putWhy = r => {
     if (!r || !r.code) return;
     const k = String(r.strategy) + '|' + String(r.code);
-    if (!whyMap[k] && r.whyBuy) whyMap[k] = { why: r.whyBuy, whyBoard: r.whyBoard, whyEntry: r.whyEntry };
+    if (!whyMap[k] && r.whyBuy) whyMap[k] = { why: r.whyBuy, whyBoard: r.whyBoard, whyEntry: r.whyEntry, teach: r.teach || null, alsoBy: r.alsoBy || null };
   };
   (AUTO.rows || []).forEach(putWhy);
   (AUTO.history || []).forEach(d => (d.records || []).forEach(putWhy));
@@ -1773,7 +1773,8 @@ function trackFeedEvents(today) {
     const w = whyMap[String(person) + '|' + String(code)] || {};
     evs.push({ type: 'buy', person, ymd: String(buyDate || ''), hhmm: hhmmOf(buyTs),
       code: String(code), name: name || code, qty: Number(qty), cost: Number(cost),
-      why: w.why || '', whyBoard: w.whyBoard || '', whyEntry: w.whyEntry || '' });
+      why: w.why || '', whyBoard: w.whyBoard || '', whyEntry: w.whyEntry || '',
+      teach: w.teach || null, alsoBy: w.alsoBy || null });
   };
   TRACK_ORDER.forEach(k => {
     const a = AUTO.accounts[k] || {};
@@ -1849,6 +1850,7 @@ function renderTrackPanel() {
         <span class="feed-act buy">买入</span>
         <span class="feed-stock">${name} <em>${code}</em></span>
         <span class="feed-meta">${e.qty} 股 · 成本 ${e.cost == null ? '—' : e.cost.toFixed(2)} · 现价 ${priceTxt} · 浮动 <i class="${floatCls}">${floatTxt}</i></span>
+        ${e.teach ? `<span class="feed-basis"><b>买点来自：</b>${stratEsc(STRAT_NAME[e.teach] || e.teach)} 教材${(e.alsoBy && e.alsoBy.length) ? ' · 另 ' + e.alsoBy.map(x => stratEsc(STRAT_NAME[x] || x)).join('/') + ' 也认可' : ''}</span>` : ''}
         ${e.why ? `<span class="feed-basis"><b>为什么买：</b>${stratEsc(e.why)}</span>` : ''}
         ${e.whyEntry ? `<span class="feed-basis"><b>买点：</b>${stratEsc(e.whyEntry)}</span>` : ''}
         ${e.whyBoard ? `<span class="feed-basis"><b>为什么敢追板：</b>${stratEsc(e.whyBoard)}</span>` : ''}
@@ -5623,7 +5625,7 @@ function renderPapersimDot() {
 const FOUR = {
   keys: ['xiaobing', 'zhuangzhu', 'zqnvwang', 'lxs'],
   name: { xiaobing: '小冰同学', zhuangzhu: '庄主', zqnvwang: '周期女王', lxs: '龙行刺' },
-  rules: { xiaobing: '仓位 2 成', zhuangzhu: '仓位 3 成', zqnvwang: '按阶段 3/7 成', lxs: '仓位 3 成' },
+  rules: { xiaobing: '集大成 · 四家教材买点都收', zhuangzhu: '仓位 3 成', zqnvwang: '按阶段 3/7 成', lxs: '仓位 3 成' },
   tab() {
     const u = new URLSearchParams(location.search).get('ftab');
     if (u && FOUR.keys.indexOf(u) >= 0) return u;
@@ -5710,11 +5712,16 @@ function renderFourAccounts() {
         <tbody>${plans.map(r => {
           const filled = r.status === 'holding' && r.buyPrice != null;
           const skipped = r.status === 'skipped';
+          // v2.3.29：小冰同学的并集票带 teach，标出买点来自哪本教材、还有谁认可
+          const kd = r.teach || r.strategy;
+          const srcTag = r.teach
+            ? `<div class="fa-src">买点来自 ${stratEsc(FOUR.name[kd] || kd)} 教材${(r.alsoBy && r.alsoBy.length) ? ' · 另 ' + r.alsoBy.map(x => stratEsc(FOUR.name[x] && FOUR.name[x].replace('同学', '') || x)).join('/') + ' 也认可' : ''}</div>`
+            : '';
           return `<tr>
-            <td><b>${stratEsc(r.name)}</b> <em>${stratEsc(r.code)}</em></td>
+            <td><b>${stratEsc(r.name)}</b> <em>${stratEsc(r.code)}</em>${srcTag}</td>
             <td><b>${planPx(r)}</b></td>
             <td><b>${stratEsc(r.planTime || '09:30')}</b></td>
-            <td>${stratEsc(r.planNote || r.planText || '—')}${r.whyBuy ? `<div class="fa-why">为什么买：${stratEsc(r.whyBuy)}</div>` : ''}${r.whyBoard && r.strategy !== 'zqnvwang' && r.strategy !== 'xiaobing' ? `<div class="fa-why">为什么敢追板：${stratEsc(r.whyBoard)}</div>` : ''}</td>
+            <td>${stratEsc(r.planNote || r.planText || '—')}${r.whyBuy ? `<div class="fa-why">为什么买：${stratEsc(r.whyBuy)}</div>` : ''}${r.whyBoard && kd !== 'zqnvwang' && kd !== 'xiaobing' ? `<div class="fa-why">为什么敢追板：${stratEsc(r.whyBoard)}</div>` : ''}</td>
             <td class="${filled ? 'up' : (skipped ? 'dn' : '')}">${filled
               ? '已成交 ' + Number(r.buyPrice).toFixed(2) + ' @ ' + stratEsc(r.buyTs || r.recTime || r.recSec || '—')
               : (skipped ? '已跳过 · ' + stratEsc(r.skipReason || '不跟') : '等触发')}</td>

@@ -117,6 +117,91 @@ const RISK_GUARD_PCT = { zhuangzhu: 8, zqnvwang: 5 };
  */
 const ZQN_NEED_PULLBACK = true;
 
+/* ---------------- 三家「像本人操作实盘」的硬口径（v2.3.29） ----------------
+ * 用户 2026-12-14：庄主 / 周期女王 / 龙行刺 各守本派，就像本人自己下单。
+ * 庄主教材原话是「只给 1 只主买，其余达标票进备选」——所以备选不进仓，
+ * 只在页面上挂一条观察；不去替本人「多分几只」。
+ * 想恢复「主买 + 备选都买」：把这里改成 false。 */
+const ZZ_ONLY_MAIN = true;
+
+/* ---------------- 小冰同学＝集大成：四家教材买点并集（v2.3.29） ----------------
+ * 用户口径（2026-12-14）：小冰同学可以结合所有教材；庄主/周期女王/龙行刺各守本派，
+ * 像本人操作实盘一样，不掺别人的口径。
+ * 所以三家的 cands 原样不动；这里额外把「三家当天成立的买点」并进 xiaobing 账户：
+ *   - 同一只票在 xiaobing 名下只留一条（去重），记 fromTeach＝买点来自谁、alsoBy＝还有谁认可；
+ *   - 买价/止损/卖出口径一律沿用「给出这个买点的那家教材」，不自己拍数字；
+ *   - 一字板仍然谁都不买（执行层照拦）。
+ * 想关掉并集、让小冰回到原来的 S 级强中强单一口径：把 enable 改成 false。 */
+const TEACH_LABEL = { xiaobing: '小冰同学', zhuangzhu: '庄主', zqnvwang: '周期女王', lxs: '龙行刺' };
+// 同一只票被多家选中时，谁的买点口径优先（越靠前越优先）
+const XB_UNION_SRC_ORDER = ['lxs', 'zhuangzhu', 'zqnvwang'];
+
+const XB_UNION = (function () {
+  const def = { enable: true, maxPositions: 3, totalPct: 60, perStockMaxPct: 20 };
+  try {
+    const c = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'live', 'xiaobing-union.json'), 'utf8'));
+    return Object.assign(def, c || {});
+  } catch (e) { return def; }
+})();
+
+/**
+ * 把小冰同学变成「集大成者」：三家教材当天成立的买点并进 xiaobing 账户。
+ * 纯函数：不改入参对象里的 strategy，返回新的候选数组，方便单测。
+ * @param {Array} cands 四家候选（strategy 已就位）
+ * @param {object} opts {enable,maxPositions,totalPct}
+ */
+function buildXiaobingUnion(cands, opts) {
+  const o = Object.assign({ enable: true }, opts || {});
+  const list = (cands || []).slice();
+  if (!o.enable) return { cands: list, added: 0, marked: 0 };
+
+  const byCode = {};
+  list.forEach(c => {
+    if (!c || !c.code) return;
+    if (c.watchOnly) return;          // 观察票（庄主备选）不参与并集，免得被当成买点
+    const k = String(c.code);
+    (byCode[k] = byCode[k] || []).push(c);
+  });
+
+  let added = 0, marked = 0;
+  Object.keys(byCode).forEach(code => {
+    const group = byCode[code];
+    const self = group.filter(c => c.strategy === 'xiaobing');
+    const others = group.filter(c => c.strategy !== 'xiaobing');
+    if (!others.length) return;
+
+    // ① 小冰本源已经选中这只票：只补「另几家也认可」的标注，不重复建单
+    if (self.length) {
+      const from = Array.from(new Set(others.map(c => c.strategy)));
+      self.forEach(s => {
+        s.alsoBy = Array.from(new Set((s.alsoBy || []).concat(from)))
+          .filter(x => x && x !== 'xiaobing');
+      });
+      marked++;
+      return;
+    }
+
+    // ② 本源没选、三家有人选：按优先级挑一家做买点来源，其余记为 alsoBy
+    const sorted = others.slice().sort((a, b) =>
+      XB_UNION_SRC_ORDER.indexOf(a.strategy) - XB_UNION_SRC_ORDER.indexOf(b.strategy));
+    const src = sorted[0];
+    const alsoBy = Array.from(new Set(sorted.slice(1).map(c => c.strategy)))
+      .filter(x => x && x !== src.strategy);
+    list.push(Object.assign({}, src, {
+      strategy: 'xiaobing',      // 记账进小冰同学账户
+      teach: src.strategy,       // 但买点/止损/卖出一律按这家教材
+      fromTeach: src.strategy,
+      alsoBy: alsoBy,
+      pct: 20, basePct: 20,
+      planText: (src.planText || '') + '｜小冰同学沿用' +
+        (TEACH_LABEL[src.strategy] || src.strategy) + '口径'
+    }));
+    added++;
+  });
+
+  return { cands: list, added: added, marked: marked };
+}
+
 /* ---------------- 资金账本：跨日结算 + 真实下单时间 ---------------- */
 
 function hms(d) {
@@ -262,12 +347,14 @@ function settleLedger(led, quotes, date, hm, opts) {
       const price = Number(x.price) > 0 ? Number(x.price) : null;
       const openPx = Number(x.open) > 0 ? Number(x.open) : null;
       const isLaterDay = p.buyDate && date > p.buyDate;
+      // v2.3.29：小冰同学的并集仓位带 teach，卖出按「给这个买点的那家教材」执行
+      const kind = p.teach || p.strategy;
       // 风控兜底止损：仓位自带 planStop 就用自带的，没有就按本人兜底比例现算
       // （老仓位没写 planStop 也能兜住，不用等下一次买入才生效）
       const guardStop = p.planStop != null
         ? Number(p.planStop)
-        : (p.buyPrice && RISK_GUARD_PCT[p.strategy]
-          ? +(Number(p.buyPrice) * (1 - RISK_GUARD_PCT[p.strategy] / 100)).toFixed(2)
+        : (p.buyPrice && RISK_GUARD_PCT[kind]
+          ? +(Number(p.buyPrice) * (1 - RISK_GUARD_PCT[kind] / 100)).toFixed(2)
           : null);
 
       // 买入当日最低价：止损与「破买入日低点」都要用
@@ -306,13 +393,13 @@ function settleLedger(led, quotes, date, hm, opts) {
       if (sameDayOnly && String(p.sellDate || '') !== String(date)) return;
 
       let act = null;   // [price, reason]
-      if (p.strategy === 'lxs') {
+      if (kind === 'lxs') {
         if (p.planStop && price && price <= p.planStop + 1e-6) {
           act = [price, '盘中触及 4% 止损（固定止损，不扛单）'];
         } else if (p.sellDate && date >= p.sellDate && openPx && hm >= 930) {
           act = [openPx, '次日开盘无条件走'];
         }
-      } else if (p.strategy === 'zqnvwang') {
+      } else if (kind === 'zqnvwang') {
         // 教材卖点优先：「跌破买入日最低价，示弱即走」
         if (p.buyDayLow && price && isLaterDay && price < p.buyDayLow) {
           act = [price, '跌破买入日最低价，示弱即走'];
@@ -321,7 +408,7 @@ function settleLedger(led, quotes, date, hm, opts) {
         } else if (p.sellDate && date >= p.sellDate && hm >= 1500 && price) {
           act = [price, 'D2 收盘卖'];
         }
-      } else if (p.strategy === 'zhuangzhu') {
+      } else if (kind === 'zhuangzhu') {
         if (p.weakDate) {
           if (date > p.weakDate && openPx && hm >= 930) {
             act = [openPx, '收盘确认破买入日最低价，次日开盘走'];
@@ -478,6 +565,8 @@ function fmtHM(d) {
 
 /** 四个人的计划买点：9:25 就把「多少钱、什么时候」写清楚，盘中触发后再补实际成交 */
 function planFor(c, x, pool, entry) {
+  // v2.3.29：小冰同学的并集票带 teach（买点来自谁），计划一律按那家教材算
+  const kind = c.teach || c.strategy;
   const meta = pool.find(a => String(a.code) === String(c.code)) || {};
   const auc = numOf(c.aucPrice) || numOf(c.buyMid) || numOf(x.aucPrice)
     || numOf(meta.aucPrice) || numOf(meta.price) || numOf(x.price);
@@ -487,7 +576,7 @@ function planFor(c, x, pool, entry) {
   // 9:30 开盘价：教材买点区间的下沿就是它（开盘价起，最高不超昨收+5%）
   const openPx = Number(x.open) > 0 ? Number(x.open) : null;
   const out = { planTime: time, planLow: null, planHigh: null, planPrice: null, planNote: '', planWindow: '', limitUp: lim, skip: false, skipReason: '', allowAtLimit: false, lxsMode: null };
-  out.planWindow = c.strategy === 'xiaobing'
+  out.planWindow = kind === 'xiaobing'
     ? ((entry && entry.mode) === 'open' ? '09:30–09:33'
       : ((entry && entry.mode) === 'delay' ? '09:30 后 ' + Number((entry && entry.delayMin) || 5) + ' 分钟起 3 分钟内' : '09:35–10:30'))
     // 庄主/周期女王：教材允许盘中回踩买，窗口放到 10:30（原来只到 09:33，回踩点永远等不到）
@@ -504,28 +593,28 @@ function planFor(c, x, pool, entry) {
   }
   if (c.openBreak) {
     const lu = c.limitUp != null ? round2(Number(c.limitUp)) : lim;
-    if (c.strategy === 'lxs' || c.strategy === 'zhuangzhu') {
+    if (kind === 'lxs' || kind === 'zhuangzhu') {
       out.limitUp = lu;
       out.planLow = lu;
       out.planHigh = lu;
       out.planPrice = lu;
       out.planWindow = '09:30–10:30';
       out.allowAtLimit = true;      // 回封买点本身就是涨停价成交
-      out.lxsMode = c.strategy === 'lxs' ? 'refill' : null;
+      out.lxsMode = kind === 'lxs' ? 'refill' : null;
       out.openBreakMode = 'reseal';
-      out.planNote = c.strategy === 'lxs'
+      out.planNote = kind === 'lxs'
         ? '买三·回封：竞价封死买不到，盘中开板后再次封回才以涨停价成交（≤10:30）'
         : '弱转强·回封：竞价封死买不到，开板后重新封回＝承接转强，以涨停价成交（≤10:30）';
       return out;
     }
     out.skip = true;
-    out.skipReason = c.strategy === 'xiaobing'
+    out.skipReason = kind === 'xiaobing'
       ? '一字开板：小冰按 9:30 开盘价成交，开板后不追'
       : '一字开板：周期女王要等回踩，封板票没有回踩过程，今日不追';
     return out;
   }
 
-  if (c.strategy === 'xiaobing') {
+  if (kind === 'xiaobing') {
     out.planLow = numOf(c.orderLow);
     out.planHigh = numOf(c.orderHigh);
     const mode = (entry && entry.mode) || 'open';
@@ -556,10 +645,10 @@ function planFor(c, x, pool, entry) {
     const b = c.planBuy || {};
     out.planLow = numOf(b.from);
     out.planHigh = numOf(b.to);
-    out.planNote = b.basis || (c.strategy === 'zhuangzhu'
+    out.planNote = b.basis || (kind === 'zhuangzhu'
       ? '9:30 开盘价起，最高不超过昨收 +5%'
       : '9:30 后按开盘价买，不追高');
-    if (c.strategy === 'zqnvwang' && ZQN_NEED_PULLBACK) {
+    if (kind === 'zqnvwang' && ZQN_NEED_PULLBACK) {
       out.planNote += '；教材要回踩：先冲高、再回落进区间才买，平开/阴跌直接接不算';
     }
   }
@@ -576,7 +665,7 @@ function planFor(c, x, pool, entry) {
   // （2026-12-14 实测 002045 国光电器：计划 9.87，开盘也 9.87，第一次快照已是 9.9，全天 skipped）。
   // 这里按同一条教材公式还原区间；下沿严格＝开盘价，不做「低于开盘价也买」的放宽——
   // 教材「超预期开盘直接上车」，低开＝不及预期，本来就不该买。
-  if (!out.allowAtLimit && c.strategy !== 'xiaobing' && out.planLow != null &&
+  if (!out.allowAtLimit && kind !== 'xiaobing' && out.planLow != null &&
       Math.abs(Number(out.planHigh) - Number(out.planLow)) < 1e-9) {
     const openRef = Number(openPx) > 0 ? Number(openPx) : Number(auc);
     if (openRef > 0 && preClose > 0) {
@@ -691,7 +780,7 @@ async function main() {
   // 三人按各自教材从「当日全池」自己挑，不沿用我这边的筛后池
   const pool = (result && result.all && result.all.length) ? result.all : picks;
 
-  const cands = [];
+  let cands = [];
   try {
     (AO.build(result, { capital: 100000, maxOrders: 2 }).chosen || []).forEach(o => cands.push({
       strategy: 'xiaobing', code: o.code, name: o.name, stop: o.stop, pct: 20, basePct: 20,
@@ -702,11 +791,28 @@ async function main() {
   } catch (e) { }
   try {
     const r = ZZ.pick(pool, ctx);
-    (r.main ? [r.main] : []).concat(r.alts || []).forEach(v => cands.push({
+    const mains = r.main ? [r.main] : [];
+    const alts = r.alts || [];
+    mains.forEach(v => cands.push({
       strategy: 'zhuangzhu', code: v.code, name: v.name, stop: numOf(v.plan && v.plan.stop),
       planBuy: (v.plan && v.plan.buy) || null,
       pct: 30, basePct: 30, mode: 'range', planText: (v.plan && v.plan.stop) || ''
     }));
+    // 庄主教材：备选只观察，不占仓位（像本人在操作实盘）
+    if (!ZZ_ONLY_MAIN) {
+      alts.forEach(v => cands.push({
+        strategy: 'zhuangzhu', code: v.code, name: v.name, stop: numOf(v.plan && v.plan.stop),
+        planBuy: (v.plan && v.plan.buy) || null,
+        pct: 30, basePct: 30, mode: 'range', planText: (v.plan && v.plan.stop) || ''
+      }));
+    } else {
+      alts.forEach(v => cands.push({
+        strategy: 'zhuangzhu', code: v.code, name: v.name, stop: numOf(v.plan && v.plan.stop),
+        planBuy: (v.plan && v.plan.buy) || null,
+        pct: 0, basePct: 0, mode: 'range', watchOnly: true,
+        planText: '庄主备选（教材只给 1 只主买，备选只观察不下单）'
+      }));
+    }
   } catch (e) { }
   try {
     const r = ZQ.pick(pool, ctx);
@@ -807,6 +913,21 @@ async function main() {
     });
   } catch (e) { }
 
+  /* ── 小冰同学＝集大成：把三家教材当天成立的买点并进 xiaobing 账户（v2.3.29）──
+   * 用户 2026-12-14 口径：
+   *   · 小冰同学可以结合所有教材 → 四家买点并集，同一只票只留一条；
+   *   · 庄主 / 周期女王 / 龙行刺 各守本派，像本人操作实盘，不掺别人的口径。
+   * 并集票带 teach，买价/止损/卖出都走那家教材（见 planFor / settleLedger）。
+   * 一字板仍是谁都不买：执行层的 buyable/涨停闸门不动。 */
+  try {
+    const u = buildXiaobingUnion(cands, XB_UNION);
+    if (u.added || u.marked) {
+      console.log('  小冰同学并集：新增 ' + u.added + ' 只（来自其他教材），' +
+        u.marked + ' 只被多家同时选中（已去重）');
+    }
+    cands = u.cands;
+  } catch (e) { console.error('小冰同学并集失败：' + e.message); }
+
   // 先结算跨日持仓（释放出来的现金今天还能用），再考虑新单
   const nowD = new Date();
   const todayHm = Number(pad(nowD.getHours()) + pad(nowD.getMinutes()));
@@ -839,6 +960,8 @@ async function main() {
 
   for (const c of cands) {
     if (!c.code) continue;
+    // v2.3.29：小冰同学的并集票带 teach，买点/口径/执行都按那家教材走；三家人 teach 为空，行为不变
+    const kind = c.teach || c.strategy;
     const x = quotes[String(c.code)] || {};
     const meta = pool.find(a => String(a.code) === String(c.code)) || {};
     const preClose = Number(x.preClose) > 0 ? Number(x.preClose) : numOf(meta.preClose);
@@ -846,7 +969,7 @@ async function main() {
     const id = date + '|' + c.strategy + '|' + c.code;
     const plan = planFor(c, x, pool, XB_ENTRY);
     const whyText = whyFor({
-      strategy: c.strategy, openBreak: !!c.openBreak,
+      strategy: kind, openBreak: !!c.openBreak,
       buyMode: c.mode, mode: c.mode
     });
 
@@ -864,6 +987,10 @@ async function main() {
     if (!r) {
       r = byId[id] = {
         id: id, date: date, strategy: c.strategy, code: String(c.code), name: c.name || c.code,
+        teach: c.teach || null,                 // 并集票：买点来自哪家教材
+        fromTeach: c.fromTeach || null,
+        alsoBy: (c.alsoBy && c.alsoBy.length) ? c.alsoBy.slice() : null,
+        watchOnly: !!c.watchOnly,               // 只观察不下单（庄主备选）
         buyPrice: null, qty: 0, positionPct: c.pct || 30, basePct: c.basePct || c.pct || 30, initial: 100000,
         recTime: null, recTs: null,
         planStop: c.stop != null ? Number(c.stop) : null,
@@ -908,6 +1035,12 @@ async function main() {
       if (!r.whyBuy) { r.whyBuy = whyText.why; r.whyEntry = whyText.whyEntry; r.whyNot = whyText.whyNot; r.whyBoard = whyText.whyBoard; }
       if (r.basePct == null) r.basePct = c.basePct || c.pct || 30;
       if (r.buyMode == null) r.buyMode = c.mode;
+      // 并集标注补齐（同日重跑时不丢来源信息）
+      if (!r.teach && c.teach) r.teach = c.teach;
+      if (!r.fromTeach && c.fromTeach) r.fromTeach = c.fromTeach;
+      if (c.alsoBy && c.alsoBy.length) {
+        r.alsoBy = Array.from(new Set((r.alsoBy || []).concat(c.alsoBy)));
+      }
     }
 
     if (style) {
@@ -930,13 +1063,13 @@ async function main() {
     }
 
     let trig = null;
-    if (c.strategy === 'xiaobing' && style) {
+    if (kind === 'xiaobing' && style) {
       const gate = STYLE.gateItem(meta, style);
       r.styleGate = !!gate.pass;
       r.styleGateReason = gate.reason || '';
     }
     const pxNow = Number(x.price) > 0 ? Number(x.price) : null;
-    if (c.strategy === 'xiaobing') {
+    if (kind === 'xiaobing') {
       const mode = (XB_ENTRY && XB_ENTRY.mode) || 'open';
       if (todayHm > CUTOFF_HM) {
         // 教材「10:30 后不开新仓」对小冰同样生效（用户 2026-12-12 确认）
@@ -954,7 +1087,7 @@ async function main() {
         const okPx = inPlanRange(plan, trig.px);
         trig = okPx ? { px: okPx } : null;
       }
-    } else if (c.strategy === 'lxs' && plan.lxsMode === 'refill') {
+    } else if (kind === 'lxs' && plan.lxsMode === 'refill') {
       // 龙行刺买三·回封：用 1 分钟 K 判「封 → 开 → 再封」，成交价＝涨停价，成交时刻＝回封那一分钟
       if (todayHm <= CUTOFF_HM) {
         const bars = await minuteBars(c.code, date);
@@ -963,12 +1096,12 @@ async function main() {
           trig = { px: hit.px, at: hit.t, filled: true, firstSeal: hit.firstSeal };
         }
       }
-    } else if (c.openBreak && c.strategy === 'zhuangzhu') {
+    } else if (c.openBreak && kind === 'zhuangzhu') {
       // 庄主开板回封：必须「开过板 + 现在回到涨停价」才算成立，首封不买
       if (todayHm >= 930 && todayHm <= CUTOFF_HM && pxNow && atLimitUp(pxNow, plan.limitUp)) {
         trig = { px: plan.limitUp, filled: true };
       }
-    } else if (c.strategy === 'zqnvwang') {
+    } else if (kind === 'zqnvwang') {
       // 周期女王教材核心是「回踩低吸」：先冲高、再被风雨杀下来、落回买点区间才买。
       // 开盘就躺在区间里（平开/一路阴跌）不算回踩；一直不回落也不买（她不追高）。
       // 这里只判顺序「先高过区间上沿 → 再回落到区间内」，不额外设回落幅度，
@@ -1081,24 +1214,80 @@ async function main() {
       const acct = led.accounts[k];
       if (!acct) return;
       const list = groups[k];
-      const base = Number(list[0].basePct || list[0].positionPct || 30);
-      const n = list.length || 1;
+      // v2.3.29：小冰同学是集大成账户，按「总仓位 target ÷ 当日可买只数」分摊，
+      // 且单票不超过 perStockMaxPct（默认 20%），避免并集票一多就单票吃满或总仓爆掉。
+      // 另外三人保持原口径（basePct ÷ n），不受并集影响。
+      const isXB = k === 'xiaobing';
+      if (isXB && XB_UNION.enable && Number(XB_UNION.maxPositions) > 0 &&
+          list.length > Number(XB_UNION.maxPositions)) {
+        // 名额不够时：本源票（S 级强中强）优先，其次按教材优先级（龙行刺 > 庄主 > 女王）
+        const rank = r => (r.teach ? XB_UNION_SRC_ORDER.indexOf(r.teach) + 1 : 0);
+        const ordered = list.slice().sort((a, b) =>
+          rank(a) - rank(b) || String(a.code).localeCompare(String(b.code)));
+        const allowed = {};
+        ordered.slice(0, Number(XB_UNION.maxPositions)).forEach(r => { allowed[r.id] = true; });
+        list.forEach(r => {
+          if (!allowed[r.id] && !r.ledgerDone) r.quotaFull = true;
+        });
+      }
+      const baseVals = list.map(x => Number(x.basePct || x.positionPct || 0)).filter(v => v > 0);
+      const base = isXB
+        ? (XB_UNION.enable ? Number(XB_UNION.totalPct) || 60 : (baseVals.length ? Math.max.apply(null, baseVals) : 20))
+        : (baseVals.length ? Math.max.apply(null, baseVals) : 30);
+      // 分摊只按「真要下单的票」算，观察票不占名额
+      const n = list.filter(r => !r.watchOnly && !r.quotaFull).length || 1;
+      const perPct = isXB
+        ? Math.min(base / n, Number(XB_UNION.perStockMaxPct) || 20)
+        : base / n;
       const eq = LED.equityOf(acct, null).equity;   // 现金 + 持仓成本，亏了就自然变小
       list.forEach(r => {
         const x = quotes[r.code] || {};
         const lowPx = Number(x.low) > 0 ? Number(x.low) : null;
+        const kind = r.teach || r.strategy;   // 并集票按来源教材止损/卖出
         if (!r.buyDate) r.buyDate = date;
         if (lowPx && (r.buyDayLow == null || lowPx < r.buyDayLow)) r.buyDayLow = lowPx;
-        if (r.strategy === 'lxs' && r.stopPct != null && r.buyPrice) r.planStop = +(r.buyPrice * (1 - r.stopPct / 100)).toFixed(2);
+        if (kind === 'lxs' && r.stopPct != null && r.buyPrice) r.planStop = +(r.buyPrice * (1 - r.stopPct / 100)).toFixed(2);
         // 庄主/周期女王没有自带 planStop 时，按兜底比例写一条，落进账本后续每轮都按它判
-        if (r.planStop == null && r.buyPrice && RISK_GUARD_PCT[r.strategy]) {
-          r.planStop = +(Number(r.buyPrice) * (1 - RISK_GUARD_PCT[r.strategy] / 100)).toFixed(2);
+        if (r.planStop == null && r.buyPrice && RISK_GUARD_PCT[kind]) {
+          r.planStop = +(Number(r.buyPrice) * (1 - RISK_GUARD_PCT[kind] / 100)).toFixed(2);
           r.guardStop = true;
-          r.stopBasis = '风控兜底 -' + RISK_GUARD_PCT[r.strategy] + '%（教材外，只防破位扛到底）';
+          r.stopBasis = '风控兜底 -' + RISK_GUARD_PCT[kind] + '%（教材外，只防破位扛到底）';
         }
         if (!r.buyPrice || r.ledgerDone) return;
 
-        const budget = Math.min(eq * (base / n) / 100, acct.cash);
+        // 庄主备选：教材只给 1 只主买，备选只观察、不下单
+        if (r.watchOnly) {
+          try {
+            pushBuyable(store, r, {
+              at: r.recSec || hms(nowD), price: r.buyPrice, limitUp: r.limitUp, qty: 0,
+              reason: '庄主备选（教材只给 1 只主买），只观察不下单'
+            });
+          } catch (e) { }
+          r.status = 'skipped';
+          r.skipReason = '庄主备选，只观察不下单';
+          r.planNote = r.skipReason;
+          r.buyPrice = null; r.recTime = null; r.recTs = null; r.recSec = null;
+          r.skippedAt = new Date().toISOString();
+          return;
+        }
+
+        // 小冰同学当日名额已满：买点成立但不占名额，推参考让人知道
+        if (r.quotaFull) {
+          try {
+            pushBuyable(store, r, {
+              at: r.recSec || hms(nowD), price: r.buyPrice, limitUp: r.limitUp, qty: 0,
+              reason: '小冰同学当日名额已满（最多 ' + XB_UNION.maxPositions + ' 只），买点成立，仅供参考'
+            });
+          } catch (e) { }
+          r.status = 'skipped';
+          r.skipReason = '当日名额已满（最多 ' + XB_UNION.maxPositions + ' 只），仅供观察';
+          r.planNote = r.skipReason;
+          r.buyPrice = null; r.recTime = null; r.recTs = null; r.recSec = null;
+          r.skippedAt = new Date().toISOString();
+          return;
+        }
+
+        const budget = Math.min(eq * (perPct / 100), acct.cash);
         let qty = LED.qtyForBudget(budget, r.buyPrice, led.feeModel);
         const maxQ = LED.affordableQty(acct.cash, r.buyPrice, led.feeModel);
         if (qty > maxQ) qty = maxQ;
@@ -1119,6 +1308,7 @@ async function main() {
         }
         const pos = {
           id: r.id, strategy: k, code: r.code, name: r.name,
+          teach: r.teach || null,     // 并集票：买卖规则按来源教材
           buyDate: r.buyDate || date, buyTs: r.recTs, buyPrice: r.buyPrice, qty: qty,
           planStop: r.planStop, stopPct: r.stopPct, sellDate: r.sellDate,
           guardStop: !!r.guardStop, stopBasis: r.stopBasis || null,
@@ -1278,4 +1468,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { settleLedger, settleOnly, ensureClosePrices, overduePairs, applyOpenAlerts, pushBuyable, planFor, pullbackOk, inPlanRange };
+module.exports = { settleLedger, settleOnly, ensureClosePrices, overduePairs, applyOpenAlerts, pushBuyable, planFor, pullbackOk, inPlanRange, buildXiaobingUnion, XB_UNION, TEACH_LABEL };
