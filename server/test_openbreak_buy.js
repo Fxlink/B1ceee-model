@@ -101,25 +101,52 @@ t('缺 store / 缺 code 时安全返回，不抛错', () => {
   assert.strictEqual(pushBuyable({}, { date: '20261214' }, {}), 0);
 });
 
-console.log('— 5. 单点计划必须带容忍带（v2.3.26 实测修复）—');
-t('庄主单点买点 9.87 → 区间 9.82~9.97，不再只有一分钱', () => {
+console.log('— 5. 单点计划按教材区间还原（v2.3.27）—');
+t('庄主买点被压成单点 9.87 → 还原成教材区间 9.87~9.97（下沿＝开盘价，上沿＝昨收+4.35%）', () => {
   const c = {
     strategy: 'zhuangzhu', code: '002045', name: '国光电器', aucPrice: 9.87,
-    planBuy: { from: 9.87, to: 9.87, basis: '9:30 开盘价买入' }
+    planBuy: { from: null, to: null, basis: '9:30 开盘价起，最高不超过昨收 +5%' }
   };
   const q = { preClose: 9.55, price: 9.87, open: 9.87 };
   const pool = [{ code: '002045', name: '国光电器', price: 9.87, preClose: 9.55 }];
   const p = planFor(c, q, pool, ENTRY);
   assert.strictEqual(p.skip, false);
-  assert.strictEqual(p.planLow, 9.82);   // 9.87 × 0.995
-  assert.strictEqual(p.planHigh, 9.97);  // 9.87 × 1.01
-  assert.ok(/容忍带/.test(p.planNote));
+  assert.strictEqual(p.planLow, 9.87);   // 教材：下沿＝开盘价，不允许低于开盘价买
+  assert.strictEqual(p.planHigh, 9.97);  // 9.55 × (1+4.35%)
+  assert.ok(/教材区间/.test(p.planNote));
 });
-t('回封买点不套容忍带：仍然只能是涨停价', () => {
+t('下沿绝不放到开盘价以下（低开＝不及预期，教材不买）', () => {
+  const c = { strategy: 'zqnvwang', code: '002045', name: '国光电器', aucPrice: 9.87 };
+  const q = { preClose: 9.55, price: 9.87, open: 9.90 };
+  const pool = [{ code: '002045', name: '国光电器', price: 9.87, preClose: 9.55 }];
+  const p = planFor(c, q, pool, ENTRY);
+  assert.ok(p.planLow >= 9.90, '下沿应取开盘价 9.90 而不是更低');
+});
+t('回封买点不还原：仍然只能是涨停价', () => {
   const p = planFor(mkOneWord('lxs', { openBreak: true }), QUOTE, POOL, ENTRY);
   assert.strictEqual(p.planLow, 10.05);
   assert.strictEqual(p.planHigh, 10.05);
-  assert.ok(!/容忍带/.test(p.planNote));
+  assert.ok(!/教材区间/.test(p.planNote));
+});
+t('小冰的成交口径区间不被覆盖（-0.5%~+1% 是用户已确认的执行口径）', () => {
+  const c = {
+    strategy: 'xiaobing', code: '002045', name: '国光电器',
+    aucPrice: 9.87, orderLow: 9.82, orderHigh: 9.97
+  };
+  const q = { preClose: 9.55, price: 9.87, open: 9.87 };
+  const pool = [{ code: '002045', name: '国光电器', price: 9.87, preClose: 9.55 }];
+  const p = planFor(c, q, pool, ENTRY);
+  assert.strictEqual(p.planLow, 9.82);
+  assert.strictEqual(p.planHigh, 9.97);
+});
+
+t('开盘价已超高开上限：明确跳过并写原因，不静默卡死', () => {
+  const c = { strategy: 'zhuangzhu', code: '002045', name: '国光电器', aucPrice: 10.10 };
+  const q = { preClose: 9.55, price: 10.10, open: 10.10 };   // 高开 5.76% > 5%
+  const pool = [{ code: '002045', name: '国光电器', price: 10.10, preClose: 9.55 }];
+  const p = planFor(c, q, pool, ENTRY);
+  assert.strictEqual(p.skip, true);
+  assert.ok(/已超教材上限/.test(p.skipReason));
 });
 
 console.log('\n通过 ' + pass + ' / ' + (pass + fail));
