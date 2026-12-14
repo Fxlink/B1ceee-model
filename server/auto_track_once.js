@@ -99,6 +99,15 @@ function httpsJSON(url) {
 
 function round2(x) { return Math.round(x * 100) / 100; }
 
+/* ---------------- 风控兜底止损（教材外，只防「破位一路阴跌扛到底」） ----------------
+ * 教材卖点永远优先，兜底只在教材卖点没触发时才生效：
+ *  - 小冰同学：教材本身就是「破计划止损位就走」，自己的 planStop 说了算，不套兜底；
+ *  - 庄主：教材「收盘确认破买入日最低价 → 次日开盘走」，盘中不怂，所以兜底放到 -8%；
+ *  - 周期女王：教材「示弱即走」，破买入日最低价的规则排在前，兜底 -5% 只补没有低点参考的仓位；
+ *  - 龙行刺：固定 4% 止损，自带 stopPct，不用兜底。
+ * 想调松/调紧就改这张表，不用动逻辑。 */
+const RISK_GUARD_PCT = { zhuangzhu: 8, zqnvwang: 5 };
+
 /* ---------------- 资金账本：跨日结算 + 真实下单时间 ---------------- */
 
 function hms(d) {
@@ -244,6 +253,13 @@ function settleLedger(led, quotes, date, hm, opts) {
       const price = Number(x.price) > 0 ? Number(x.price) : null;
       const openPx = Number(x.open) > 0 ? Number(x.open) : null;
       const isLaterDay = p.buyDate && date > p.buyDate;
+      // 风控兜底止损：仓位自带 planStop 就用自带的，没有就按本人兜底比例现算
+      // （老仓位没写 planStop 也能兜住，不用等下一次买入才生效）
+      const guardStop = p.planStop != null
+        ? Number(p.planStop)
+        : (p.buyPrice && RISK_GUARD_PCT[p.strategy]
+          ? +(Number(p.buyPrice) * (1 - RISK_GUARD_PCT[p.strategy] / 100)).toFixed(2)
+          : null);
 
       // 买入当日最低价：止损与「破买入日低点」都要用
       if (p.buyDate === date && Number(x.low) > 0) {
@@ -271,7 +287,7 @@ function settleLedger(led, quotes, date, hm, opts) {
         }
         if (res0) {
           closeRecordInFile(p, res0);
-          out.push(Object.assign({ account: k, code: p.code, name: p.name }, res0));
+          out.push(Object.assign({ account: k, id: p.id, code: p.code, name: p.name }, res0));
         }
         return;
       }
@@ -288,8 +304,11 @@ function settleLedger(led, quotes, date, hm, opts) {
           act = [openPx, '次日开盘无条件走'];
         }
       } else if (p.strategy === 'zqnvwang') {
+        // 教材卖点优先：「跌破买入日最低价，示弱即走」
         if (p.buyDayLow && price && isLaterDay && price < p.buyDayLow) {
           act = [price, '跌破买入日最低价，示弱即走'];
+        } else if (guardStop != null && price && price <= guardStop + 1e-6) {
+          act = [price, '盘中跌破风控止损 ' + guardStop + '（现价 ' + price + '，教材外兜底，不扛到 D2）'];
         } else if (p.sellDate && date >= p.sellDate && hm >= 1500 && price) {
           act = [price, 'D2 收盘卖'];
         }
@@ -298,6 +317,9 @@ function settleLedger(led, quotes, date, hm, opts) {
           if (date > p.weakDate && openPx && hm >= 930) {
             act = [openPx, '收盘确认破买入日最低价，次日开盘走'];
           }
+        } else if (guardStop != null && price && price <= guardStop + 1e-6) {
+          // 教材是「收盘确认破位才走」，这里只做兜底：跌幅深到兜底线就先卖，避免一路阴跌扛到收盘
+          act = [price, '盘中跌破风控止损 ' + guardStop + '（现价 ' + price + '，教材外兜底，不扛单）'];
         } else if (isLaterDay && hm >= 1500 && price) {
           if (p.buyDayLow && price < p.buyDayLow) {
             p.weakDate = date;
@@ -335,7 +357,7 @@ function settleLedger(led, quotes, date, hm, opts) {
         }
         if (res) {
           closeRecordInFile(p, res);
-          out.push(Object.assign({ account: k, code: p.code, name: p.name }, res));
+          out.push(Object.assign({ account: k, id: p.id, code: p.code, name: p.name }, res));
         }
       }
     });
@@ -634,11 +656,14 @@ async function main() {
   const led = LED.load(ROOT);
   if (!led.startDate) led.startDate = date;
 
-  // 候选 + 账本持仓一起报价（结算昨日持仓也要行情）
+  // 候选 + 账本持仓 + 一字/封板票一起报价（结算昨日持仓也要行情；封板票要盯开板）
   let quotes = {};
   const codeset = new Set(cands.map(c => String(c.code)).filter(Boolean));
   Object.keys(led.accounts).forEach(k => (led.accounts[k].positions || [])
     .forEach(p => p && p.code && codeset.add(String(p.code))));
+  // 一字/封板票照旧不进候选（实盘四人不买），但要把报价拉回来判"有没有开板"
+  (result.all || []).filter(a => a && a.oneWord && a.code)
+    .forEach(a => codeset.add(String(a.code)));
   const uniq = Array.from(codeset);
   if (uniq.length) {
     try {
@@ -646,6 +671,15 @@ async function main() {
       if (q.ok && q.data) quotes = q.data;
     } catch (e) { }
   }
+
+  /* ── 一字/封板票的开板 / 回封提醒（v2.3.23）─────────────────────
+   * 口径：一字票 9:25 买不到，实盘四人不买，但它们一旦开板就是"封单被砸开"的分歧信号，
+   * 值得推一条通知让人回头看明天怎么走。判定只认真实盘口（现价 vs 涨停价），
+   * 不猜封单、不编价；同一只票每种事件一天只记一条，避免每分钟刷屏。 */
+  try {
+    const nAlert = applyOpenAlerts(store, result.all || [], quotes, date, hms(new Date()));
+    if (nAlert) console.log('  盘口提醒新增 ' + nAlert + ' 条（一字/封板开板·回封）');
+  } catch (e) { /* 提醒失败不影响主流程 */ }
 
   // 先结算跨日持仓（释放出来的现金今天还能用），再考虑新单
   const nowD = new Date();
@@ -886,6 +920,12 @@ async function main() {
         if (!r.buyDate) r.buyDate = date;
         if (lowPx && (r.buyDayLow == null || lowPx < r.buyDayLow)) r.buyDayLow = lowPx;
         if (r.strategy === 'lxs' && r.stopPct != null && r.buyPrice) r.planStop = +(r.buyPrice * (1 - r.stopPct / 100)).toFixed(2);
+        // 庄主/周期女王没有自带 planStop 时，按兜底比例写一条，落进账本后续每轮都按它判
+        if (r.planStop == null && r.buyPrice && RISK_GUARD_PCT[r.strategy]) {
+          r.planStop = +(Number(r.buyPrice) * (1 - RISK_GUARD_PCT[r.strategy] / 100)).toFixed(2);
+          r.guardStop = true;
+          r.stopBasis = '风控兜底 -' + RISK_GUARD_PCT[r.strategy] + '%（教材外，只防破位扛到底）';
+        }
         if (!r.buyPrice || r.ledgerDone) return;
 
         const budget = Math.min(eq * (base / n) / 100, acct.cash);
@@ -904,6 +944,7 @@ async function main() {
           id: r.id, strategy: k, code: r.code, name: r.name,
           buyDate: r.buyDate || date, buyTs: r.recTs, buyPrice: r.buyPrice, qty: qty,
           planStop: r.planStop, stopPct: r.stopPct, sellDate: r.sellDate,
+          guardStop: !!r.guardStop, stopBasis: r.stopBasis || null,
           sourceDate: r.date || date,
           buyDayLow: r.buyDayLow != null ? r.buyDayLow : r.buyPrice,
           weakDate: null, planText: r.planText || ''
@@ -977,6 +1018,50 @@ async function settleOnly() {
     (pending ? '（其中暂缺收盘价 ' + pending + ' 笔）' : ''));
 }
 
+/**
+ * 一字/封板票的开板 / 回封提醒（v2.3.23）
+ * ------------------------------------------------------------
+ * 一字票 9:25 买不到，实盘四人不买，但盘中一旦开板就是「封单被砸开」的分歧信号，
+ * 值得推一条通知让人回头看明天怎么走。
+ * 口径：
+ *  - 只认真实盘口：现价 < 涨停价 - 0.005 即判开板；回到涨停价判回封；
+ *  - 同一只票每种事件一天只记一条，避免每分钟刷屏；
+ *  - 拿不到现价或涨停价的直接跳过，不猜、不编。
+ * 返回本次新增条数；alerts 直接写进 store 里（随当日账本一起落盘）。
+ */
+function applyOpenAlerts(store, items, quotes, date, hmsText, nowIso) {
+  if (!store || typeof store !== 'object') return 0;
+  if (!Array.isArray(store.alerts)) store.alerts = [];
+  const out = items || [];
+  const q = quotes || {};
+  const at = String(hmsText || '').slice(0, 8);
+  let added = 0;
+  const push = (type, a, px, lu) => {
+    store.alerts.push({
+      id: date + '|' + type + '|' + a.code,
+      type: type, code: String(a.code), name: a.name || String(a.code),
+      at: at, ts: date + ' ' + at,
+      price: round2(px), limitUp: round2(lu),
+      lbc: a.lbc == null ? null : Number(a.lbc),
+      created: nowIso || new Date().toISOString()
+    });
+    added++;
+  };
+  out.filter(a => a && a.oneWord && a.code).forEach(a => {
+    const code = String(a.code);
+    const x = q[code] || {};
+    const px = Number(x.price);
+    const lu = Number(a.limitUp || x.limitUp);
+    if (!(px > 0) || !(lu > 0)) return;
+    const had = t => store.alerts.some(z => z && z.code === code && z.type === t);
+    const isOpen = px < lu - 0.005;
+    if (isOpen && !had('open')) push('open', a, px, lu);
+    else if (!isOpen && had('open') && !had('reseal')) push('reseal', a, px, lu);
+  });
+  if (added) store.updatedAlertsAt = nowIso || new Date().toISOString();
+  return added;
+}
+
 if (require.main === module) {
   if (process.argv.includes('--settle-only')) {
     settleOnly().catch(e => { console.error('settle-only failed: ' + e.message); process.exitCode = 1; });
@@ -985,4 +1070,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { settleLedger, settleOnly, ensureClosePrices, overduePairs };
+module.exports = { settleLedger, settleOnly, ensureClosePrices, overduePairs, applyOpenAlerts };

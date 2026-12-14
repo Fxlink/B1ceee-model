@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="xb_accessibility_desc">仅用于保持「成交推送」后台进程存活，不读取、不截图、不上传屏幕任何内容。开启后系统不会随便杀掉推送服务。</string>
+</resources>

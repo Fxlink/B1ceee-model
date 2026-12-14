@@ -311,10 +311,13 @@ function nextTasks() {
   const now = new Date();
   const out = [];
   const today = ymd(now);
-  const sig = readJsonl(F_SIG).some(r => r.date === today);
+  const rows = readJsonl(F_SIG).filter(r => r.date === today);
+  const sig = rows.length > 0;
+  // 基准日错记成今天的那种行等于没采到：必须重新排一次采集
+  const bad = sig && String(rows[rows.length - 1].baseDate || '').replace(/-/g, '') === today.replace(/-/g, '');
   const res = readJsonl(F_RES).filter(r => r.date === today);
-  if (!sig && clock(now) < T_SETTLE) out.push({ date: today, time: '09:25', label: '采集竞价信号' });
-  if (!sig) out.push({ date: today, time: '15:02', label: '补采信号 + 收盘结算' });
+  if ((!sig || bad) && clock(now) < T_SETTLE) out.push({ date: today, time: '09:25', label: bad ? '重采竞价信号（基准日异常）' : '采集竞价信号' });
+  if (!sig || bad) out.push({ date: today, time: '15:02', label: '补采信号 + 收盘结算' });
   else if (!res.length) out.push({ date: today, time: '15:02', label: '收盘结算' });
   const pend = readJsonl(F_RES).some(r => r.pendingNext && !r.amend);
   if (pend) out.push({ date: today, time: '09:31', label: '补结算昨天封板的票' });
@@ -380,7 +383,13 @@ async function fetchCycle() {
 async function jobSignal(force) {
   const today = ymd();
   const prev = readJsonl(F_SIG).filter(r => r.date === today);
-  if (prev.length && !force) return { skipped: 'exists' };
+  const prevLast = prev.length ? prev[prev.length - 1] : null;
+  // 2026-12-14 事故自愈：已经记过一行，但 baseDate 写成了今天自己（拿自己当日涨停池冒充昨日池，
+  // 候选全是一字板 → 0 只可买）。这种行必须重算一次，否则页面会一直显示错的信号。
+  const compact = s => String(s || '').replace(/-/g, '');
+  const badBase = prevLast && compact(prevLast.baseDate) === compact(today);
+  if (prev.length && !force && !badBase) return { skipped: 'exists' };
+  if (badBase) log('发现 ' + today + ' 的信号基准日错记成今天，重算一次');
 
   const j = await api('/api/auction');
   if (!j.ok) throw new Error('竞价接口失败：' + (j.error || '未知'));
@@ -407,6 +416,30 @@ async function jobSignal(force) {
   const cycle = await fetchCycle();
 
   const row = buildSignalRow(data, today, cycle);
+  // 兜底防线：基准日拿成了今天自己 → 昨日涨停池不可信（候选会全是一字板），
+  // 这种行必须打上标记，别让页面把它当成正常信号。
+  if (compact(data.baseDate) === compact(today)) {
+    row.baseBad = true;
+    row.warnings = (row.warnings || []).concat([
+      '基准日异常：竞价接口返回的基准日就是今天（' + data.baseDate + '），' +
+      '昨日涨停池等于今日自己的池子，候选不可信；本条只作占位，服务器指数日K恢复后会自动重算'
+    ]);
+    log('!! 基准日异常（=今天），本条信号只作占位，候选不可信');
+  }
+  // 补采标注：9:30 之后才跑出来的信号，竞价快照是 9:25 冻结的（没被盘中价污染），
+  // 但买点已经过了 —— 页面和 APK 都要能看出「这是补记，不是现在还能挂单」。
+  const runAt = clock(new Date());
+  row.catchup = runAt > 930;
+  if (row.catchup) {
+    row.catchupAt = fmt();
+    row.catchupNote = '盘中补采：沿用 9:25 冻结竞价快照（未被盘中价污染），买点已过，只作当日记账与复盘，不可再挂单';
+    row.warnings = (row.warnings || []).concat([row.catchupNote]);
+  }
+  // 重算时先删掉当天那行错的，避免 signals.jsonl 里同一天两份互相打架
+  if (badBase) {
+    const keep = readJsonl(F_SIG).filter(r => r.date !== today);
+    fs.writeFileSync(F_SIG, keep.map(r => JSON.stringify(r)).join('\n') + (keep.length ? '\n' : ''), 'utf8');
+  }
   appendJsonl(F_SIG, row);
   const picks = row.picks;
 
