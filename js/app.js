@@ -1818,7 +1818,7 @@ function trackFeedEvents(today) {
     evs.push({ type: 'alert', alertType: a.type || 'open', person: null,
       tsKey: ts.slice(0, 10).replace(/-/g, '') + ' ' + (hhmmOf(ts) || '00:00'),
       ymd: ymd, hhmm: hhmmOf(ts), code: String(a.code), name: a.name || a.code,
-      price: a.price, limitUp: a.limitUp, lbc: a.lbc });
+      price: a.price, limitUp: a.limitUp, lbc: a.lbc, afterCutoff: !!a.afterCutoff, reason: a.reason || '' });
   });
 
   evs.forEach(e => { if (!e.tsKey) e.tsKey = (e.ymd || '19700101') + ' ' + (e.hhmm || '00:00'); });
@@ -1862,12 +1862,16 @@ function renderTrackPanel() {
       const pxTxt = e.price == null ? '—' : Number(e.price).toFixed(2);
       const luTxt = e.limitUp == null ? '—' : Number(e.limitUp).toFixed(2);
       const lbcTxt = Number(e.lbc) >= 2 ? ' · ' + Number(e.lbc) + ' 连板' : '';
-      return `<div class="feed-row alert">
+      const actTxt = (e.afterCutoff ? '午后' : '') + (isOpen ? '开板' : '回封');
+      const metaTxt = e.afterCutoff
+        ? '10:30 后观察 · 实盘未参与，仅留样本'
+        : '现价 ' + pxTxt + ' · 涨停 ' + luTxt + lbcTxt + ' · 开板后回封即按本人买点成交';
+      return `<div class="feed-row alert${e.afterCutoff ? ' late' : ''}">
         <span class="feed-time">${stratEsc(timeTxt)}</span>
         <span class="feed-person">盯盘</span>
-        <span class="feed-act alert">${isOpen ? '开板' : '回封'}</span>
+        <span class="feed-act alert">${actTxt}</span>
         <span class="feed-stock">${name} <em>${code}</em></span>
-        <span class="feed-meta">现价 ${pxTxt} · 涨停 ${luTxt}${lbcTxt} · 开板后回封即按本人买点成交</span>
+        <span class="feed-meta">${stratEsc(metaTxt)}</span>
       </div>`;
     }
     if (e.type === 'buyable') {

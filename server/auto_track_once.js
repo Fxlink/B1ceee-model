@@ -209,6 +209,14 @@ function hms(d) {
   return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
 }
 
+/** 'HH:MM:SS' → HHMM 数字（与 CUTOFF_HM / todayHm 同口径）；解析不出返回 null */
+function hmOf(t) {
+  if (!t) return null;
+  const p = String(t).split(':').map(Number);
+  if (p.length < 2 || !isFinite(p[0])) return null;
+  return p[0] * 100 + p[1];
+}
+
 /** 把结论写回「买入那天的账本文件」，让历史页与资金账本对得上 */
 function closeRecordInFile(pos, res) {
   if (!pos || !pos.sourceDate) return;
@@ -1089,17 +1097,29 @@ async function main() {
       }
     } else if (kind === 'lxs' && plan.lxsMode === 'refill') {
       // 龙行刺买三·回封：用 1 分钟 K 判「封 → 开 → 再封」，成交价＝涨停价，成交时刻＝回封那一分钟
-      if (todayHm <= CUTOFF_HM) {
-        const bars = await minuteBars(c.code, date);
-        const hit = POLICY.refillHit(bars, plan.limitUp, '1030');
-        if (hit && Number(hit.t) <= todayHm) {
+      const bars = await minuteBars(c.code, date);
+      // 午后分支放宽 cutoff 到全天，只为攒「午后回封」观察样本；10:30 后不买入
+      const hit = POLICY.refillHit(bars, plan.limitUp, todayHm <= CUTOFF_HM ? '1030' : '1500');
+      if (hit && Number(hit.t) <= todayHm) {
+        if (todayHm <= CUTOFF_HM) {
           trig = { px: hit.px, at: hit.t, filled: true, firstSeal: hit.firstSeal };
+        } else {
+          pushLateObservation(store, r, plan, {
+            at: String(hit.t).slice(0, 2) + ':' + String(hit.t).slice(2, 4),
+            price: hit.px, limitUp: plan.limitUp, reason: '龙行刺买三·回封（午后观察）'
+          });
         }
       }
     } else if (c.openBreak && kind === 'zhuangzhu') {
       // 庄主开板回封：必须「开过板 + 现在回到涨停价」才算成立，首封不买
-      if (todayHm >= 930 && todayHm <= CUTOFF_HM && pxNow && atLimitUp(pxNow, plan.limitUp)) {
-        trig = { px: plan.limitUp, filled: true };
+      if (pxNow && atLimitUp(pxNow, plan.limitUp)) {
+        if (todayHm >= 930 && todayHm <= CUTOFF_HM) {
+          trig = { px: plan.limitUp, filled: true };
+        } else if (todayHm > CUTOFF_HM) {
+          pushLateObservation(store, r, plan, {
+            at: hms(nowD), price: plan.limitUp, limitUp: plan.limitUp, reason: '庄主弱转强·回封（午后观察）'
+          });
+        }
       }
     } else if (kind === 'zqnvwang') {
       // 周期女王教材核心是「回踩低吸」：先冲高、再被风雨杀下来、落回买点区间才买。
@@ -1435,6 +1455,10 @@ function applyOpenAlerts(store, items, quotes, date, hmsText, nowIso) {
   const out = items || [];
   const q = quotes || {};
   const at = String(hmsText || '').slice(0, 8);
+  // 10:30 后产生的开板/回封：照常入账本留样本（攒午后回封胜率），但标记 afterCutoff，
+  // APK 端读到即静默、不弹通知；页面照常展示并标注「午后观察·实盘未参与」。
+  const hm = hmOf(at);
+  const afterCutoff = hm != null && hm > CUTOFF_HM;
   let added = 0;
   const push = (type, a, px, lu) => {
     store.alerts.push({
@@ -1443,6 +1467,8 @@ function applyOpenAlerts(store, items, quotes, date, hmsText, nowIso) {
       at: at, ts: date + ' ' + at,
       price: round2(px), limitUp: round2(lu),
       lbc: a.lbc == null ? null : Number(a.lbc),
+      afterCutoff: afterCutoff,
+      reason: afterCutoff ? '10:30 后午后观察，实盘未参与，仅留样本' : '',
       created: nowIso || new Date().toISOString()
     });
     added++;
@@ -1462,6 +1488,32 @@ function applyOpenAlerts(store, items, quotes, date, hmsText, nowIso) {
   return added;
 }
 
+/**
+ * 10:30 后的回封/开板观察样本（v2.3.34）
+ * 口径：10:30 后不开新仓，这些票不买入；但盘口一旦回封/开板，照样记一条进账本留档，
+ * 供后续统计「午后回封板次日胜率」。APK 端读到 afterCutoff=true 直接静默，不弹通知；
+ * 页面照常展示并标注「午后观察·实盘未参与」。同票同事件一天只记一条。
+ */
+function pushLateObservation(store, r, plan, info) {
+  if (!store || !r || !r.code) return 0;
+  if (!Array.isArray(store.alerts)) store.alerts = [];
+  const type = (info && info.type) || 'reseal';
+  const id = String(r.date) + '|late-' + type + '|' + r.code;
+  if (store.alerts.some(z => z && z.id === id)) return 0;
+  const at = (info && info.at) || '';
+  store.alerts.push({
+    id: id, type: type, strategy: r.strategy, code: String(r.code), name: r.name || String(r.code),
+    teach: r.teach || null, at: at, ts: r.date + ' ' + at,
+    price: info && info.price != null ? round2(info.price) : null,
+    limitUp: info && info.limitUp != null ? round2(info.limitUp) : null,
+    lbc: plan && plan.lbc != null ? Number(plan.lbc) : null,
+    afterCutoff: true,
+    reason: '10:30 后午后观察，实盘未参与，仅留样本' + ((info && info.reason) ? '：' + info.reason : ''),
+    created: new Date().toISOString()
+  });
+  return 1;
+}
+
 if (require.main === module) {
   if (process.argv.includes('--settle-only')) {
     settleOnly().catch(e => { console.error('settle-only failed: ' + e.message); process.exitCode = 1; });
@@ -1470,4 +1522,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { settleLedger, settleOnly, ensureClosePrices, overduePairs, applyOpenAlerts, pushBuyable, planFor, pullbackOk, inPlanRange, buildXiaobingUnion, XB_UNION, TEACH_LABEL };
+module.exports = { settleLedger, settleOnly, ensureClosePrices, overduePairs, applyOpenAlerts, pushBuyable, pushLateObservation, planFor, pullbackOk, inPlanRange, buildXiaobingUnion, XB_UNION, TEACH_LABEL };

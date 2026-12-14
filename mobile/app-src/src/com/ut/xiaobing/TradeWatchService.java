@@ -220,6 +220,8 @@ public class TradeWatchService extends Service {
     private void notifyAlert(JSONObject a) {
         String type = a.optString("type", "open");
         if ("buyable".equals(type)) return;
+        // 10:30 后的午后开板/回封：只留服务端账本与页面复盘，手机不弹通知（v2.3.34）
+        if (a.optBoolean("afterCutoff", false)) return;
         String name = a.optString("name", "-");
         String code = a.optString("code", "");
         String t = a.optString("at", "");
