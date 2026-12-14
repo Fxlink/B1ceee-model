@@ -101,5 +101,26 @@ t('缺 store / 缺 code 时安全返回，不抛错', () => {
   assert.strictEqual(pushBuyable({}, { date: '20261214' }, {}), 0);
 });
 
+console.log('— 5. 单点计划必须带容忍带（v2.3.26 实测修复）—');
+t('庄主单点买点 9.87 → 区间 9.82~9.97，不再只有一分钱', () => {
+  const c = {
+    strategy: 'zhuangzhu', code: '002045', name: '国光电器', aucPrice: 9.87,
+    planBuy: { from: 9.87, to: 9.87, basis: '9:30 开盘价买入' }
+  };
+  const q = { preClose: 9.55, price: 9.87, open: 9.87 };
+  const pool = [{ code: '002045', name: '国光电器', price: 9.87, preClose: 9.55 }];
+  const p = planFor(c, q, pool, ENTRY);
+  assert.strictEqual(p.skip, false);
+  assert.strictEqual(p.planLow, 9.82);   // 9.87 × 0.995
+  assert.strictEqual(p.planHigh, 9.97);  // 9.87 × 1.01
+  assert.ok(/容忍带/.test(p.planNote));
+});
+t('回封买点不套容忍带：仍然只能是涨停价', () => {
+  const p = planFor(mkOneWord('lxs', { openBreak: true }), QUOTE, POOL, ENTRY);
+  assert.strictEqual(p.planLow, 10.05);
+  assert.strictEqual(p.planHigh, 10.05);
+  assert.ok(!/容忍带/.test(p.planNote));
+});
+
 console.log('\n通过 ' + pass + ' / ' + (pass + fail));
 process.exit(fail ? 1 : 0);

@@ -4135,6 +4135,27 @@ function fmtAmt(v) {
   return n.toFixed(0) + ' 元';
 }
 
+/**
+ * 竞价卡片上的「为什么买」：同一只票被哪几套教材看上都写出来（最多两条，避免堆字）
+ * 数据取自自动追踪当日记录，口径文案与推送/追踪页共用 js/buy-why.js
+ */
+function auctionWhyBlocks(code) {
+  if (!window.BUY_WHY || !window.AUTO || !AUTO.rows) return '';
+  const hits = AUTO.rows.filter(r => r && String(r.code) === String(code) && r.strategy)
+    .slice(0, 2);
+  if (!hits.length) return '';
+  return hits.map(r => {
+    const w = BUY_WHY.whyFor(r);
+    const board = (w.whyBoard && r.strategy !== 'zqnvwang' && r.strategy !== 'xiaobing')
+      ? `<span class="ac-why-line"><i>为什么敢追板</i>${esc(w.whyBoard)}</span>` : '';
+    return `<div class="ac-why-item">
+      <b>${esc(w.label)}</b>
+      <span class="ac-why-line"><i>为什么买</i>${esc(w.why)}</span>
+      ${board}
+    </div>`;
+  }).join('');
+}
+
 function auctionCard(c) {
   const p = c.plan;
   const gradeCls = 'ag-' + c.grade;
@@ -4209,6 +4230,7 @@ function auctionCard(c) {
       </div>
     </div>
     ${plainBlock}
+    ${(() => { const b = auctionWhyBlocks(c.code); return b ? `<div class="ac-why"><div class="ac-why-head">这套口径为什么买</div>${b}</div>` : ''; })()}
     <details class="ac-more">
       <summary>看详细数据与依据（${c.reasons.length + c.risks.length} 条信号）</summary>
       <div class="ac-metrics">

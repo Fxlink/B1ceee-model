@@ -14,7 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const vm = require('vm');
-const { whyFor } = require('./buy_why.js');
+const { whyFor } = require('../js/buy-why.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const BASE = process.env.XB_API || 'http://127.0.0.1:8765';
@@ -526,6 +526,23 @@ function planFor(c, x, pool, entry) {
 
   if (out.planLow == null) out.planLow = auc;
   if (out.planHigh == null) out.planHigh = out.planLow;
+
+  // v2.3.26 修复「单点计划永远触发不了」：
+  // 庄主/女王的 planBuy 常常给一个价（from==to），快照是每 10 秒一取，
+  // 价格几乎不可能正好等于那一分钱 —— 结果一整天 0 成交（2026-12-14 实测：
+  // 002045 开在 9.87 也是计划价，但第一次快照已是 9.9，全天 skipped）。
+  // 按项目已锁定的成交口径给单点计划套一个非对称容忍带：-0.5% ~ +1%。
+  // 回封买点（allowAtLimit，以涨停价成交）不套，避免把"回封"放宽成"贴板就买"。
+  if (!out.allowAtLimit && out.planLow != null && out.planHigh != null &&
+      Math.abs(Number(out.planHigh) - Number(out.planLow)) < 1e-9) {
+    const p0 = Number(out.planLow);
+    if (p0 > 0) {
+      out.planLow = round2(p0 * 0.995);
+      out.planHigh = round2(p0 * 1.01);
+      out.planWindow = out.planWindow || '09:30–10:30';
+      if (!/容忍带/.test(out.planNote || '')) out.planNote = (out.planNote || '') + '（单点计划按 -0.5%~+1% 容忍带执行）';
+    }
+  }
 
   // 计划价本身碰到涨停：单点计划直接废弃；区间计划把上沿压到涨停价下一分钱
   // 例外：回封买点（allowAtLimit）本来就以涨停价成交，不做这条拦截
