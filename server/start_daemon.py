@@ -172,17 +172,6 @@ def _read_collector_pid():
         return None
 
 
-def _read_watchdog_pid():
-    p = os.path.join(ROOT, 'server', '_watchdog.pid')
-    try:
-        if not os.path.exists(p):
-            return None
-        v = open(p, encoding='utf-8').read().strip()
-        return int(v) if v else None
-    except Exception:
-        return None
-
-
 def _pid_alive(pid):
     if not pid:
         return False
@@ -214,18 +203,6 @@ def stop_all():
             time.sleep(1)
     # 3) 兜底：扫残留的 node.exe（本项目专用，避免误杀其它 node）
     _kill_stale_collector()
-    # 4) 关旧看门狗（它只补缺，但重启时先清掉，避免旧逻辑继续触发）
-    wpid = _read_watchdog_pid()
-    if wpid and _pid_alive(wpid):
-        killed = kill_pids([wpid])
-        if killed:
-            print('已关闭旧看门狗（PID %s）' % wpid)
-    wp = os.path.join(ROOT, 'server', '_watchdog.pid')
-    try:
-        if os.path.exists(wp):
-            os.remove(wp)
-    except Exception:
-        pass
     # 清掉采集器状态文件，避免下次误判
     st_path = os.path.join(ROOT, 'data', 'live', 'status.json')
     try:
