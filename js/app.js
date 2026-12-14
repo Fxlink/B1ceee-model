@@ -555,6 +555,19 @@ function bindEvents() {
     loadDragonPool();
     showToast('正在刷新涨停池…');
   });
+  // ---- 窄屏抽屉导航（v2.3.19） ----
+  function closeMobileNav() {
+    document.body.classList.remove('mobile-nav-open');
+    const scrim = document.getElementById('navScrim');
+    if (scrim) scrim.hidden = true;
+  }
+  document.getElementById('navToggle')?.addEventListener('click', () => {
+    const open = document.body.classList.toggle('mobile-nav-open');
+    const scrim = document.getElementById('navScrim');
+    if (scrim) scrim.hidden = !open;
+  });
+  document.getElementById('navScrim')?.addEventListener('click', closeMobileNav);
+
   document.querySelectorAll('.nav-item').forEach(el => {
     el.addEventListener('click', () => {
       state.activeView = el.dataset.view;
@@ -563,6 +576,7 @@ function bindEvents() {
       // 从「更多功能」进去就自动收起抽屉，界面保持干净
       const more = el.closest('.nav-more');
       if (more) more.open = false;
+      closeMobileNav();
       render();
       // 尾盘扫板是实时数据，进页面就拉一次，别让人看空白
       if (state.activeView === 'tailboard' && !state.tail.data) loadTailboard();
@@ -1848,15 +1862,15 @@ function personHoldBox(k) {
     const buyT = (String(p.buyTs || '').match(/(\d{2}:\d{2})/) || [])[1] || '';
     const buyTxt = (String(p.buyDate || '').length === 8 ? ymdToMmdd(p.buyDate) : '') + (buyT ? ' ' + buyT : '');
     return `<tr${isNew ? ' class="tp-new-row"' : ''}>
-      <td><b>${stratEsc(p.name)}</b> <em>${stratEsc(p.code)}</em>${isNew ? '<span class="tp-new">今日</span>' : ''}</td>
-      <td>${stratEsc(buyTxt || '—')}</td>
-      <td>${cost == null ? '—' : cost.toFixed(2)}</td>
-      <td>${p.qty == null ? '—' : Number(p.qty)}</td>
-      <td>${price == null ? '—' : price.toFixed(2)}</td>
-      <td class="${pnl == null ? '' : (pnl > 0 ? 'up' : 'dn')}">${pnl == null ? '—' : (pnl > 0 ? '+' : '') + pnl.toFixed(1) + '%'}</td>
-      <td>${p.planStop == null ? '—' : Number(p.planStop).toFixed(2)}</td>
-      <td>${stratEsc(ymdToMmdd(p.sellDate))}</td>
-      <td class="track-adv ${ad.tone}">${stratEsc(ad.text)}</td>
+      <td data-label="名称"><b>${stratEsc(p.name)}</b> <em>${stratEsc(p.code)}</em>${isNew ? '<span class="tp-new">今日</span>' : ''}</td>
+      <td data-label="买入">${stratEsc(buyTxt || '—')}</td>
+      <td data-label="成本">${cost == null ? '—' : cost.toFixed(2)}</td>
+      <td data-label="股数">${p.qty == null ? '—' : Number(p.qty)}</td>
+      <td data-label="现价">${price == null ? '—' : price.toFixed(2)}</td>
+      <td data-label="浮动" class="${pnl == null ? '' : (pnl > 0 ? 'up' : 'dn')}">${pnl == null ? '—' : (pnl > 0 ? '+' : '') + pnl.toFixed(1) + '%'}</td>
+      <td data-label="止损">${p.planStop == null ? '—' : Number(p.planStop).toFixed(2)}</td>
+      <td data-label="卖出日">${stratEsc(ymdToMmdd(p.sellDate))}</td>
+      <td data-label="处置建议" class="track-adv ${ad.tone}">${stratEsc(ad.text)}</td>
     </tr>`;
   }).join('');
   const histBox = hist.length ? `<details class="track-hist"><summary>${STRAT_NAME[k] || k} 最近结算（${hist.length} 笔）</summary>
@@ -1874,9 +1888,11 @@ function personHoldBox(k) {
     </table></details>` : '';
   return `<div class="tp-card">
     <div class="tp-head"><b>${STRAT_NAME[k] || k} · 手里的票</b><span class="tp-buy">${TRACK_BUYPOINT[k] || ''}</span>
-      <span class="tp-num">在手 <b>${poss.length}</b></span>
-      <span class="tp-num">现金 <b>${yuan(a.cash)}</b></span>
-      <span class="tp-num">总资产 <b>${yuan(a.equity)}</b></span>
+      <div class="tp-stats">
+        <span class="tp-num">在手 <b>${poss.length}</b></span>
+        <span class="tp-num">现金 <b>${yuan(a.cash)}</b></span>
+        <span class="tp-num">总资产 <b>${yuan(a.equity)}</b></span>
+      </div>
     </div>
     ${poss.length ? `<table class="track-table tp-table">
       <thead><tr><th>名称</th><th>买入</th><th>成本</th><th>股数</th><th>现价</th><th>浮动</th><th>止损</th><th>卖出日</th><th>处置建议</th></tr></thead>
@@ -4070,6 +4086,8 @@ function auctionCard(c) {
       ? `<span class="a-tag" title="${esc(lxs.funnel.text)}">漏斗提示 ${lxs.funnel.hit.length}</span>` : '',
   ].join('') : '';
 
+  const oneWordBadge = c.oneWord ? '<span class="a-tag warn">⛔ 一字/封板·实盘不买</span>' : '';
+
   // 大白话在前：先说能不能买、挂多少钱、买多少，专业指标收进折叠区
   const plainBlock = pl ? `
     <div class="pi-card can-${pl.can}">
@@ -4087,7 +4105,7 @@ function auctionCard(c) {
   <div class="auction-card ${gradeCls}">
     <div class="ac-head">
       <div>
-        <h4>${c.name} <span class="code">${c.code} · ${c.sector || '未分类'}${sectorBadge}</span>${expBadge}${lxsBadges}</h4>
+        <h4>${c.name} <span class="code">${c.code} · ${c.sector || '未分类'}${sectorBadge}${oneWordBadge}</span>${expBadge}${lxsBadges}</h4>
         <div class="ac-price">
           竞价 <b class="${gapCls}">${c.aucPrice}</b>
           <span class="${gapCls}">${c.gap >= 0 ? '+' : ''}${c.gap.toFixed(2)}%</span>
@@ -4143,12 +4161,14 @@ function auctionWatchRow(c) {
   const upTxt = lbc >= 1
     ? '今天封住 → 明天 ' + (lbc + 1) + ' 板，才够格进 ①'
     : '今天封板 → 明天才算连板候选';
+  const owBadge = c.oneWord ? '<span class="aw-tag" style="color:#c0392b">⛔ 一字/封板·实盘不买</span>' : '';
   return `<div class="aw-item">
     <div class="aw-row">
       <span class="aw-name"><b>${esc(c.name)}</b><span class="code">${c.code}</span></span>
       <span class="aw-px ${gapCls}">${c.aucPrice} <small>${c.gap >= 0 ? '+' : ''}${c.gap.toFixed(2)}%</small></span>
       <span class="aw-score">${c.score} 分</span>
       <span class="aw-tag">A 级</span>
+      ${owBadge}
       <span class="aw-why">${esc(why)}</span>
       <span class="aw-tag">只看不做</span>
     </div>
@@ -5559,7 +5579,7 @@ function renderFourAccounts() {
     </div>` : '';
 
   const holdings = rows.length ? `
-    <table class="track-table">
+    <table class="track-table tp-table">
       <thead><tr><th>名称</th><th>确认买入</th><th>成本</th><th>股数</th><th>现价</th><th>浮动</th><th>止损</th><th>计划卖</th><th>处置建议</th></tr></thead>
       <tbody>${rows.map(r => {
         const q = quotes[r.code] || {};
@@ -5568,15 +5588,15 @@ function renderFourAccounts() {
         const ad = trackAdvise(Object.assign({}, r, { planSellDay: r.sellDate }), price);
         const sellDay = r.sellDate ? String(r.sellDate).slice(4, 6) + '-' + String(r.sellDate).slice(6, 8) : null;
         return `<tr>
-          <td><b>${stratEsc(r.name)}</b> <em>${stratEsc(r.code)}</em></td>
-          <td><b>${stratEsc(r.buyTs || '—')}</b></td>
-          <td>${r.buyPrice == null ? '—' : Number(r.buyPrice).toFixed(2)}</td>
-          <td>${r.qty || '—'}</td>
-          <td>${price == null ? '—' : price.toFixed(2)}</td>
-          <td class="${pnl == null ? '' : (pnl > 0 ? 'up' : 'dn')}">${pnl == null ? '—' : (pnl > 0 ? '+' : '') + pnl.toFixed(1) + '%'}</td>
-          <td>${r.planStop == null ? '—' : Number(r.planStop).toFixed(2)}</td>
-          <td>${sellDay || '—'}</td>
-          <td class="track-adv ${ad.tone}">${stratEsc(ad.text)}</td>
+          <td data-label="名称"><b>${stratEsc(r.name)}</b> <em>${stratEsc(r.code)}</em></td>
+          <td data-label="确认买入"><b>${stratEsc(r.buyTs || '—')}</b></td>
+          <td data-label="成本">${r.buyPrice == null ? '—' : Number(r.buyPrice).toFixed(2)}</td>
+          <td data-label="股数">${r.qty || '—'}</td>
+          <td data-label="现价">${price == null ? '—' : price.toFixed(2)}</td>
+          <td data-label="浮动" class="${pnl == null ? '' : (pnl > 0 ? 'up' : 'dn')}">${pnl == null ? '—' : (pnl > 0 ? '+' : '') + pnl.toFixed(1) + '%'}</td>
+          <td data-label="止损">${r.planStop == null ? '—' : Number(r.planStop).toFixed(2)}</td>
+          <td data-label="计划卖">${sellDay || '—'}</td>
+          <td data-label="处置建议" class="track-adv ${ad.tone}">${stratEsc(ad.text)}</td>
         </tr>`;
       }).join('')}</tbody>
     </table>` : '<div class="track-empty">这套战法现在空仓（没有持仓）。</div>';
