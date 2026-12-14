@@ -3,14 +3,27 @@
  * 口径：现价 < 涨停价 - 0.005 判开板；回到涨停价判回封；同票同事件一天只记一条。
  */
 const assert = require('assert');
-const { applyOpenAlerts, pushLateObservation } = require('./auto_track_once.js');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { applyOpenAlerts, pushLateObservation, normalizeAlerts, backfillLateSamples } = require('./auto_track_once.js');
 
 const DATE = '20261214';
 const NOW = '2026-12-14T02:35:00.000Z';
 let pass = 0, fail = 0;
+const pending = [];
 function t(name, fn) {
-  try { fn(); pass++; console.log('  ✓ ' + name); }
-  catch (e) { fail++; console.log('  ✗ ' + name + ' → ' + e.message); }
+  const run = () => {
+    try {
+      const r = fn();
+      if (r && typeof r.then === 'function') {
+        return r.then(() => { pass++; console.log('  ✓ ' + name); })
+          .catch(e => { fail++; console.log('  ✗ ' + name + ' → ' + e.message); });
+      }
+      pass++; console.log('  ✓ ' + name);
+    } catch (e) { fail++; console.log('  ✗ ' + name + ' → ' + e.message); }
+  };
+  pending.push(Promise.resolve().then(run));
 }
 const item = (code, name, limitUp, lbc, oneWord) => ({ code, name, limitUp, lbc, oneWord: oneWord !== false });
 const mk = () => ({ date: DATE, updatedAt: null, records: [], alerts: [] });
@@ -152,5 +165,91 @@ t('午后观察辅助写入并去重', () => {
   assert.ok(a.id.includes('late-reseal'));
 });
 
-console.log('\n  开板提醒 ' + pass + '/' + (pass + fail) + ' 通过');
-if (fail) process.exitCode = 1;
+// 15. 历史午后记录补 afterCutoff 标记与样本元信息（旧账本兼容）
+t('旧午后记录补标记与样本字段', () => {
+  const alerts = [{ date: DATE, at: '14:06:50', price: 11.73, limitUp: 13.13, code: '600571', name: '信雅达', type: 'open' }];
+  const out = normalizeAlerts(alerts);
+  const z = out[0];
+  assert.strictEqual(z.afterCutoff, true);
+  assert.strictEqual(z.sampleDate, DATE);
+  assert.strictEqual(z.samplePrice, 11.73);
+  assert.strictEqual(z.sampleLimitUp, 13.13);
+  assert.strictEqual(z.nextStatus, 'pending');
+  assert.ok(z.nextDate && /^\d{8}$/.test(z.nextDate));
+});
+
+// 16. 早盘事件不补午后样本字段
+t('早盘记录不补样本字段', () => {
+  const out = normalizeAlerts([{ date: DATE, at: '09:52:11', price: 9.8, limitUp: 10.05, code: '000721' }]);
+  assert.strictEqual(out[0].afterCutoff, false);
+  assert.strictEqual(out[0].samplePrice, undefined);
+});
+
+// 17. 归一化幂等：已 closed 的回填结果不被覆盖
+t('归一化不覆盖已回填结果', () => {
+  const z = { date: DATE, at: '14:10:00', price: 10.0, limitUp: 11.0, code: '000721', afterCutoff: true,
+    nextStatus: 'closed', nextClose: 11.5, nextPnlPct: 5.0 };
+  const out = normalizeAlerts([z]);
+  assert.strictEqual(out[0].nextStatus, 'closed');
+  assert.strictEqual(out[0].nextClose, 11.5);
+  assert.strictEqual(out[0].nextPnlPct, 5.0);
+});
+
+// 18. backfill：次日已到的午后样本回填次日收盘与胜率
+t('回填午后样本次日表现', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xb-late-'));
+  const doc = { date: '20261211', alerts: [
+    { date: '20261211', at: '14:21:06', code: '000721', name: '西安饮食', type: 'reseal',
+      price: 10.05, limitUp: 10.05, afterCutoff: true, sampleDate: '20261211', samplePrice: 10.05,
+      sampleLimitUp: 10.05, nextDate: '20261214', nextStatus: 'pending' }
+  ]};
+  fs.writeFileSync(path.join(dir, '20261211.json'), JSON.stringify(doc));
+  const fetchRows = async () => ({ '20261214': { open: 10.2, close: 10.55 } });
+  const n = await backfillLateSamples('20261214', { dir, fetchRows });
+  assert.strictEqual(n, 1);
+  const back = JSON.parse(fs.readFileSync(path.join(dir, '20261211.json'), 'utf8'));
+  const z = back.alerts[0];
+  assert.strictEqual(z.nextStatus, 'closed');
+  assert.strictEqual(z.nextClose, 10.55);
+  assert.strictEqual(z.nextOpen, 10.2);
+  assert.ok(Math.abs(z.nextPnlPct - 4.98) < 0.02, 'nextPnlPct=' + z.nextPnlPct);
+});
+
+// 19. 次日未到：保持 pending，不取行情
+t('次日未到保持 pending 不取行情', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xb-late-'));
+  const doc = { date: '20261214', alerts: [
+    { date: '20261214', at: '14:21:06', code: '000721', price: 10.05, limitUp: 10.05,
+      afterCutoff: true, sampleDate: '20261214', samplePrice: 10.05, sampleLimitUp: 10.05,
+      nextDate: '20261215', nextStatus: 'pending' }
+  ]};
+  fs.writeFileSync(path.join(dir, '20261214.json'), JSON.stringify(doc));
+  let called = false;
+  const fetchRows = async () => { called = true; return {}; };
+  const n = await backfillLateSamples('20261214', { dir, fetchRows });
+  assert.strictEqual(n, 0);
+  assert.strictEqual(called, false);
+  const back = JSON.parse(fs.readFileSync(path.join(dir, '20261214.json'), 'utf8'));
+  assert.strictEqual(back.alerts[0].nextStatus, 'pending');
+});
+
+// 20. 次日价取不到：标 missing，下次允许重试
+t('取不到次日价标 missing 可重试', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xb-late-'));
+  const doc = { date: '20261211', alerts: [
+    { date: '20261211', at: '14:21:06', code: '000721', price: 10.05, limitUp: 10.05,
+      afterCutoff: true, sampleDate: '20261211', samplePrice: 10.05, sampleLimitUp: 10.05,
+      nextDate: '20261214', nextStatus: 'pending' }
+  ]};
+  fs.writeFileSync(path.join(dir, '20261211.json'), JSON.stringify(doc));
+  const fetchRows = async () => ({});
+  const n = await backfillLateSamples('20261214', { dir, fetchRows });
+  assert.strictEqual(n, 0);
+  const back = JSON.parse(fs.readFileSync(path.join(dir, '20261211.json'), 'utf8'));
+  assert.strictEqual(back.alerts[0].nextStatus, 'missing');
+});
+
+Promise.all(pending).then(() => {
+  console.log('\n  开板提醒 ' + pass + '/' + (pass + fail) + ' 通过');
+  if (fail) process.exitCode = 1;
+});

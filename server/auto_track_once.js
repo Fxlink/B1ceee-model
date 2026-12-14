@@ -217,6 +217,44 @@ function hmOf(t) {
   return p[0] * 100 + p[1];
 }
 
+/** 取一条 alert 的日期（YYYYMMDD）；缺省从 ts 前 8 位兜底 */
+function alertDate(z) {
+  if (z && z.date && /^\d{8}$/.test(String(z.date))) return String(z.date);
+  if (z && z.ts) { const m = String(z.ts).match(/(\d{8})/); if (m) return m[1]; }
+  return null;
+}
+
+/** 判定 alert 时刻是否在 10:30 之后（优先 at，其次 ts 里的 HH:MM:SS） */
+function alertAfterCutoff(z) {
+  const hm = hmOf(z.at) != null ? hmOf(z.at) : hmOf(String(z.ts || '').slice(9, 17));
+  return hm != null && hm > CUTOFF_HM;
+}
+
+/**
+ * 归一化午后观察样本（v2.3.35）：给历史旧记录补 afterCutoff 标记与样本元信息。
+ * 幂等：已有回填结果不覆盖；早盘事件（afterCutoff=false）不补样本字段。
+ * 样本口径：假设次日收盘卖出，与实盘 T+1「D2 收盘卖」一致，供早盘/午后胜率对照。
+ */
+function normalizeAlert(z) {
+  if (!z || typeof z !== 'object') return z;
+  const d = alertDate(z);
+  if (z.afterCutoff == null) z.afterCutoff = alertAfterCutoff(z);
+  if (!z.afterCutoff) return z;
+  if (!d) return z;
+  if (z.sampleDate == null) z.sampleDate = d;
+  if (z.samplePrice == null) z.samplePrice = z.price != null ? Number(z.price) : null;
+  if (z.sampleLimitUp == null) z.sampleLimitUp = z.limitUp != null ? Number(z.limitUp) : null;
+  if (z.nextDate == null) z.nextDate = nextTradeDay(d);
+  if (z.nextStatus == null) z.nextStatus = 'pending';
+  if (!z.reason) z.reason = '10:30 后午后观察，实盘未参与，仅留样本';
+  return z;
+}
+
+function normalizeAlerts(alerts) {
+  if (!Array.isArray(alerts)) return [];
+  return alerts.map(normalizeAlert);
+}
+
 /** 把结论写回「买入那天的账本文件」，让历史页与资金账本对得上 */
 function closeRecordInFile(pos, res) {
   if (!pos || !pos.sourceDate) return;
@@ -252,7 +290,7 @@ function overduePairs(led, date) {
   return Array.from(set);
 }
 
-/** 缺哪个就补哪个：缓存 → 本地服务 /api/kline（通达信日线，服务器必有）→ psql 直查 daily_bars；
+/** 缺哪个就补哪个：缓存 → 本地服务 /api/kline（腾讯/东财网络前复权日K）→ psql 直查 daily_bars；
  *  都拿不到就原样返回，绝不编价格、绝不拿今天的现价顶替 */
 async function ensureClosePrices(pairs) {
   const want = (pairs || []).slice();
@@ -276,7 +314,7 @@ async function ensureClosePrices(pairs) {
   return have;
 }
 
-/** 用本地服务 /api/kline 取日线收盘价（数据来自通达信本地日线，不依赖外网） */
+/** 用本地服务 /api/kline 取日线收盘价（腾讯/东财网络前复权日K，不依赖通达信本地客户端） */
 async function readCloseViaKline(keys) {
   const out = {};
   const byCode = {};
@@ -857,6 +895,8 @@ async function main() {
   let store = { date: date, updatedAt: null, records: [] };
   try { store = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { }
   if (!Array.isArray(store.records)) store.records = [];
+  if (!Array.isArray(store.alerts)) store.alerts = [];
+  normalizeAlerts(store.alerts);
   const byId = {};
   store.records.forEach(r => { byId[r.id] = r; });
 
@@ -1366,6 +1406,11 @@ async function main() {
   store.updatedAt = new Date().toISOString();
   fs.writeFileSync(file, JSON.stringify(store, null, 1), 'utf8');
   LED.save(ROOT, led);
+  // 回填午后观察样本次日表现（幂等；取不到次日价标 missing 下次重试，不编价）
+  try {
+    const nLate = await backfillLateSamples(date);
+    if (nLate) console.log('  午后样本回填次日表现 ' + nLate + ' 笔');
+  } catch (e) { console.error('午后样本回填失败：' + e.message); }
   console.log('auto-track ' + date + ' records=' + store.records.length + ' active=' + store.records.filter(r => r.status !== 'closed').length);
 }
 
@@ -1514,6 +1559,73 @@ function pushLateObservation(store, r, plan, info) {
   return 1;
 }
 
+/** 拉一只票的日K，返回 {YYYYMMDD: {open, close}}（前复权，本地通达信/腾讯日K） */
+async function klineNextRows(code) {
+  const out = {};
+  try {
+    const j = await getJSON('/api/kline?code=' + code + '&n=120', 30000);
+    const rows = (j && j.data) || [];
+    rows.forEach(r => {
+      const d = String(r.date || '').replace(/-/g, '');
+      out[d] = { open: Number(r.open), close: Number(r.close) };
+    });
+  } catch (e) { /* 单只取不到不影响其它样本 */ }
+  return out;
+}
+
+/**
+ * 回填午后观察样本次日表现（v2.3.35）。
+ * 遍历每日账本里的 afterCutoff 样本：次日交易日已到且尚未 closed 时，取次日 open/close，
+ * 按「次日收盘相对触发价」算样本胜率（同时记相对涨停价溢价）；取不到次日价标 missing，下次重试，不编价。
+ * 幂等：已 closed 的不重复算。返回本次新回填（closed）条数。
+ */
+async function backfillLateSamples(date, opts) {
+  const dir = (opts && opts.dir) || DIR;
+  if (!fs.existsSync(dir)) return 0;
+  const fetchRows = (opts && opts.fetchRows) || klineNextRows;
+  let filled = 0;
+  let files = [];
+  try { files = fs.readdirSync(dir).filter(f => /^\d{8}\.json$/.test(f)); } catch (e) { return 0; }
+  for (const f of files) {
+    const fp = path.join(dir, f);
+    let doc = null;
+    try { doc = JSON.parse(fs.readFileSync(fp, 'utf8')); } catch (e) { continue; }
+    if (!Array.isArray(doc.alerts) || !doc.alerts.length) continue;
+    doc.alerts.forEach(normalizeAlert);
+    const todo = doc.alerts.filter(z => z.afterCutoff && z.nextStatus !== 'closed' &&
+      z.nextDate && String(z.nextDate) <= String(date));
+    if (!todo.length) continue;
+
+    const byCode = {};
+    todo.forEach(z => { (byCode[z.code] = byCode[z.code] || []).push(z); });
+    let changed = false;
+    for (const code of Object.keys(byCode)) {
+      const rows = await fetchRows(code);
+      for (const z of byCode[code]) {
+        const row = rows[z.nextDate];
+        if (!row || !(Number(row.close) > 0)) {
+          if (z.nextStatus !== 'closed') { z.nextStatus = 'missing'; changed = true; }
+          continue;
+        }
+        z.nextOpen = Number(row.open);
+        z.nextClose = Number(row.close);
+        const sp = Number(z.samplePrice);
+        const lu = Number(z.sampleLimitUp);
+        if (sp > 0) z.nextPnlPct = round2((Number(row.close) - sp) / sp * 100);
+        if (lu > 0) z.nextVsLimitPct = round2((Number(row.close) - lu) / lu * 100);
+        z.nextStatus = 'closed';
+        changed = true;
+        filled++;
+      }
+    }
+    if (changed) {
+      doc.updatedAt = new Date().toISOString();
+      fs.writeFileSync(fp, JSON.stringify(doc, null, 1), 'utf8');
+    }
+  }
+  return filled;
+}
+
 if (require.main === module) {
   if (process.argv.includes('--settle-only')) {
     settleOnly().catch(e => { console.error('settle-only failed: ' + e.message); process.exitCode = 1; });
@@ -1522,4 +1634,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { settleLedger, settleOnly, ensureClosePrices, overduePairs, applyOpenAlerts, pushBuyable, pushLateObservation, planFor, pullbackOk, inPlanRange, buildXiaobingUnion, XB_UNION, TEACH_LABEL };
+module.exports = { settleLedger, settleOnly, ensureClosePrices, overduePairs, applyOpenAlerts, pushBuyable, pushLateObservation, planFor, pullbackOk, inPlanRange, buildXiaobingUnion, XB_UNION, TEACH_LABEL, normalizeAlerts, normalizeAlert, backfillLateSamples, klineNextRows };

@@ -2229,6 +2229,8 @@ body.float-mode{font-size:12px;min-width:520px;min-height:420px}
 /* 10:30 后午后观察行（只记账不推送）v2.3.34 */
 .feed-row.alert.late { background: #f7f8fa; border-color: #e6e8ec; }
 .feed-row.alert.late .feed-act.alert { background: #eef0f3; color: #667085; }
+/* 午后样本次日表现回填行（v2.3.35）：占满整行，弱化展示 */
+.feed-meta.late-sample { grid-column: 1 / -1; margin-left: 0; font-size: 11.5px; color: #667085; }
 /* 「可买」信号行（买点成立但未必成交）v2.3.24 */
 .feed-act.buyable { background: #eef4ff; color: #1d4ed8; }
 .feed-row.buyable { background: #f8fbff; border-color: #d7e3f7; }
