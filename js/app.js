@@ -1080,7 +1080,7 @@ function renderTopLine() {
     ? '<span class="topline-item locked"><b>名单锁单</b> ' + esc(String(d.frozenAt || '').slice(11, 16)) + ' 版 · 名单全天不变，现价照常更新</span>'
     : '<span class="topline-item unlocked"><b>名单</b> 竞价快照未锁定</span>';
   host.innerHTML = '<div class="topline">' +
-    '<span class="topline-item"><b>当前口径</b> 主板首板高分（≥82）+ 教材三系门槛</span>' +
+    '<span class="topline-item"><b>当前口径</b> 集大成：庄主 / 周期女王 / 龙行刺三家买点全收</span>' +
     '<span class="topline-item"><b>T+1 回测</b> ' + esc(top.trades || '—') + ' 笔 · 胜率 ' + wr + ' · 均值 ' + avg + '</span>' +
     lockTxt +
     '<span class="topline-item"><b>周期</b> ' + cycTxt + '</span></div>';
@@ -1685,7 +1685,7 @@ const STRAT_NAME = { xiaobing: '小冰同学', zhuangzhu: '庄主', zqnvwang: '�
 /** 四本账的固定顺序与各人买点（口径要能一眼看懂，别再统一写成一回事） */
 const TRACK_ORDER = ['xiaobing', 'zhuangzhu', 'zqnvwang', 'lxs'];
 const TRACK_BUYPOINT = {
-  xiaobing: '开盘价买 · 9:30 后、10:30 前',
+  xiaobing: '集大成 · 按选中它的那本教材买',
   zhuangzhu: '竞价区间买 · 落进本人区间才成交',
   zqnvwang: '回踩买 · 9:30–10:30，示弱即走',
   lxs: '三买点 · 竞价弱转强／回封首封不买'
@@ -5707,7 +5707,7 @@ function renderFourAccounts() {
   const planBox = plans.length ? `
     <div class="fa-plan">
       <div class="fa-head"><b>今日计划买点</b><em>9:25 生成 · ${FOUR.rules[tab]} · 盘中触发后按实际成交价入账 · 涨停价/一字板自动跳过</em></div>
-      <table class="track-table">
+      <table class="track-table tp-table fa-plan-table">
         <thead><tr><th>名称</th><th>计划买点</th><th>计划时间</th><th>触发条件</th><th>状态</th></tr></thead>
         <tbody>${plans.map(r => {
           const filled = r.status === 'holding' && r.buyPrice != null;
@@ -5718,11 +5718,11 @@ function renderFourAccounts() {
             ? `<div class="fa-src">买点来自 ${stratEsc(FOUR.name[kd] || kd)} 教材${(r.alsoBy && r.alsoBy.length) ? ' · 另 ' + r.alsoBy.map(x => stratEsc(FOUR.name[x] && FOUR.name[x].replace('同学', '') || x)).join('/') + ' 也认可' : ''}</div>`
             : '';
           return `<tr>
-            <td><b>${stratEsc(r.name)}</b> <em>${stratEsc(r.code)}</em>${srcTag}</td>
-            <td><b>${planPx(r)}</b></td>
-            <td><b>${stratEsc(r.planTime || '09:30')}</b></td>
-            <td>${stratEsc(r.planNote || r.planText || '—')}${r.whyBuy ? `<div class="fa-why">为什么买：${stratEsc(r.whyBuy)}</div>` : ''}${r.whyBoard && kd !== 'zqnvwang' && kd !== 'xiaobing' ? `<div class="fa-why">为什么敢追板：${stratEsc(r.whyBoard)}</div>` : ''}</td>
-            <td class="${filled ? 'up' : (skipped ? 'dn' : '')}">${filled
+            <td data-label="名称" class="pl-name"><b>${stratEsc(r.name)}</b> <em>${stratEsc(r.code)}</em>${srcTag}</td>
+            <td data-label="计划买点"><b>${planPx(r)}</b></td>
+            <td data-label="计划时间"><b>${stratEsc(r.planTime || '09:30')}</b></td>
+            <td data-label="触发条件" class="pl-long">${stratEsc(r.planNote || r.planText || '—')}${r.whyBuy ? `<div class="fa-why">为什么买：${stratEsc(r.whyBuy)}</div>` : ''}${r.whyBoard && kd !== 'zqnvwang' && kd !== 'xiaobing' ? `<div class="fa-why">为什么敢追板：${stratEsc(r.whyBoard)}</div>` : ''}</td>
+            <td data-label="状态" class="${filled ? 'up' : (skipped ? 'dn' : '')}">${filled
               ? '已成交 ' + Number(r.buyPrice).toFixed(2) + ' @ ' + stratEsc(r.buyTs || r.recTime || r.recSec || '—')
               : (skipped ? '已跳过 · ' + stratEsc(r.skipReason || '不跟') : '等触发')}</td>
           </tr>`;
@@ -5802,7 +5802,7 @@ function renderFourAccounts() {
           <div class="fa-stat"><span>手续费合计</span><b>${p.fees.toFixed(0)}</b></div>
           <div class="fa-stat"><span>已结算</span><b>${a.closed || 0} 笔 · 胜 ${a.wins || 0} 笔</b></div>
           <div class="fa-stat"><span>胜率</span><b>${a.winRate == null ? '—' : a.winRate + '%'}</b></div>
-          ${tab === 'xiaobing' && AUTO.entry ? `<div class="fa-stat fa-entry"><span>小冰同学买点</span><b>${stratEsc((AUTO.entry.config && AUTO.entry.config.mode) === 'open' ? '开盘价' : ((AUTO.entry.config && AUTO.entry.config.note) || AUTO.entry.config.mode))}</b><i>分时样本 ${AUTO.entry.sampleDays || 0} 天，够 10 天后自动重估</i></div>` : ''}
+          ${tab === 'xiaobing' ? `<div class="fa-stat fa-entry"><span>小冰同学买点</span><b>按来源教材</b><i>同一只票沿用选中它的那本教材的买价区间与止损，不混口径</i></div>` : (tab === 'xiaobing' && AUTO.entry ? `<div class="fa-stat fa-entry"><span>小冰同学买点</span><b>${stratEsc((AUTO.entry.config && AUTO.entry.config.mode) === 'open' ? '开盘价' : ((AUTO.entry.config && AUTO.entry.config.note) || AUTO.entry.config.mode))}</b><i>分时样本 ${AUTO.entry.sampleDays || 0} 天，够 10 天后自动重估</i></div>` : '')}
           <div class="fa-stat"><span>持仓</span><b>${rows.length} 只（${FOUR.rules[tab]}）</b></div>
           <div class="fa-stat"><span>待触发计划</span><b>${plans.filter(r => r.status === 'planned').length} 只</b></div>
         </div>

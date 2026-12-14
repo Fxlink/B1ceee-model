@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "2.3.30",
-  "package": "xiaobing-v2.3.30.zip",
-  "package_sha256": "e20cf7712d720bae6ec6f1d0c239b0e0a7b84b224fdd28f94377264f7820b15d",
-  "published_at": "2026-12-14T17:19:17",
-  "note": "推送标题标出买点来源教材；APK v1.5"
+  "version": "2.3.32",
+  "package": "xiaobing-v2.3.32.zip",
+  "package_sha256": "57a305a71eaddff3d0a5c944a3eea05d09e6777d82042c4a0e0743867ff11d9e",
+  "published_at": "2026-12-14T17:32:13",
+  "note": "修复收盘后竞价日回退到上一交易日（页面显示旧名单）；小冰同学买点文案改按来源教材"
 }

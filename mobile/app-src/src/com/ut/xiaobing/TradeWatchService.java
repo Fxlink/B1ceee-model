@@ -291,8 +291,9 @@ public class TradeWatchService extends Service {
                 ? (price / cost - 1) * 100 : Double.NaN;
 
         String t = timeOf(r.optString("buyTs", ""));
-        // 折叠态一行也要把六项带齐：谁(标题) 什么票(标题) 买入价 现价 涨幅 股数
-        String summary = "买入 " + fmt(cost) + " · 现价 " + fmt(price) + " · 涨幅 " + pct(floatPct)
+        // 折叠态一行也要把六项带齐：谁(标题) 什么票(标题) 买入价 现价 当日涨幅 股数
+        // 「涨幅」用当日涨幅（票涨了几个点）——买入那一刻浮动必然≈0，摆浮动等于没信息
+        String summary = "买入 " + fmt(cost) + " · 现价 " + fmt(price) + " · 当日涨幅 " + pct(dayPct)
                 + " · " + qty + " 股";
         String big = "买入价 " + fmt(cost) + " · 现价 " + fmt(price) + " · 浮动 " + pct(floatPct)
                 + "\n当日涨幅 " + pct(dayPct) + " · " + qty + " 股 · " + t;

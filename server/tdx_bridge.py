@@ -1307,6 +1307,14 @@ def resolve_auction_dates(now=None):
             fb = _prev_weekday(today)
             base = fb or today
         return base, today
+    # 2026-12-14 修：交易日已收盘、但东财指数日K当天还没更新（常常拖到晚上）时，
+    # 原来会退到「上一交易日」，于是收盘后整页变成昨天的复盘名单，用户看到的推荐全是旧的
+    # （实测 12-14 17:30 整页还在显示 12-11 的名单）。交易日过了 15:00，竞价日就是今天，
+    # 基准日取「今天之前」最近的交易日。
+    if trade_today and hm >= 1500:
+        prev = _prevset()
+        base = prev[-1] if prev else (_prev_weekday(today) or today)
+        return base, today
     if trade_today and today in ds:
         return today, today
     prev = _prevset()
