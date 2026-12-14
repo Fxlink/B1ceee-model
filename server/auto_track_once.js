@@ -449,6 +449,8 @@ function planFor(c, x, pool, entry) {
   const preClose = Number(x.preClose) > 0 ? Number(x.preClose) : numOf(meta.preClose);
   const lim = limitUpPrice(preClose, c.code, c.name || meta.name);
   const time = '09:30';
+  // 9:30 开盘价：教材买点区间的下沿就是它（开盘价起，最高不超昨收+5%）
+  const openPx = Number(x.open) > 0 ? Number(x.open) : null;
   const out = { planTime: time, planLow: null, planHigh: null, planPrice: null, planNote: '', planWindow: '', limitUp: lim, skip: false, skipReason: '', allowAtLimit: false, lxsMode: null };
   out.planWindow = c.strategy === 'xiaobing'
     ? ((entry && entry.mode) === 'open' ? '09:30–09:33'
@@ -527,20 +529,34 @@ function planFor(c, x, pool, entry) {
   if (out.planLow == null) out.planLow = auc;
   if (out.planHigh == null) out.planHigh = out.planLow;
 
-  // v2.3.26 修复「单点计划永远触发不了」：
-  // 庄主/女王的 planBuy 常常给一个价（from==to），快照是每 10 秒一取，
-  // 价格几乎不可能正好等于那一分钱 —— 结果一整天 0 成交（2026-12-14 实测：
-  // 002045 开在 9.87 也是计划价，但第一次快照已是 9.9，全天 skipped）。
-  // 按项目已锁定的成交口径给单点计划套一个非对称容忍带：-0.5% ~ +1%。
-  // 回封买点（allowAtLimit，以涨停价成交）不套，避免把"回封"放宽成"贴板就买"。
-  if (!out.allowAtLimit && out.planLow != null && out.planHigh != null &&
+  // v2.3.27 修复「单点计划永远触发不了」（以教材口径为准，不是自定容忍带）
+  // ------------------------------------------------------------------
+  // 教材的买点本来就是区间，SB.buyRange 的定义是：
+  //   下沿 = 9:30 开盘价；上沿 = 昨收 ×(1 + min(5, max(高开幅度,3)+1)%)，即「开盘价起，最高不超昨收+5%」。
+  // 但 buyRange 拿不到 openPrice/preClose 时返回 null，这里就用竞价价补成了**单点**，
+  // 而快照 10 秒一取，价格几乎不可能正好等于那一分钱 → 一整天 0 成交
+  // （2026-12-14 实测 002045 国光电器：计划 9.87，开盘也 9.87，第一次快照已是 9.9，全天 skipped）。
+  // 这里按同一条教材公式还原区间；下沿严格＝开盘价，不做「低于开盘价也买」的放宽——
+  // 教材「超预期开盘直接上车」，低开＝不及预期，本来就不该买。
+  if (!out.allowAtLimit && c.strategy !== 'xiaobing' && out.planLow != null &&
       Math.abs(Number(out.planHigh) - Number(out.planLow)) < 1e-9) {
-    const p0 = Number(out.planLow);
-    if (p0 > 0) {
-      out.planLow = round2(p0 * 0.995);
-      out.planHigh = round2(p0 * 1.01);
-      out.planWindow = out.planWindow || '09:30–10:30';
-      if (!/容忍带/.test(out.planNote || '')) out.planNote = (out.planNote || '') + '（单点计划按 -0.5%~+1% 容忍带执行）';
+    const openRef = Number(openPx) > 0 ? Number(openPx) : Number(auc);
+    if (openRef > 0 && preClose > 0) {
+      const gapPct = (Number(auc) / preClose - 1) * 100;
+      const upPct = Math.min(5, Math.max(gapPct, 3) + 1);
+      const hi = Math.max(openRef, round2(preClose * (1 + upPct / 100)));
+      if (hi > openRef + 1e-9) {
+        out.planLow = round2(openRef);
+        out.planHigh = hi;
+        out.planNote = (out.planNote || '') +
+          '（教材区间：开盘价 ' + round2(openRef) + ' 起，最高昨收 +' + upPct.toFixed(1) + '%）';
+      } else if (openRef > round2(preClose * (1 + upPct / 100)) + 1e-9) {
+        // 开盘价就已高过教材允许的上沿：不是「等不到」，是「不该追」，要写清楚
+        out.skip = true;
+        out.skipReason = '开盘价 ' + round2(openRef) + ' 已超教材上限（昨收 +' +
+          upPct.toFixed(1) + '% ＝ ' + round2(preClose * (1 + upPct / 100)) + '），按教材不追';
+        return out;
+      }
     }
   }
 

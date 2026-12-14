@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "2.3.26",
-  "package": "xiaobing-v2.3.26.zip",
-  "package_sha256": "ec84ecb0e12ef51b01d9f0e211c30a93854f765e7a87703a053905d490ac113c",
-  "published_at": "2026-12-14T14:38:26",
-  "note": "v2.3.26: 修复单点计划全天0成交（按-0.5%~+1%容忍带执行）；竞价卡片也显示为什么买/为什么敢追板；口径文案前后端单一真源"
+  "version": "2.3.27",
+  "package": "xiaobing-v2.3.27.zip",
+  "package_sha256": "c25b43cf8fd38b72b2117afd93f6f55b33cb6afa127dd114122d25f7ffea7cf2",
+  "published_at": "2026-12-14T15:07:09",
+  "note": "v2.3.27: 单点计划按教材公式还原区间（开盘价起~昨收+min(5,max(高开,3)+1)%）；开盘价超上限明确跳过；10:30闸门不动"
 }
