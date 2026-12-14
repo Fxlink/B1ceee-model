@@ -54,6 +54,8 @@ ok(ZQ.evaluate(mk(), { cycle: { phase: 'retreat' }, maxBoards: 5, teamGap: 0 }).
 ok(ZQ.evaluate(mk(), { cycle: { phase: 'yuwin' }, maxBoards: 5, teamGap: 0 }).vetoes.some(v => v.id === 'phase'), '女王：余温期应空仓');
 ok(ZQ.evaluate(mk(), {}).vetoes.some(v => v.id === 'phase'), '女王：周期未加载应不推');
 ok(ZQ.evaluate(mk({ lbc: 2 }), { cycle: { phase: 'confirm' }, maxBoards: 5 }).vetoes.some(v => v.id === 'leader'), '女王：非领涨不做');
+const leadSelf = ZQ.evaluate(mk({ lbc: 2 }), { cycle: { phase: 'confirm' }, maxBoards: 5, leader: { ok: true, code: '600000' } });
+ok(!leadSelf.vetoes.some(v => v.id === 'leader'), '女王：前交易日领涨本人延续即过领涨闸');
 const zq = ZQ.evaluate(mk({ lbc: 5, gap: 4 }), ctx);
 ok(zq.pass === true, '女王：确认攻击 + 最高板应通过');
 ok(zq.plan.positionPct === 70, '女王：确认攻击 7 成');

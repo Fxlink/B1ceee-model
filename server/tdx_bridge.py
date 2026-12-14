@@ -2327,6 +2327,25 @@ def run_backfill_now():
         return False, str(e)
 
 
+def run_ten_day_rank_now():
+    """刷新主板 10 日涨幅榜（fetch_ten_day_rank.py，新浪公开日 K 自算）。
+
+    全市场约 3000+ 只主板票取日 K，耗时几分钟；收盘后调度与手动接口共用。
+    失败只回传原因，不影响主链路行情/成交。
+    """
+    script = os.path.join(ROOT, 'server', 'fetch_ten_day_rank.py')
+    if not os.path.exists(script):
+        return False, '找不到 server/fetch_ten_day_rank.py'
+    py = sys.executable or 'python'
+    try:
+        kw = no_window_kwargs()
+        kw.update(cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run([py, script], timeout=600, **kw)
+        return True, '已刷新一轮十日涨幅榜'
+    except Exception as e:
+        return False, str(e)
+
+
 def _collector_running():
     """判断采集器常驻进程是否真的在跑（读 status.json 的 pid 再 tasklist 探活）。"""
     sp = os.path.join(ROOT, 'data', 'live', 'status.json')
@@ -2394,6 +2413,19 @@ def collector_watchdog():
         except Exception as e:
             _WD['spawnError'] = '看门狗异常：%s' % e
         time.sleep(60)
+
+
+def _load_ten_day_top10():
+    """读主板十日涨幅榜前 10（{code,name,ret10,price}）；文件缺失/损坏返回 []。"""
+    p = os.path.join(ROOT, 'data', 'live', 'ten_day_rank.json')
+    try:
+        with open(p, 'r', encoding='utf-8') as f:
+            d = json.load(f)
+        top = (d.get('top30') or [])[:10]
+        return [{'code': str(x.get('code')), 'name': x.get('name'),
+                 'ret10': x.get('ret10'), 'price': x.get('price')} for x in top if x.get('code')]
+    except Exception:
+        return []
 
 
 def _build_auction_raw(extra_codes=None):
@@ -2603,6 +2635,7 @@ def _build_auction_raw(extra_codes=None):
         'breadth': breadth,
         'sectorRank': sorted([{'name': k, 'count': v} for k, v in sector_count.items()],
                              key=lambda x: -x['count'])[:8],
+        'tenDayTop10': _load_ten_day_top10(),
         'items': items,
         'warnings': warnings,
         'stale': bool(items) and all(x['stale'] for x in items),
@@ -2777,6 +2810,21 @@ def auto_track_loop():
                         try:
                             os.makedirs(os.path.dirname(flag), exist_ok=True)
                             open(flag, 'w').close()
+                        except Exception:
+                            pass
+            # 收盘后一天跑一次主板 10 日涨幅榜（新浪日 K 自算，供周期女王领涨交叉前 10）
+            # 成功才落 flag；失败在 15:05–15:59 窗口内每分钟重试一次，成功后停止。
+            if t.tm_wday < 5 and 1505 <= hm <= 1559:
+                date = time.strftime('%Y%m%d')
+                rank_flag = os.path.join(ROOT, 'data', 'live', 'minute', date, '.ten_day_rank')
+                if not os.path.exists(rank_flag):
+                    ok, msg = run_ten_day_rank_now()
+                    if not ok:
+                        print('十日榜刷新失败：%s' % msg)
+                    else:
+                        try:
+                            os.makedirs(os.path.dirname(rank_flag), exist_ok=True)
+                            open(rank_flag, 'w').close()
                         except Exception:
                             pass
         except Exception as e:
@@ -3552,6 +3600,9 @@ class Handler(BaseHTTPRequestHandler):
             self._send({'ok': ok, 'message': msg})
         elif u.path == '/api/backfill/now':
             ok, msg = run_backfill_now()
+            self._send({'ok': ok, 'message': msg})
+        elif u.path == '/api/ten-day/refresh':
+            ok, msg = run_ten_day_rank_now()
             self._send({'ok': ok, 'message': msg})
         elif u.path == '/api/papersim':
             # 模拟交易账本落盘：前端/采集器算完 tick 后回传完整账户状态
