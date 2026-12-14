@@ -232,14 +232,22 @@ public class TradeWatchService extends Service {
             int qty = a.optInt("qty", 0);
             String reason = a.optString("reason", "");
             String basis = a.optString("basis", "");
+            String why = a.optString("why", "");
+            String whyBoard = a.optString("whyBoard", "");
             String summary = "触发 " + fmt(px) + " · 涨停 " + fmt(lu)
                     + (qty > 0 ? " · " + qty + " 股" : "");
-            String big = who + " 买点已成立（按本人教材，不是建议追高）\n"
-                    + "触发价 " + fmt(px) + " · 涨停 " + fmt(lu)
-                    + (qty > 0 ? " · 计划 " + qty + " 股" : "") + "\n"
-                    + (reason.length() > 0 ? "未成交原因：" + reason + "\n" : "")
-                    + (basis.length() > 0 ? "口径：" + basis + "\n" : "")
-                    + "时间 " + t;
+            StringBuilder bigSb = new StringBuilder();
+            bigSb.append(who).append(" 买点已成立（按本人教材，不是建议追高）\n")
+                    .append("触发价 ").append(fmt(px)).append(" · 涨停 ").append(fmt(lu))
+                    .append(qty > 0 ? " · 计划 " + qty + " 股" : "").append("\n");
+            if (why.length() > 0) bigSb.append("为什么买：").append(why).append("\n");
+            if (whyBoard.length() > 0 && !"zqnvwang".equals(strat) && !"xiaobing".equals(strat)) {
+                bigSb.append("为什么敢追板：").append(whyBoard).append("\n");
+            }
+            if (reason.length() > 0) bigSb.append("未成交原因：").append(reason).append("\n");
+            if (basis.length() > 0) bigSb.append("口径：").append(basis).append("\n");
+            bigSb.append("时间 ").append(t);
+            String big = bigSb.toString();
             NotifyHelper.alertFor(this, alertKey(a), strat, title, summary, big);
             return;
         }
@@ -281,6 +289,12 @@ public class TradeWatchService extends Service {
                 + " · " + qty + " 股";
         String big = "买入价 " + fmt(cost) + " · 现价 " + fmt(price) + " · 浮动 " + pct(floatPct)
                 + "\n当日涨幅 " + pct(dayPct) + " · " + qty + " 股 · " + t;
+        String why = r.optString("whyBuy", "");
+        String whyBoard = r.optString("whyBoard", "");
+        if (why.length() > 0) big += "\n为什么买：" + why;
+        if (whyBoard.length() > 0 && !"zqnvwang".equals(strat) && !"xiaobing".equals(strat)) {
+            big += "\n为什么敢追板：" + whyBoard;
+        }
 
         NotifyHelper.tradeFor(this, buyKey(r), strat, title, summary, big);
     }

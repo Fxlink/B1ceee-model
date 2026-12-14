@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "2.3.24",
-  "package": "xiaobing-v2.3.24.zip",
-  "package_sha256": "17cd2df2da5efccede3b6d3ebb8efa8f20b8ff61a7647d6c8119c21cc3a03cae",
-  "published_at": "2026-12-14T14:17:10",
-  "note": "v2.3.24: 开板回封照买并计入胜率；所有本人买点成立的票推「可买」参考（含挂不进/资金不足/账单拒单原因）"
+  "version": "2.3.25",
+  "package": "xiaobing-v2.3.25.zip",
+  "package_sha256": "1e92cd0e8ab21a154ab006fb130e376cd4b1d957574fc16c39354651582b9548",
+  "published_at": "2026-12-14T14:21:21",
+  "note": "v2.3.25: 每个买点随记录/通知/页面带上为什么买+为什么敢追板（教材口径）"
 }

@@ -1756,13 +1756,24 @@ function feedQuote(code) {
 function trackFeedEvents(today) {
   const evs = [];
   const seen = {};
+  // 为什么买：成交腿也要带口径，从当日记录里按「谁+票」取
+  const whyMap = {};
+  const putWhy = r => {
+    if (!r || !r.code) return;
+    const k = String(r.strategy) + '|' + String(r.code);
+    if (!whyMap[k] && r.whyBuy) whyMap[k] = { why: r.whyBuy, whyBoard: r.whyBoard, whyEntry: r.whyEntry };
+  };
+  (AUTO.rows || []).forEach(putWhy);
+  (AUTO.history || []).forEach(d => (d.records || []).forEach(putWhy));
   const addBuy = (person, code, name, qty, cost, buyDate, buyTs) => {
     if (!code || !(Number(qty) > 0)) return;
     const key = 'b|' + person + '|' + code + '|' + (buyTs || '') + '|' + qty;
     if (seen[key]) return;
     seen[key] = 1;
+    const w = whyMap[String(person) + '|' + String(code)] || {};
     evs.push({ type: 'buy', person, ymd: String(buyDate || ''), hhmm: hhmmOf(buyTs),
-      code: String(code), name: name || code, qty: Number(qty), cost: Number(cost) });
+      code: String(code), name: name || code, qty: Number(qty), cost: Number(cost),
+      why: w.why || '', whyBoard: w.whyBoard || '', whyEntry: w.whyEntry || '' });
   };
   TRACK_ORDER.forEach(k => {
     const a = AUTO.accounts[k] || {};
@@ -1799,7 +1810,8 @@ function trackFeedEvents(today) {
       evs.push({ type: 'buyable', person: a.strategy || null,
         tsKey: (ymd || '19700101') + ' ' + (hhmmOf(ts) || '00:00'),
         ymd: ymd, hhmm: hhmmOf(ts), code: String(a.code), name: a.name || a.code,
-        price: a.price, limitUp: a.limitUp, qty: a.qty, reason: a.reason, basis: a.basis });
+        price: a.price, limitUp: a.limitUp, qty: a.qty, reason: a.reason, basis: a.basis,
+        why: a.why, whyBoard: a.whyBoard });
       return;
     }
     evs.push({ type: 'alert', alertType: a.type || 'open', person: null,
@@ -1837,6 +1849,9 @@ function renderTrackPanel() {
         <span class="feed-act buy">买入</span>
         <span class="feed-stock">${name} <em>${code}</em></span>
         <span class="feed-meta">${e.qty} 股 · 成本 ${e.cost == null ? '—' : e.cost.toFixed(2)} · 现价 ${priceTxt} · 浮动 <i class="${floatCls}">${floatTxt}</i></span>
+        ${e.why ? `<span class="feed-basis"><b>为什么买：</b>${stratEsc(e.why)}</span>` : ''}
+        ${e.whyEntry ? `<span class="feed-basis"><b>买点：</b>${stratEsc(e.whyEntry)}</span>` : ''}
+        ${e.whyBoard ? `<span class="feed-basis"><b>为什么敢追板：</b>${stratEsc(e.whyBoard)}</span>` : ''}
       </div>`;
     }
     const timeTxt = mmddText(e.ymd) + ' ' + (e.hhmm || '—');
@@ -1863,7 +1878,9 @@ function renderTrackPanel() {
         <span class="feed-act buyable">可买</span>
         <span class="feed-stock">${name} <em>${code}</em></span>
         <span class="feed-meta">触发 ${pxTxt} · 涨停 ${luTxt}${qtyTxt} · ${stratEsc(e.reason || '本人买点成立')}</span>
-        ${e.basis ? `<span class="feed-basis">${stratEsc(e.basis)}</span>` : ''}
+        ${e.why ? `<span class="feed-basis"><b>为什么买：</b>${stratEsc(e.why)}</span>` : ''}
+        ${e.whyBoard ? `<span class="feed-basis"><b>为什么敢追板：</b>${stratEsc(e.whyBoard)}</span>` : ''}
+        ${e.basis ? `<span class="feed-basis"><b>口径：</b>${stratEsc(e.basis)}</span>` : ''}
       </div>`;
     }
     const pnlCls = e.pnlPct == null ? '' : (Number(e.pnlPct) > 0 ? 'up' : 'dn');
@@ -5675,7 +5692,7 @@ function renderFourAccounts() {
             <td><b>${stratEsc(r.name)}</b> <em>${stratEsc(r.code)}</em></td>
             <td><b>${planPx(r)}</b></td>
             <td><b>${stratEsc(r.planTime || '09:30')}</b></td>
-            <td>${stratEsc(r.planNote || r.planText || '—')}</td>
+            <td>${stratEsc(r.planNote || r.planText || '—')}${r.whyBuy ? `<div class="fa-why">为什么买：${stratEsc(r.whyBuy)}</div>` : ''}${r.whyBoard && r.strategy !== 'zqnvwang' && r.strategy !== 'xiaobing' ? `<div class="fa-why">为什么敢追板：${stratEsc(r.whyBoard)}</div>` : ''}</td>
             <td class="${filled ? 'up' : (skipped ? 'dn' : '')}">${filled
               ? '已成交 ' + Number(r.buyPrice).toFixed(2) + ' @ ' + stratEsc(r.buyTs || r.recTime || r.recSec || '—')
               : (skipped ? '已跳过 · ' + stratEsc(r.skipReason || '不跟') : '等触发')}</td>
