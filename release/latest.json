@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "2.3.28",
-  "package": "xiaobing-v2.3.28.zip",
-  "package_sha256": "0167712a4126404675c0eca9a26a76f819868adc37914fc9a89e3356bdd3a92f",
-  "published_at": "2026-12-14T15:10:32",
-  "note": "v2.3.28: 周期女王按教材只做回踩低吸（先冲高再回落进区间）；到区间未回踩也推参考说明原因"
+  "version": "2.3.29",
+  "package": "xiaobing-v2.3.29.zip",
+  "package_sha256": "c72dce021ea7b2077ad8162df35218b1c4866343cfdaefe940b0f20ba19a03d8",
+  "published_at": "2026-12-14T17:13:22",
+  "note": "小冰同学=集大成（四家教材买点并集）；三家人各守本派像本人操作；并集票挂来源徽标"
 }
