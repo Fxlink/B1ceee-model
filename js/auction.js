@@ -930,7 +930,7 @@ function buildAuction(data, ctx, cycleRes) {
   });
 
   // ② 前交易日领涨：周期女王《确认攻击》——10日涨幅榜前10中昨日涨停时间最早的
-  const leader = TB && TB.findLeader ? TB.findLeader(rawItems) : null;
+  const leader = TB && TB.findLeader ? TB.findLeader(rawItems, data.tenDayTop10 || null) : null;
 
   // ③ 进攻方向：庄主《如何推演预判》——一字板定进攻方向
   const direction = TB && TB.attackDirection ? TB.attackDirection(rawItems) : null;

@@ -138,13 +138,33 @@
    * 口径：对一批昨日涨停的候选，按首次涨停时间排序，最早的那只 = 领涨。
    * 注意：只在「有涨停时间的样本」里比较，缺失的不参与排名（不替用户假设）。
    */
-  function findLeader(items) {
+  function findLeader(items, rankTop10) {
     const pool = (items || []).filter(x => x && x.ystatus === 'limit_up' && t2m(x.firstTime) != null);
     if (!pool.length) {
       return { code: null, name: null, firstTime: null, ok: false,
         text: '没有可用的昨日涨停时间数据，本日无法认定前交易日领涨（不替你假设）' };
     }
-    const sorted = pool.slice().sort((a, b) => t2m(a.firstTime) - t2m(b.firstTime));
+    // 教材口径：先圈定「10 日涨幅榜前 10」，再在交集里按首封时间最早认定领涨。
+    // rankTop10 可传榜单前 10 数组（{code,name,ret10}）或代码集合；缺失时退回昨日涨停池近似并明确标注。
+    const rankCodes = new Set();
+    if (Array.isArray(rankTop10)) {
+      rankTop10.forEach(x => { if (x && x.code) rankCodes.add(String(x.code)); });
+    } else if (rankTop10 && typeof rankTop10 === 'object') {
+      Object.keys(rankTop10).forEach(k => rankCodes.add(String(k)));
+    }
+    const inRank = rankCodes.size > 0;
+    let candidates = pool;
+    let rankNote = '';
+    if (inRank) {
+      const inside = pool.filter(x => rankCodes.has(String(x.code)));
+      if (!inside.length) {
+        return { code: null, name: null, firstTime: null, ok: false, inRank: true,
+          text: '十日涨幅榜前 10 内无昨日涨停样本，本日不认定领涨（不拿最高板冒充）' };
+      }
+      candidates = inside;
+      rankNote = '十日榜前10 内 ';
+    }
+    const sorted = candidates.slice().sort((a, b) => t2m(a.firstTime) - t2m(b.firstTime));
     const lead = sorted[0];
     const mins = t2m(lead.firstTime);
     // 9:25~9:35 封板 = 秒板/早盘板，是最强表态
@@ -152,10 +172,11 @@
     return {
       code: String(lead.code), name: lead.name, firstTime: lead.firstTime,
       lbc: num(lead.lbc, 0), sector: lead.sector,
-      ok: true, earliest,
-      poolSize: pool.length,
-      text: '昨日涨停池 ' + pool.length + ' 只里，' + lead.name + '（' + lead.code + '）首次涨停 '
+      ok: true, earliest, inRank: inRank,
+      poolSize: pool.length, rankSize: candidates.length,
+      text: '昨日涨停池 ' + pool.length + ' 只里，' + rankNote + lead.name + '（' + lead.code + '）首次涨停 '
         + lead.firstTime + ' 最早 = 前交易日领涨'
+        + (inRank ? '' : '（榜单缺失，按昨日涨停池近似）')
         + (earliest ? '（9:35 前封板，最强表态）' : ''),
       ranking: sorted.slice(0, 5).map(x => ({
         code: String(x.code), name: x.name, firstTime: x.firstTime, lbc: num(x.lbc, 0)

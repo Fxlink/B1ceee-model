@@ -83,6 +83,23 @@ section('3. 周期女王《确认攻击》前交易日领涨认定');
   ok('无涨停时间数据时不给假结论', none.ok === false, none.text);
 }
 
+section('3b. 领涨认定交叉十日榜前10（教材口径）');
+{
+  const items = [
+    { code: '000001', name: '甲', ystatus: 'limit_up', firstTime: '09:35:00', lbc: 2 },
+    { code: '000002', name: '乙', ystatus: 'limit_up', firstTime: '10:12:00', lbc: 3 },
+    { code: '000003', name: '丙', ystatus: 'limit_up', firstTime: '13:03:00', lbc: 1 },
+  ];
+  // 榜单前10只含乙、丙；甲封板更早但不在榜，不参与领涨认定
+  const lead = TB.findLeader(items, [{ code: '000002' }, { code: '000003' }]);
+  ok('只在榜单前10内认定领涨：乙在榜、甲不在榜', lead.code === '000002', lead.text);
+  ok('标记为榜单内命中', lead.inRank === true);
+  const empty = TB.findLeader(items, [{ code: '999999' }]);
+  ok('榜单前10内无昨日涨停 → 不认定、不拿最高板冒充', empty.ok === false && empty.inRank === true, empty.text);
+  const approx = TB.findLeader(items);
+  ok('榜单缺失时按昨日涨停池近似并明确标注', approx.inRank === false, approx.text);
+}
+
 section('4. 周期女王《翻倍个股》一升 / 鱼身鱼尾');
 {
   ok('10日涨102% = 一升', TB.yisheng({ code: 'a', ret10: 102.2 }).doubled === true);

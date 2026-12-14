@@ -74,10 +74,13 @@
 
     var lbc = SB.num(p.lbc);
     var top = SB.num(ctx.maxBoards);
-    if (top === null) {
-      all.push({ id: 'leader', name: '领涨身份', reason: '缺当日最高板数据，无法确认是不是领涨' });
-    } else if (lbc === null || lbc < top) {
-      all.push({ id: 'leader', name: '非领涨', reason: '连板 ' + (lbc === null ? '缺' : lbc) + ' 板 < 当日最高 ' + top + ' 板：教材只打领涨，跟风不做' });
+    // 教材「昨日领涨＝今日领涨」：领涨本人延续即认可；当日最高板是空间板代理。
+    var lead = ctx.leader && ctx.leader.ok ? ctx.leader : null;
+    var isLeader = !!lead && String(lead.code) === String(p.code);
+    if (top === null && !isLeader) {
+      all.push({ id: 'leader', name: '领涨身份', reason: '缺当日最高板与前交易日领涨数据，无法确认是不是领涨' });
+    } else if (!isLeader && (top === null || lbc === null || lbc < top)) {
+      all.push({ id: 'leader', name: '非领涨', reason: '连板 ' + (lbc === null ? '缺' : lbc) + ' 板 < 当日最高 ' + top + ' 板，且不是前交易日领涨；教材只打领涨，跟风不做' });
     }
 
     var bonus = SB.bonus(p, ctx);
@@ -91,7 +94,7 @@
       bonus: bonus,
       score: bonus.reduce(function (a, x) { return a + x.w; }, 0),
       plan: plan(p, ctx),
-      manual: [{ id: 'hardness', text: '强硬度（炸板率）与领涨交权需要盘面确认，本模块只用家数/最高板/梯队做代理' }],
+      manual: [{ id: 'hardness', text: '强硬度（炸板率）与领涨交权需要盘面确认；领涨身份＝前交易日领涨本人（十日榜前10内首封最早）或当日最高板，家数/梯队仍为代理' }],
       quotes: Object.keys(QUOTES)
     };
   }

@@ -76,7 +76,8 @@ function strategise(result, cycleRes) {
     for (let b = 2; b <= maxBoards; b++) if (!all.some(x => (Number(x.lbc) || 0) === b)) teamGap++;
   }
   const picks = ((result && result.picks) || []).concat((result && result.watch) || []);
-  const ctx = { cycle: cycleRes || null, maxBoards: maxBoards || null, teamGap: teamGap };
+  const ctx = { cycle: cycleRes || null, maxBoards: maxBoards || null, teamGap: teamGap,
+                leader: (result && result.leader) || null };
   return { picks, ctx, maxBoards, teamGap };
 }
 

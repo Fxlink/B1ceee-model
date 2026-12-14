@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "2.3.37",
-  "package": "xiaobing-v2.3.37.zip",
-  "package_sha256": "4842080d7d643a1079665180598bf5cdbacbab93493a96cc9c1c00cae9e50722",
-  "published_at": "2026-12-14T23:32:57",
-  "note": "新增/api/backfill/now手动回填接口与--backfill-only分支；走Python桥接层node链路；回归46/46"
+  "version": "2.3.38",
+  "package": "xiaobing-v2.3.38.zip",
+  "package_sha256": "a81bb5dcc7c2667db60169a19198854eae8ceafd7b4d56b09d338eb94c5b23f4",
+  "published_at": "2026-12-15T07:49:39",
+  "note": "十日榜接入领涨判定：收盘后自动刷新；findLeader交叉榜单前10；女王领涨=领涨本人或最高板；回归46/46"
 }
