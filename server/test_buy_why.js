@@ -3,7 +3,7 @@
  * 要求（用户 2026-12-14）：每种教材买点都要能说清为什么买、为什么敢追板。
  */
 const assert = require('assert');
-const { whyFor } = require('./buy_why.js');
+const { whyFor } = require('../js/buy-why.js');
 
 let pass = 0, fail = 0;
 function t(name, fn) {
@@ -58,6 +58,18 @@ t('空对象安全', () => {
   const w = whyFor({});
   assert.strictEqual(typeof w.why, 'string');
 });
+t('前端与后端共用同一份口径真源（index.html 引入 js/buy-why.js）', () => {
+  const fs = require('fs');
+  const root = require('path').join(__dirname, '..');
+  const html = fs.readFileSync(require('path').join(root, 'index.html'), 'utf8');
+  assert.ok(/js\/buy-why\.js/.test(html), 'index.html 未引入 buy-why.js');
+  const app = fs.readFileSync(require('path').join(root, 'js/app.js'), 'utf8');
+  assert.ok(/auctionWhyBlocks/.test(app), '竞价卡片未接入口径说明');
+  assert.ok(/为什么买/.test(app), '前端未渲染「为什么买」');
+});
+t('服务端不再保留重复的 buy_why.js（单一真源）', () => {
+  const fs = require('fs');
+  assert.ok(!fs.existsSync(require('path').join(__dirname, 'buy_why.js')));
+});
 
-console.log('\n通过 ' + pass + ' / ' + (pass + fail));
-process.exit(fail ? 1 : 0);
+console.log('\n通过 ' + pass + ' / ' + (pass + fail));process.exit(fail ? 1 : 0);
