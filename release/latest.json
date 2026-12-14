@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "2.3.34",
-  "package": "xiaobing-v2.3.34.zip",
-  "package_sha256": "ec28de417f28913caf8ff8cd01e61edf83d37899259ebf40535a0049b2a71916",
-  "published_at": "2026-12-14T18:57:51",
-  "note": "10:30后午后开板/回封只记账不推送，留样本统计胜率"
+  "version": "2.3.35",
+  "package": "xiaobing-v2.3.35.zip",
+  "package_sha256": "cc4c65ecef2c4c3257011a8c945c1398d01255c50115e94df255eb93be079669",
+  "published_at": "2026-12-14T23:00:27",
+  "note": "午后观察样本次日胜率回填；前端次日表现展示；四派战法口径复核；46/46 回归通过"
 }

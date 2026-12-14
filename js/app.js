@@ -1803,7 +1803,9 @@ function trackFeedEvents(today) {
     if (!a || !a.code) return;
     const ts = String(a.ts || '').trim();
     const ymd = ts.slice(0, 10).replace(/-/g, '');
-    if (ymd && ymd !== String(today)) return;
+    // 已回填次日表现的历史午后样本保留进流，供复盘看胜率；其余非今日事件不展示
+    const keptSample = a.afterCutoff && a.nextStatus === 'closed';
+    if (ymd && ymd !== String(today) && !keptSample) return;
     const key = 'a|' + a.code + '|' + (a.type || '') + '|' + (a.strategy || '') + '|' + ts;
     if (seen[key]) return;
     seen[key] = 1;
@@ -1818,7 +1820,9 @@ function trackFeedEvents(today) {
     evs.push({ type: 'alert', alertType: a.type || 'open', person: null,
       tsKey: ts.slice(0, 10).replace(/-/g, '') + ' ' + (hhmmOf(ts) || '00:00'),
       ymd: ymd, hhmm: hhmmOf(ts), code: String(a.code), name: a.name || a.code,
-      price: a.price, limitUp: a.limitUp, lbc: a.lbc, afterCutoff: !!a.afterCutoff, reason: a.reason || '' });
+      price: a.price, limitUp: a.limitUp, lbc: a.lbc, afterCutoff: !!a.afterCutoff, reason: a.reason || '',
+      nextStatus: a.nextStatus || null, nextPnlPct: a.nextPnlPct, nextVsLimitPct: a.nextVsLimitPct,
+      nextClose: a.nextClose, nextOpen: a.nextOpen, samplePrice: a.samplePrice, sampleLimitUp: a.sampleLimitUp });
   });
 
   evs.forEach(e => { if (!e.tsKey) e.tsKey = (e.ymd || '19700101') + ' ' + (e.hhmm || '00:00'); });
@@ -1866,12 +1870,28 @@ function renderTrackPanel() {
       const metaTxt = e.afterCutoff
         ? '10:30 后观察 · 实盘未参与，仅留样本'
         : '现价 ' + pxTxt + ' · 涨停 ' + luTxt + lbcTxt + ' · 开板后回封即按本人买点成交';
+      let sampleTxt = '';
+      if (e.afterCutoff) {
+        if (e.nextStatus === 'closed') {
+          const p = e.nextPnlPct == null ? null : Number(e.nextPnlPct);
+          const v = e.nextVsLimitPct == null ? null : Number(e.nextVsLimitPct);
+          const pCls = p == null ? '' : (p > 0 ? 'up' : 'dn');
+          sampleTxt = `<span class="feed-meta late-sample">次日收盘 ${e.nextClose == null ? '—' : Number(e.nextClose).toFixed(2)}` +
+            ` · 相对触发价 <i class="${pCls}">${p == null ? '—' : (p > 0 ? '+' : '') + p.toFixed(2) + '%'}</i>` +
+            (v == null ? '' : ` · 相对涨停 <i class="${v > 0 ? 'up' : 'dn'}">${v > 0 ? '+' : ''}${v.toFixed(2) + '%'}</i>`) + '</span>';
+        } else if (e.nextStatus === 'pending') {
+          sampleTxt = `<span class="feed-meta late-sample">次日表现待回填（样本留档）</span>`;
+        } else {
+          sampleTxt = `<span class="feed-meta late-sample">次日价暂缺，待重试回填</span>`;
+        }
+      }
       return `<div class="feed-row alert${e.afterCutoff ? ' late' : ''}">
         <span class="feed-time">${stratEsc(timeTxt)}</span>
         <span class="feed-person">盯盘</span>
         <span class="feed-act alert">${actTxt}</span>
         <span class="feed-stock">${name} <em>${code}</em></span>
         <span class="feed-meta">${stratEsc(metaTxt)}</span>
+        ${sampleTxt}
       </div>`;
     }
     if (e.type === 'buyable') {
