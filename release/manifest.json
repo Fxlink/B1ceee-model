@@ -1,10 +1,10 @@
 {
   "product": "小冰模型",
-  "version": "2.3.27",
-  "package": "xiaobing-v2.3.27.zip",
-  "package_sha256": "c25b43cf8fd38b72b2117afd93f6f55b33cb6afa127dd114122d25f7ffea7cf2",
-  "built_at": "2026-12-14T15:07:09",
-  "file_count": 562,
+  "version": "2.3.28",
+  "package": "xiaobing-v2.3.28.zip",
+  "package_sha256": "0167712a4126404675c0eca9a26a76f819868adc37914fc9a89e3356bdd3a92f",
+  "built_at": "2026-12-14T15:10:32",
+  "file_count": 563,
   "files": {
     ".gitattributes": {
       "size": 342,
@@ -20,7 +20,7 @@
     },
     "VERSION": {
       "size": 6,
-      "sha256": "07133a38ea8256246ea14837b436a22a90c3563a33425983a1cff123345154b8"
+      "sha256": "d2687670a69aa3ee6a982910b35b1f114c6db5700d6bad1989254ac5bed86a02"
     },
     "css/style.css": {
       "size": 175443,
@@ -1587,8 +1587,8 @@
       "sha256": "eb01d3432c979c1971eadf5553e08fc205d18d298026bfe8555972b94f6b84f0"
     },
     "server/auto_track_once.js": {
-      "size": 58740,
-      "sha256": "32e71fe2d819d619b2af8d89e9af8136a8e91ea393ae104a84204fcea615a8de"
+      "size": 61942,
+      "sha256": "37136221befb1f9c053a7ed57528d75ccc6648b19d05dac1dd73e0dea2fc5848"
     },
     "server/backfill_settle.js": {
       "size": 4157,
@@ -1825,6 +1825,10 @@
     "server/test_wx.js": {
       "size": 6317,
       "sha256": "c4c108bd6057ad1a7db2e1394683bb4470f40a5c71495fdb39da40675cda8f1e"
+    },
+    "server/test_zqn_pullback.js": {
+      "size": 2523,
+      "sha256": "71d82c168bea164d6bc02d3db68658d22a6435ae1157001cdaf3c43f37da3e0c"
     },
     "server/update.js": {
       "size": 7638,

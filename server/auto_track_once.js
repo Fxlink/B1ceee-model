@@ -109,6 +109,14 @@ function round2(x) { return Math.round(x * 100) / 100; }
  * 想调松/调紧就改这张表，不用动逻辑。 */
 const RISK_GUARD_PCT = { zhuangzhu: 8, zqnvwang: 5 };
 
+/**
+ * 周期女王是否必须「先冲高、再回落进区间」才买（教材：回踩低吸 / 风雨杀下来）。
+ * true  = 严格按教材，只做回踩（成交笔数会明显变少，但不会追高）
+ * false = 只要现价落进买点区间就算（旧行为，等于允许平开/阴跌直接接）
+ * 想回退旧行为，把这里改成 false 即可，不用动逻辑。
+ */
+const ZQN_NEED_PULLBACK = true;
+
 /* ---------------- 资金账本：跨日结算 + 真实下单时间 ---------------- */
 
 function hms(d) {
@@ -375,6 +383,33 @@ function inPlanRange(plan, price) {
   return round2(px);
 }
 
+/**
+ * 周期女王的「回踩到位」判定（教材：只做回踩低吸）
+ * 顺序必须成立：①今日最高价曾经高过买点区间上沿（冲高过）
+ *              ②现价低于今日最高（已经回落）
+ *              ③现价落在买点区间内
+ * 只要有一条不成立，就不是回踩，按教材不买。
+ * @returns {{ok:boolean, why:string}}
+ */
+function pullbackOk(plan, pxNow, dayHigh) {
+  const px = Number(pxNow);
+  const hi = Number(dayHigh);
+  if (!(px > 0)) return { ok: false, why: '没有现价' };
+  if (!(hi > 0)) return { ok: false, why: '没有当日最高价，无法确认是否冲高' };
+  if (plan.planHigh == null) return { ok: false, why: '没有买点区间上沿' };
+  const touched = hi > Number(plan.planHigh) + 1e-9;
+  if (!touched) {
+    return { ok: false, why: '今日还没冲高过买点上沿 ' + round2(plan.planHigh) + '，不算回踩' };
+  }
+  if (!(px < hi - 1e-9)) {
+    return { ok: false, why: '现价就是今日最高，还没开始回落' };
+  }
+  if (inPlanRange(plan, px) == null) {
+    return { ok: false, why: '回落了但还没进买点区间' };
+  }
+  return { ok: true, why: '已冲高 ' + round2(hi) + '、回落到 ' + round2(px) + '（区间内），回踩成立' };
+}
+
 /** 涨停幅度：主板 10%（ST 5%），创业板/科创板 20% */
 function limitPctOf(code, name) {
   const s = String(code || '').replace(/^(sh|sz)/i, '');
@@ -524,6 +559,9 @@ function planFor(c, x, pool, entry) {
     out.planNote = b.basis || (c.strategy === 'zhuangzhu'
       ? '9:30 开盘价起，最高不超过昨收 +5%'
       : '9:30 后按开盘价买，不追高');
+    if (c.strategy === 'zqnvwang' && ZQN_NEED_PULLBACK) {
+      out.planNote += '；教材要回踩：先冲高、再回落进区间才买，平开/阴跌直接接不算';
+    }
   }
 
   if (out.planLow == null) out.planLow = auc;
@@ -930,6 +968,30 @@ async function main() {
       if (todayHm >= 930 && todayHm <= CUTOFF_HM && pxNow && atLimitUp(pxNow, plan.limitUp)) {
         trig = { px: plan.limitUp, filled: true };
       }
+    } else if (c.strategy === 'zqnvwang') {
+      // 周期女王教材核心是「回踩低吸」：先冲高、再被风雨杀下来、落回买点区间才买。
+      // 开盘就躺在区间里（平开/一路阴跌）不算回踩；一直不回落也不买（她不追高）。
+      // 这里只判顺序「先高过区间上沿 → 再回落到区间内」，不额外设回落幅度，
+      // 避免又变成我拍的数字。
+      if (todayHm >= 930 && todayHm <= CUTOFF_HM && pxNow) {
+        const dayHigh = Number(x.high) > 0 ? Number(x.high) : null;
+        const okPx = inPlanRange(plan, pxNow);
+        if (ZQN_NEED_PULLBACK) {
+          const pb = pullbackOk(plan, pxNow, dayHigh);
+          if (pb.ok) trig = { px: okPx, pullback: true, pullbackWhy: pb.why };
+          else if (okPx) {
+            // 价格到了区间但回踩没走完：按教材不买，但这条要推给人看（用户要「可参考」）
+            try {
+              pushBuyable(store, r, {
+                at: hms(nowD), price: okPx, limitUp: plan.limitUp, qty: 0,
+                reason: '已进入买点区间，但未构成回踩：' + pb.why + '；按教材暂不买入'
+              });
+            } catch (e) { }
+          }
+        } else if (okPx) {
+          trig = { px: okPx };
+        }
+      }
     } else if (todayHm >= 930 && todayHm <= CUTOFF_HM) {
       // 庄主/周期女王/龙行刺竞价档：现价落进本人计划区间才确认，不再一律 9:30 开盘价
       const okPx = inPlanRange(plan, pxNow);
@@ -1216,4 +1278,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { settleLedger, settleOnly, ensureClosePrices, overduePairs, applyOpenAlerts, pushBuyable, planFor };
+module.exports = { settleLedger, settleOnly, ensureClosePrices, overduePairs, applyOpenAlerts, pushBuyable, planFor, pullbackOk, inPlanRange };
