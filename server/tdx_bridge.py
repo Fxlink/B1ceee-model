@@ -2614,12 +2614,27 @@ def _build_auction_frozen(extra_codes=None):
         except Exception:
             frozen = None
     if frozen and frozen.get('items'):
+        # 2026-12-14 事故：基准日错记成今天时冻结下来的快照，里面的「昨日涨停池/连板数/情绪」
+        # 全是拿今天的池子算的，名单本身就不可信。这种快照不能再当"当日固定版"沿用，
+        # 直接把旧文件挪走，用正确基准重算一份（竞价价回落成 9:30 首根还原，会明确标注）。
+        fb = str(frozen.get('baseDate') or '').replace('-', '')
+        if fb and fb != str(base):
+            try:
+                bad_path = path + '.badbase-' + time.strftime('%H%M%S')
+                os.replace(path, bad_path)
+                print('[auction] 冻结快照基准日错误（%s ≠ %s），已挪到 %s，按正确基准重算'
+                      % (fb, base, os.path.basename(bad_path)))
+            except Exception as e:
+                print('[auction] 旧快照挪走失败：%s' % e)
+            frozen = None
+    if frozen and frozen.get('items'):
         frozen['frozen'] = True
         frozen['frozenAt'] = frozen.get('frozenAt') or time.strftime('%Y-%m-%d %H:%M:%S')
         frozen['time'] = time.strftime('%Y-%m-%d %H:%M:%S')
         # 2026-12-12：休市日沿用的就是上一交易日快照，必须把日期与「今天不是交易日」
         # 明确告诉前端，否则页面会把 12-11 的名单当成今天的新推荐。
         frozen['auctionDate'] = auc_date
+        frozen['baseDate'] = base
         frozen['tradeDay'] = bool(is_trade_day())
         frozen['auctionDayType'] = ('trading' if frozen['tradeDay'] else
                                     ('weekend' if time.localtime().tm_wday >= 5 else 'holiday'))

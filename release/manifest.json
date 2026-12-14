@@ -1,10 +1,10 @@
 {
   "product": "小冰模型",
-  "version": "2.3.22",
-  "package": "xiaobing-v2.3.22.zip",
-  "package_sha256": "19fa71286e85087b49164b3264a5c2a50e0878d3ad7a382958c2b6f196be3049",
-  "built_at": "2026-12-14T11:14:38",
-  "file_count": 556,
+  "version": "2.3.23",
+  "package": "xiaobing-v2.3.23.zip",
+  "package_sha256": "8df36feb7bbb9a2024f90909372d94ea87d075b915f3eb75bede9893f7f29dab",
+  "built_at": "2026-12-14T13:57:43",
+  "file_count": 559,
   "files": {
     ".gitattributes": {
       "size": 342,
@@ -19,12 +19,12 @@
       "sha256": "02483e32c61efcf1150a9064d829aa3381002da42e8ed72e309dde4df87adb04"
     },
     "VERSION": {
-      "size": 7,
-      "sha256": "4a8ab89821ff31ce3dc075150cc84e62b6e506c6bbca060212d3db4e6a56f932"
+      "size": 8,
+      "sha256": "ac7794cbfc31a1492a73edc5589505c40090f3d4a594ecbc53b744b524a560cb"
     },
     "css/style.css": {
-      "size": 170156,
-      "sha256": "5e284759d280c4c2d23b8b80b81f3f1e1b050d12e377720db0113bd1c4a72c35"
+      "size": 174351,
+      "sha256": "a5ef652e94ea5da5f655ad5c52cd6a65dcf8d01690e6b7ca8a4c9ba7fd5acd45"
     },
     "data/_601188_kline.json": {
       "size": 12208,
@@ -1439,12 +1439,12 @@
       "sha256": "bc2e6e8092e1339170ab39c5ae45a59e4927bcfdbadd1439f960378f5ffcd124"
     },
     "index.html": {
-      "size": 25478,
-      "sha256": "e27c5c9c359fc2436e0361e82ca45b01459e7594077f73663a34912ed6d745ca"
+      "size": 25853,
+      "sha256": "e1f8eb9040630cd9a04cb2cf6046d369dd943c425d84e0817297e14f2408b0d7"
     },
     "js/app.js": {
-      "size": 307135,
-      "sha256": "c30e75b6ac5edf3864792aa764e51592c2acaa5d403062956949aae469e6ecff"
+      "size": 312951,
+      "sha256": "6ea8f96d9f71d79c3542c7c4e795c4915301505f03722139f30e8d43723dd949"
     },
     "js/auction.js": {
       "size": 59421,
@@ -1583,8 +1583,8 @@
       "sha256": "eb01d3432c979c1971eadf5553e08fc205d18d298026bfe8555972b94f6b84f0"
     },
     "server/auto_track_once.js": {
-      "size": 44927,
-      "sha256": "e95d29137d161fc44de6c7d7444b73dfe6837e0e9fc07990a713f729607c4465"
+      "size": 50227,
+      "sha256": "ead11dc7f5e75e1d93b3056b4104f2fb1a0e512330895119facb689ac91edc98"
     },
     "server/backfill_settle.js": {
       "size": 4157,
@@ -1607,8 +1607,8 @@
       "sha256": "5a3fb3da82274767c6335d23e3ab88409a82341ea31c3bc496eb405b41b84ffd"
     },
     "server/live_record.js": {
-      "size": 38754,
-      "sha256": "153f9613fbd9d066fbad48cf1fe1ad9fa3b159649bcdbc30c30b5eb86e079d24"
+      "size": 41157,
+      "sha256": "458779552732262c69d5d2764652021d786d4dca5c8903ce10cd99945dc3aa64"
     },
     "server/migrate_to_pg.py": {
       "size": 3596,
@@ -1643,8 +1643,8 @@
       "sha256": "9693de17ce17baad791fde66a71d433d0154021f0964253e2153887220e8ad26"
     },
     "server/tdx_bridge.py": {
-      "size": 155840,
-      "sha256": "171107510a277c3761921c831936d22d01e2f04c11ff551714ecc9d6528e4a74"
+      "size": 160589,
+      "sha256": "41b7a5516e5ca33f2bae6f31254b7c58b727ada98f11fa9011af5e16592b3084"
     },
     "server/test_auction.js": {
       "size": 7513,
@@ -1659,8 +1659,8 @@
       "sha256": "f46207c7c256f29452376df132b60f6b30b110066c58b765f454ed1a050e3179"
     },
     "server/test_auction_render.js": {
-      "size": 6725,
-      "sha256": "145b4a60e345ef6450f745a342bb6eab9ac4fcd7f00a336053d0159264cce639"
+      "size": 7940,
+      "sha256": "1b741594d9c7bfef8f6e17266974b30f9d3f8308dadd0806fa12b34f842dd4c3"
     },
     "server/test_buypoint.js": {
       "size": 19136,
@@ -1730,6 +1730,10 @@
       "size": 17779,
       "sha256": "e52871900e90686168c72976b8e780e8708492bff305b32ed65f80cdcde2c9b2"
     },
+    "server/test_open_alerts.js": {
+      "size": 4968,
+      "sha256": "812c6fc6b21c60394515cec0e8677a459f78cc33f50a7b112b7f014f0424824c"
+    },
     "server/test_papersim.js": {
       "size": 13375,
       "sha256": "c81252f4a4d45aaff8f5f0df91523b0d2b6598d36fdeb6aa389a073f2dbc11b7"
@@ -1762,9 +1766,17 @@
       "size": 8660,
       "sha256": "2adc00ae006d3eefee70ddac1db4668629a31a246cb63b3f77f2328cfea6c45a"
     },
+    "server/test_sell_stress.js": {
+      "size": 9955,
+      "sha256": "6d884f0dd6146a5fae688092d239bb6c95ea40cefdbc617dd86332fce7c73214"
+    },
     "server/test_settle_overdue.js": {
       "size": 9406,
       "sha256": "c6bd926a96f15bcdbb5725a17c19ea833a9a2e86bb39ffe1d586dc485bd826a1"
+    },
+    "server/test_signal_tip.js": {
+      "size": 4024,
+      "sha256": "257aee109d18f3666d9fb9c1398e8d83b351d2de21b812b30b575bb4e5e19744"
     },
     "server/test_strategies.js": {
       "size": 5278,
