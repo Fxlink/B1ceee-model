@@ -214,24 +214,49 @@ public class TradeWatchService extends Service {
         for (JSONObject a : newAlerts) notifyAlert(a);
     }
 
-    /** 一字/封板票开板、回封：一条一个通知，只作观察，不涉及成交 */
+    /** 提醒：一字/封板开板·回封（盘口观察），以及「可买入」参考信号（买点成立、未必成交） */
     private void notifyAlert(JSONObject a) {
-        boolean reseal = "reseal".equals(a.optString("type", ""));
+        String type = a.optString("type", "open");
         String name = a.optString("name", "-");
         String code = a.optString("code", "");
-        String title = (reseal ? "回封 " : "开板 ") + name + " " + code;
+        String strat = a.optString("strategy", "");
+        String t = a.optString("at", "");
+        if (t.length() >= 5) t = t.substring(0, 5);
 
         double px = a.optDouble("price", Double.NaN);
         double lu = a.optDouble("limitUp", Double.NaN);
+
+        if ("buyable".equals(type)) {
+            String who = STRAT_NAME.containsKey(strat) ? STRAT_NAME.get(strat) : strat;
+            String title = who + " 可买 " + name + " " + code;
+            int qty = a.optInt("qty", 0);
+            String reason = a.optString("reason", "");
+            String basis = a.optString("basis", "");
+            String summary = "触发 " + fmt(px) + " · 涨停 " + fmt(lu)
+                    + (qty > 0 ? " · " + qty + " 股" : "");
+            String big = who + " 买点已成立（按本人教材，不是建议追高）\n"
+                    + "触发价 " + fmt(px) + " · 涨停 " + fmt(lu)
+                    + (qty > 0 ? " · 计划 " + qty + " 股" : "") + "\n"
+                    + (reason.length() > 0 ? "未成交原因：" + reason + "\n" : "")
+                    + (basis.length() > 0 ? "口径：" + basis + "\n" : "")
+                    + "时间 " + t;
+            NotifyHelper.alertFor(this, alertKey(a), strat, title, summary, big);
+            return;
+        }
+
+        boolean reseal = "reseal".equals(type);
+        String title = (reseal ? "回封 " : "开板 ") + name + " " + code;
+
         int lbc = a.optInt("lbc", 0);
-        String t = a.optString("at", "");
-        if (t.length() >= 5) t = t.substring(0, 5);
 
         String boards = lbc >= 2 ? lbc + " 连板" : "首板";
         String summary = "现价 " + fmt(px) + " · 涨停 " + fmt(lu) + " · " + boards;
         String big = (reseal ? "已回封涨停线 · " : "已跌破涨停价 · ")
                 + "现价 " + fmt(px) + " · 涨停 " + fmt(lu)
-                + "\n" + boards + " · " + t + "\n实盘四人不买一字/封板，只作观察";
+                + "\n" + boards + " · " + t + "\n"
+                + (reseal
+                    ? "龙行刺买三 / 庄主弱转强 会在回封价（涨停价）成交并记入胜率"
+                    : "开板不追；等重新封回涨停价才按本人买点成交");
 
         NotifyHelper.alert(this, alertKey(a), title, summary, big);
     }

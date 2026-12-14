@@ -32,7 +32,7 @@ final class NotifyHelper {
 
         NotificationChannel alert = new NotificationChannel(
                 CH_ALERT, "开板 / 回封提醒", NotificationManager.IMPORTANCE_HIGH);
-        alert.setDescription("一字、封板票盘中开板或回封各推一条，只作观察，实盘四人不买");
+        alert.setDescription("一字/封板盘中开板、回封，以及四人买点成立的「可买」参考各推一条");
         alert.enableVibration(true);
         alert.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         nm.createNotificationChannel(alert);
@@ -107,11 +107,17 @@ final class NotifyHelper {
         nm.notify(nid, b.build());
     }
 
-    /** 一条盘口提醒：一字/封板票开板、回封（只作观察，不是成交） */
+    /** 一条盘口提醒：一字/封板票开板、回封（不是成交） */
     static void alert(Context ctx, String key, String title, String summary, String bigText) {
+        alertFor(ctx, key, null, title, summary, bigText);
+    }
+
+    /** 带账户标记的提醒：点它直接跳到对应人的页签 */
+    static void alertFor(Context ctx, String key, String account, String title, String summary, String bigText) {
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
 
+        int reqCode = (key == null ? 0 : Math.abs(key.hashCode()));
         Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? new Notification.Builder(ctx, CH_ALERT)
                 : new Notification.Builder(ctx);
@@ -123,7 +129,7 @@ final class NotifyHelper {
                 .setShowWhen(true)
                 .setPriority(Notification.PRIORITY_HIGH)
                 .setDefaults(Notification.DEFAULT_ALL)
-                .setContentIntent(openApp(ctx));
+                .setContentIntent(openApp(ctx, account, reqCode));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             b.setVisibility(Notification.VISIBILITY_PUBLIC);
         }

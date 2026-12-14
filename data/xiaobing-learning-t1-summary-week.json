@@ -1,0 +1,932 @@
+{
+ "generatedAt": "2026-12-05 15:50:00",
+ "window": {
+  "from": "20261127",
+  "to": "20261204",
+  "days": 5
+ },
+ "cost": 0.0015,
+ "caveat": "T+1 口径：买入当日不卖，一律次日开盘卖（与账户限制一致）；对照版 auction-backtest-result.json 是 T+0 当日止损/收盘卖口径，两者不可直接比较。竞价额/竞价换手/未匹配买量/板块梯队历史不可得，验证的是 gap + 昨日身份骨架，非完整战法",
+ "universe": {
+  "executable": 72,
+  "mainNonST": 72,
+  "skip": {
+   "unbuyable": 293,
+   "gapTooHigh": 68,
+   "gapTooLow": 298,
+   "noBar": 1
+  }
+ },
+ "overall": {
+  "all": {
+   "n": 72,
+   "mean": 4.041,
+   "median": 3.99,
+   "p10": -0.58,
+   "p90": 7.71,
+   "winRate": 84.7,
+   "avgWin": 5.16,
+   "avgLoss": -2.14,
+   "plRatio": 2.41,
+   "t": 9.06,
+   "touchLuRate": 59.7,
+   "sealLuRate": 47.2,
+   "stopRate": 15.3
+  },
+  "mainNonST": {
+   "n": 72,
+   "mean": 4.041,
+   "median": 3.99,
+   "p10": -0.58,
+   "p90": 7.71,
+   "winRate": 84.7,
+   "avgWin": 5.16,
+   "avgLoss": -2.14,
+   "plRatio": 2.41,
+   "t": 9.06,
+   "touchLuRate": 59.7,
+   "sealLuRate": 47.2,
+   "stopRate": 15.3
+  },
+  "mainNonST_D1": {
+   "n": 72,
+   "mean": 3.134,
+   "median": 4.684,
+   "p10": -3.579,
+   "p90": 5.85,
+   "winRate": 83.3,
+   "avgWin": 4.42,
+   "avgLoss": -3.31,
+   "plRatio": 1.34,
+   "t": 8.14,
+   "touchLuRate": 59.7,
+   "sealLuRate": 47.2,
+   "stopRate": 15.3
+  },
+  "mainNonST_H3": {
+   "n": 72,
+   "mean": 5.6,
+   "median": 5.859,
+   "p10": -3.643,
+   "p90": 12.49,
+   "winRate": 77.8,
+   "avgWin": 8.2,
+   "avgLoss": -3.49,
+   "plRatio": 2.35,
+   "t": 7.7,
+   "touchLuRate": 59.7,
+   "sealLuRate": 47.2,
+   "stopRate": 15.3
+  }
+ },
+ "byGrade": {
+  "S": {
+   "grade": "S",
+   "n": 0
+  },
+  "A": {
+   "grade": "A",
+   "n": 0
+  },
+  "B": {
+   "grade": "B",
+   "n": 24,
+   "mean": 3.127,
+   "median": 3.31,
+   "p10": -2.67,
+   "p90": 6.98,
+   "winRate": 75,
+   "avgWin": 5.21,
+   "avgLoss": -3.13,
+   "plRatio": 1.66,
+   "t": 3.67,
+   "touchLuRate": 50,
+   "sealLuRate": 37.5,
+   "stopRate": 29.2,
+   "retD1Mean": 2.07,
+   "retH3Mean": 3.077
+  },
+  "C": {
+   "grade": "C",
+   "n": 48,
+   "mean": 4.498,
+   "median": 3.99,
+   "p10": -0.12,
+   "p90": 8,
+   "winRate": 89.6,
+   "avgWin": 5.13,
+   "avgLoss": -0.95,
+   "plRatio": 5.42,
+   "t": 8.95,
+   "touchLuRate": 64.6,
+   "sealLuRate": 52.1,
+   "stopRate": 8.3,
+   "retD1Mean": 3.666,
+   "retH3Mean": 6.861
+  },
+  "D": {
+   "grade": "D",
+   "n": 0
+  }
+ },
+ "split": {
+  "midDate": "20261202",
+  "inSample": {
+   "all": {
+    "n": 66,
+    "mean": 4.181,
+    "median": 4.06,
+    "p10": -0.58,
+    "p90": 7.98,
+    "winRate": 84.8,
+    "avgWin": 5.21,
+    "avgLoss": -1.59,
+    "plRatio": 3.28,
+    "t": 9.34,
+    "touchLuRate": 57.6,
+    "sealLuRate": 48.5,
+    "stopRate": 13.6
+   },
+   "S": {
+    "n": 0
+   },
+   "A": {
+    "n": 0
+   },
+   "top": {
+    "n": 0
+   },
+   "AB": {
+    "n": 21,
+    "mean": 3.469,
+    "median": 4.06,
+    "p10": -2.22,
+    "p90": 6.98,
+    "winRate": 76.2,
+    "avgWin": 5.25,
+    "avgLoss": -2.23,
+    "plRatio": 2.35,
+    "t": 4.33,
+    "touchLuRate": 47.6,
+    "sealLuRate": 38.1,
+    "stopRate": 23.8
+   }
+  },
+  "outSample": {
+   "all": {
+    "n": 6,
+    "mean": 2.501,
+    "median": 3.071,
+    "p10": -7.65,
+    "p90": 6.52,
+    "winRate": 83.3,
+    "avgWin": 4.53,
+    "avgLoss": -7.65,
+    "plRatio": 0.59,
+    "t": 1.26,
+    "touchLuRate": 83.3,
+    "sealLuRate": 33.3,
+    "stopRate": 33.3
+   },
+   "S": {
+    "n": 0
+   },
+   "A": {
+    "n": 0
+   },
+   "top": {
+    "n": 0
+   },
+   "AB": {
+    "n": 3,
+    "mean": 0.734,
+    "median": 2.793,
+    "p10": -7.65,
+    "p90": 2.793,
+    "winRate": 66.7,
+    "avgWin": 4.93,
+    "avgLoss": -7.65,
+    "plRatio": 0.64,
+    "t": 0.21,
+    "touchLuRate": 66.7,
+    "sealLuRate": 33.3,
+    "stopRate": 66.7
+   }
+  }
+ },
+ "byScore": {
+  "50-55": {
+   "n": 0
+  },
+  "55-60": {
+   "n": 0
+  },
+  "60-65": {
+   "n": 0
+  },
+  "65-70": {
+   "n": 14,
+   "mean": 5.35,
+   "median": 5.35,
+   "p10": 3.21,
+   "p90": 7.44,
+   "winRate": 92.9,
+   "avgWin": 5.77,
+   "avgLoss": -0.12,
+   "plRatio": 48.09,
+   "t": 9.05,
+   "touchLuRate": 78.6,
+   "sealLuRate": 71.4,
+   "stopRate": 7.1
+  },
+  "70-75": {
+   "n": 34,
+   "mean": 4.147,
+   "median": 3.48,
+   "p10": -0.15,
+   "p90": 8,
+   "winRate": 88.2,
+   "avgWin": 4.85,
+   "avgLoss": -1.15,
+   "plRatio": 4.21,
+   "t": 6.31,
+   "touchLuRate": 58.8,
+   "sealLuRate": 44.1,
+   "stopRate": 8.8
+  },
+  "75-80": {
+   "n": 23,
+   "mean": 2.956,
+   "median": 3.31,
+   "p10": -2.67,
+   "p90": 6.91,
+   "winRate": 73.9,
+   "avgWin": 5.1,
+   "avgLoss": -3.13,
+   "plRatio": 1.63,
+   "t": 3.39,
+   "touchLuRate": 47.8,
+   "sealLuRate": 34.8,
+   "stopRate": 26.1
+  },
+  "80-85": {
+   "n": 1,
+   "mean": 7.06,
+   "median": 7.06,
+   "p10": 7.06,
+   "p90": 7.06,
+   "winRate": 100,
+   "avgWin": 7.06,
+   "avgLoss": 0,
+   "plRatio": null,
+   "t": null,
+   "touchLuRate": 100,
+   "sealLuRate": 100,
+   "stopRate": 100
+  },
+  "85-90": {
+   "n": 0
+  },
+  "90-95": {
+   "n": 0
+  },
+  "95-100": {
+   "n": 0
+  }
+ },
+ "byGap": {
+  "g1_2": {
+   "n": 0
+  },
+  "g2_3": {
+   "n": 0
+  },
+  "g3_4": {
+   "n": 39,
+   "mean": 4.288,
+   "median": 3.75,
+   "p10": -1.56,
+   "p90": 8.66,
+   "winRate": 84.6,
+   "avgWin": 5.34,
+   "avgLoss": -1.52,
+   "plRatio": 3.52,
+   "t": 6.76,
+   "touchLuRate": 48.7,
+   "sealLuRate": 41,
+   "stopRate": 10.3
+  },
+  "g4_5": {
+   "n": 31,
+   "mean": 3.65,
+   "median": 4.39,
+   "p10": -0.58,
+   "p90": 7.06,
+   "winRate": 83.9,
+   "avgWin": 4.91,
+   "avgLoss": -2.89,
+   "plRatio": 1.7,
+   "t": 5.67,
+   "touchLuRate": 71,
+   "sealLuRate": 54.8,
+   "stopRate": 22.6
+  },
+  "g5_6": {
+   "n": 2,
+   "mean": 5.261,
+   "median": 3.071,
+   "p10": 3.071,
+   "p90": 3.071,
+   "winRate": 100,
+   "avgWin": 5.26,
+   "avgLoss": 0,
+   "plRatio": null,
+   "t": 3.4,
+   "touchLuRate": 100,
+   "sealLuRate": 50,
+   "stopRate": 0
+  },
+  "g6_8": {
+   "n": 0
+  }
+ },
+ "factorIC": {
+  "score": {
+   "ic": -0.367,
+   "posDays": 1,
+   "days": 2,
+   "posRate": 50,
+   "t": -1.22
+  },
+  "lbc": {
+   "ic": 0.2759,
+   "posDays": 1,
+   "days": 2,
+   "posRate": 50,
+   "t": 0.93
+  },
+  "sealRatio": null,
+  "breakCount": {
+   "ic": -0.2901,
+   "posDays": 0,
+   "days": 1,
+   "posRate": 0,
+   "t": null
+  },
+  "turnover": {
+   "ic": -0.1541,
+   "posDays": 1,
+   "days": 2,
+   "posRate": 50,
+   "t": -0.91
+  },
+  "floatMvYi": {
+   "ic": 0.3804,
+   "posDays": 2,
+   "days": 2,
+   "posRate": 100,
+   "t": 2.45
+  },
+  "amountYi": {
+   "ic": 0.1614,
+   "posDays": 2,
+   "days": 2,
+   "posRate": 100,
+   "t": 2.41
+  },
+  "gap": {
+   "ic": 0.4128,
+   "posDays": 2,
+   "days": 2,
+   "posRate": 100,
+   "t": 1.89
+  }
+ },
+ "byLbc": {
+  "首板": {
+   "n": 57,
+   "mean": 4.614,
+   "median": 4.71,
+   "p10": 0.64,
+   "p90": 8,
+   "winRate": 91.2,
+   "avgWin": 5.28,
+   "avgLoss": -2.27,
+   "plRatio": 2.33,
+   "t": 9.8,
+   "touchLuRate": 61.4,
+   "sealLuRate": 52.6,
+   "stopRate": 8.8
+  },
+  "2板": {
+   "n": 11,
+   "mean": 2.268,
+   "median": 3.31,
+   "p10": -1.56,
+   "p90": 4.64,
+   "winRate": 63.6,
+   "avgWin": 4.13,
+   "avgLoss": -0.99,
+   "plRatio": 4.16,
+   "t": 2.75,
+   "touchLuRate": 54.5,
+   "sealLuRate": 27.3,
+   "stopRate": 36.4
+  },
+  "3板": {
+   "n": 2,
+   "mean": -4.115,
+   "median": -7.65,
+   "p10": -7.65,
+   "p90": -7.65,
+   "winRate": 0,
+   "avgWin": 0,
+   "avgLoss": -4.12,
+   "plRatio": 0,
+   "t": -1.65,
+   "touchLuRate": 0,
+   "sealLuRate": 0,
+   "stopRate": 100
+  },
+  "4板": {
+   "n": 2,
+   "mean": 5.595,
+   "median": 3.21,
+   "p10": 3.21,
+   "p90": 3.21,
+   "winRate": 100,
+   "avgWin": 5.6,
+   "avgLoss": 0,
+   "plRatio": null,
+   "t": 3.32,
+   "touchLuRate": 100,
+   "sealLuRate": 50,
+   "stopRate": 0
+  },
+  "5板以上": {
+   "n": 0
+  }
+ },
+ "byMv": {
+  "<20亿": {
+   "n": 1,
+   "mean": 7.98,
+   "median": 7.98,
+   "p10": 7.98,
+   "p90": 7.98,
+   "winRate": 100,
+   "avgWin": 7.98,
+   "avgLoss": 0,
+   "plRatio": null,
+   "t": null,
+   "touchLuRate": 100,
+   "sealLuRate": 100,
+   "stopRate": 0
+  },
+  "20-50亿": {
+   "n": 5,
+   "mean": 0.18,
+   "median": 0.67,
+   "p10": -7.65,
+   "p90": 3.56,
+   "winRate": 60,
+   "avgWin": 3.74,
+   "avgLoss": -5.16,
+   "plRatio": 0.72,
+   "t": 0.08,
+   "touchLuRate": 20,
+   "sealLuRate": 20,
+   "stopRate": 40
+  },
+  "50-100亿": {
+   "n": 14,
+   "mean": 4.502,
+   "median": 3.99,
+   "p10": -1.56,
+   "p90": 8,
+   "winRate": 78.6,
+   "avgWin": 6.22,
+   "avgLoss": -1.81,
+   "plRatio": 3.43,
+   "t": 3.55,
+   "touchLuRate": 64.3,
+   "sealLuRate": 42.9,
+   "stopRate": 21.4
+  },
+  "100-300亿": {
+   "n": 39,
+   "mean": 3.863,
+   "median": 3.48,
+   "p10": -0.15,
+   "p90": 7.47,
+   "winRate": 87.2,
+   "avgWin": 4.66,
+   "avgLoss": -1.53,
+   "plRatio": 3.04,
+   "t": 7.47,
+   "touchLuRate": 56.4,
+   "sealLuRate": 43.6,
+   "stopRate": 12.8
+  },
+  ">300亿": {
+   "n": 13,
+   "mean": 5.26,
+   "median": 5.35,
+   "p10": 3.21,
+   "p90": 7.44,
+   "winRate": 92.3,
+   "avgWin": 5.71,
+   "avgLoss": -0.12,
+   "plRatio": 47.57,
+   "t": 8.35,
+   "touchLuRate": 76.9,
+   "sealLuRate": 69.2,
+   "stopRate": 7.7
+  }
+ },
+ "byAmount": {
+  "<5亿": {
+   "n": 24,
+   "mean": 3.885,
+   "median": 3.33,
+   "p10": 0.64,
+   "p90": 6.99,
+   "winRate": 91.7,
+   "avgWin": 4.41,
+   "avgLoss": -1.94,
+   "plRatio": 2.28,
+   "t": 5.12,
+   "touchLuRate": 54.2,
+   "sealLuRate": 41.7,
+   "stopRate": 8.3
+  },
+  "5-10亿": {
+   "n": 19,
+   "mean": 3.925,
+   "median": 5.3,
+   "p10": -2.67,
+   "p90": 7.06,
+   "winRate": 78.9,
+   "avgWin": 5.61,
+   "avgLoss": -2.4,
+   "plRatio": 2.34,
+   "t": 4.57,
+   "touchLuRate": 52.6,
+   "sealLuRate": 47.4,
+   "stopRate": 21.1
+  },
+  "10-20亿": {
+   "n": 12,
+   "mean": 3.123,
+   "median": 3.31,
+   "p10": -1.56,
+   "p90": 5.69,
+   "winRate": 83.3,
+   "avgWin": 4.67,
+   "avgLoss": -4.61,
+   "plRatio": 1.01,
+   "t": 2.66,
+   "touchLuRate": 58.3,
+   "sealLuRate": 33.3,
+   "stopRate": 25
+  },
+  ">20亿": {
+   "n": 17,
+   "mean": 5.039,
+   "median": 5.35,
+   "p10": -0.15,
+   "p90": 7.47,
+   "winRate": 82.4,
+   "avgWin": 6.18,
+   "avgLoss": -0.28,
+   "plRatio": 21.81,
+   "t": 5.96,
+   "touchLuRate": 76.5,
+   "sealLuRate": 64.7,
+   "stopRate": 11.8
+  }
+ },
+ "bySentiment": {
+  "弱(<45家)": {
+   "n": 0
+  },
+  "中(45-79)": {
+   "n": 8,
+   "mean": 1.506,
+   "median": 2.793,
+   "p10": -7.65,
+   "p90": 6.52,
+   "winRate": 62.5,
+   "avgWin": 4.53,
+   "avgLoss": -3.54,
+   "plRatio": 1.28,
+   "t": 0.93,
+   "touchLuRate": 75,
+   "sealLuRate": 25,
+   "stopRate": 37.5
+  },
+  "强(≥80家)": {
+   "n": 64,
+   "mean": 4.358,
+   "median": 4.39,
+   "p10": -0.12,
+   "p90": 7.98,
+   "winRate": 87.5,
+   "avgWin": 5.21,
+   "avgLoss": -1.62,
+   "plRatio": 3.23,
+   "t": 9.82,
+   "touchLuRate": 57.8,
+   "sealLuRate": 50,
+   "stopRate": 12.5
+  }
+ },
+ "byRegime": {
+  "up": {
+   "n": 0
+  },
+  "down": {
+   "n": 0
+  }
+ },
+ "dailyEquity": [
+  {
+   "D": "20261127",
+   "n": 54,
+   "avgRet": 4.966
+  },
+  {
+   "D": "20261130",
+   "n": 10,
+   "avgRet": 1.075
+  },
+  {
+   "D": "20261201",
+   "n": 2,
+   "avgRet": -1.48
+  },
+  {
+   "D": "20261202",
+   "n": 4,
+   "avgRet": 2.285
+  },
+  {
+   "D": "20261203",
+   "n": 2,
+   "avgRet": 2.932
+  }
+ ],
+ "closeSell": {
+  "note": "T+1 尾盘卖口径：买入＝当日开盘价，卖出＝次日收盘价（对应卖出窗口 10:30–15:30，14:50 前后兑现）。与上面的开盘卖口径逐档对照。",
+  "all": {
+   "n": 70,
+   "mean": 3.999,
+   "median": 4.51,
+   "p10": -2.79,
+   "p90": 9.14,
+   "winRate": 81.4,
+   "avgWin": 5.81,
+   "avgLoss": -3.94,
+   "plRatio": 1.47,
+   "t": 6.46,
+   "touchLuRate": 59.7,
+   "sealLuRate": 47.2,
+   "stopRate": 15.3
+  },
+  "byGrade": {
+   "S": {
+    "n": 0,
+    "edgePct": null
+   },
+   "A": {
+    "n": 0,
+    "edgePct": null
+   },
+   "B": {
+    "n": 23,
+    "mean": 2.366,
+    "median": 4.33,
+    "p10": -3.29,
+    "p90": 6.99,
+    "winRate": 73.9,
+    "avgWin": 4.86,
+    "avgLoss": -4.7,
+    "plRatio": 1.03,
+    "t": 2.29,
+    "touchLuRate": 50,
+    "sealLuRate": 37.5,
+    "stopRate": 29.2,
+    "openMean": 3.127,
+    "openWinRate": 75,
+    "edgePct": -0.761
+   },
+   "C": {
+    "n": 47,
+    "mean": 4.798,
+    "median": 4.73,
+    "p10": -2.21,
+    "p90": 10.38,
+    "winRate": 85.1,
+    "avgWin": 6.21,
+    "avgLoss": -3.29,
+    "plRatio": 1.89,
+    "t": 6.45,
+    "touchLuRate": 64.6,
+    "sealLuRate": 52.1,
+    "stopRate": 8.3,
+    "openMean": 4.498,
+    "openWinRate": 89.6,
+    "edgePct": 0.3
+   },
+   "D": {
+    "n": 0,
+    "edgePct": null
+   }
+  },
+  "split": {
+   "inSample": {
+    "all": {
+     "n": 66,
+     "mean": 4.377,
+     "median": 4.7,
+     "p10": -2.37,
+     "p90": 8.93,
+     "winRate": 84.8,
+     "avgWin": 5.65,
+     "avgLoss": -2.77,
+     "plRatio": 2.04,
+     "t": 8.03,
+     "touchLuRate": 57.6,
+     "sealLuRate": 48.5,
+     "stopRate": 13.6
+    },
+    "S": {
+     "n": 0
+    },
+    "A": {
+     "n": 0
+    },
+    "top": {
+     "n": 0
+    }
+   },
+   "outSample": {
+    "all": {
+     "n": 4,
+     "mean": -2.245,
+     "median": -8.02,
+     "p10": -12.27,
+     "p90": -3.29,
+     "winRate": 25,
+     "avgWin": 14.6,
+     "avgLoss": -7.86,
+     "plRatio": 1.86,
+     "t": -0.44,
+     "touchLuRate": 83.3,
+     "sealLuRate": 33.3,
+     "stopRate": 33.3
+    },
+    "S": {
+     "n": 0
+    },
+    "A": {
+     "n": 0
+    },
+    "top": {
+     "n": 0
+    }
+   }
+  },
+  "edge": {
+   "max<=3": {
+    "n": 0,
+    "edgePct": null
+   },
+   "max=4": {
+    "n": 0,
+    "edgePct": null
+   },
+   "max5-6": {
+    "n": 72,
+    "openMean": 4.041,
+    "closeMean": 3.999,
+    "edgePct": -0.042
+   },
+   "max=7": {
+    "n": 0,
+    "edgePct": null
+   },
+   "max>=8": {
+    "n": 0,
+    "edgePct": null
+   }
+  }
+ },
+ "byScoreCum": {
+  ">=60": {
+   "n": 72,
+   "mean": 4.041,
+   "median": 3.99,
+   "p10": -0.58,
+   "p90": 7.71,
+   "winRate": 84.7,
+   "avgWin": 5.16,
+   "avgLoss": -2.14,
+   "plRatio": 2.41,
+   "t": 9.06,
+   "touchLuRate": 59.7,
+   "sealLuRate": 47.2,
+   "stopRate": 15.3
+  },
+  ">=65": {
+   "n": 72,
+   "mean": 4.041,
+   "median": 3.99,
+   "p10": -0.58,
+   "p90": 7.71,
+   "winRate": 84.7,
+   "avgWin": 5.16,
+   "avgLoss": -2.14,
+   "plRatio": 2.41,
+   "t": 9.06,
+   "touchLuRate": 59.7,
+   "sealLuRate": 47.2,
+   "stopRate": 15.3
+  },
+  ">=70": {
+   "n": 58,
+   "mean": 3.725,
+   "median": 3.48,
+   "p10": -1.56,
+   "p90": 7.98,
+   "winRate": 82.8,
+   "avgWin": 4.99,
+   "avgLoss": -2.34,
+   "plRatio": 2.13,
+   "t": 7.08,
+   "touchLuRate": 55.2,
+   "sealLuRate": 41.4,
+   "stopRate": 17.2
+  },
+  ">=75": {
+   "n": 24,
+   "mean": 3.127,
+   "median": 3.31,
+   "p10": -2.67,
+   "p90": 6.98,
+   "winRate": 75,
+   "avgWin": 5.21,
+   "avgLoss": -3.13,
+   "plRatio": 1.66,
+   "t": 3.67,
+   "touchLuRate": 50,
+   "sealLuRate": 37.5,
+   "stopRate": 29.2
+  },
+  ">=78": {
+   "n": 4,
+   "mean": 2.135,
+   "median": -1.56,
+   "p10": -2.67,
+   "p90": 5.71,
+   "winRate": 50,
+   "avgWin": 6.38,
+   "avgLoss": -2.12,
+   "plRatio": 3.02,
+   "t": 0.99,
+   "touchLuRate": 25,
+   "sealLuRate": 25,
+   "stopRate": 75
+  },
+  ">=80": {
+   "n": 1,
+   "mean": 7.06,
+   "median": 7.06,
+   "p10": 7.06,
+   "p90": 7.06,
+   "winRate": 100,
+   "avgWin": 7.06,
+   "avgLoss": 0,
+   "plRatio": null,
+   "t": null,
+   "touchLuRate": 100,
+   "sealLuRate": 100,
+   "stopRate": 100
+  },
+  ">=82": {
+   "n": 0
+  },
+  ">=84": {
+   "n": 0
+  },
+  ">=86": {
+   "n": 0
+  },
+  ">=88": {
+   "n": 0
+  },
+  ">=90": {
+   "n": 0
+  }
+ }
+}

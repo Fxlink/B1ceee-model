@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "2.3.23",
-  "package": "xiaobing-v2.3.23.zip",
-  "package_sha256": "8df36feb7bbb9a2024f90909372d94ea87d075b915f3eb75bede9893f7f29dab",
-  "published_at": "2026-12-14T13:57:43",
-  "note": "① 一字/封板票独立展示位+开板/回封提醒（页面+服务端+APK） ② 卖出链路压测+庄主-8%/女王-5%风控兜底 ③ 修基准日错记成今天（导致0只可买）+污染快照作废重算+补采标注+断档提示 ④ 手机端密度优化+APK v1.2（点通知直达账户）"
+  "version": "2.3.24",
+  "package": "xiaobing-v2.3.24.zip",
+  "package_sha256": "17cd2df2da5efccede3b6d3ebb8efa8f20b8ff61a7647d6c8119c21cc3a03cae",
+  "published_at": "2026-12-14T14:17:10",
+  "note": "v2.3.24: 开板回封照买并计入胜率；所有本人买点成立的票推「可买」参考（含挂不进/资金不足/账单拒单原因）"
 }

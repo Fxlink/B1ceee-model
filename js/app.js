@@ -1786,15 +1786,22 @@ function trackFeedEvents(today) {
       price: Number(r.closePrice), pnlPct: r.pnlPct, reason: r.closeReason });
   });
 
-  // 一字/封板票的开板/回封提醒：不是成交，只是盘口事件，单独一种行
+  // 一字/封板票的开板/回封提醒 + 「可买入」信号提醒：都不是成交，单独成行
   (AUTO.alerts || []).forEach(a => {
     if (!a || !a.code) return;
     const ts = String(a.ts || '').trim();
     const ymd = ts.slice(0, 10).replace(/-/g, '');
     if (ymd && ymd !== String(today)) return;
-    const key = 'a|' + a.code + '|' + (a.type || '') + '|' + ts;
+    const key = 'a|' + a.code + '|' + (a.type || '') + '|' + (a.strategy || '') + '|' + ts;
     if (seen[key]) return;
     seen[key] = 1;
+    if (a.type === 'buyable') {
+      evs.push({ type: 'buyable', person: a.strategy || null,
+        tsKey: (ymd || '19700101') + ' ' + (hhmmOf(ts) || '00:00'),
+        ymd: ymd, hhmm: hhmmOf(ts), code: String(a.code), name: a.name || a.code,
+        price: a.price, limitUp: a.limitUp, qty: a.qty, reason: a.reason, basis: a.basis });
+      return;
+    }
     evs.push({ type: 'alert', alertType: a.type || 'open', person: null,
       tsKey: ts.slice(0, 10).replace(/-/g, '') + ' ' + (hhmmOf(ts) || '00:00'),
       ymd: ymd, hhmm: hhmmOf(ts), code: String(a.code), name: a.name || a.code,
@@ -1843,7 +1850,20 @@ function renderTrackPanel() {
         <span class="feed-person">盯盘</span>
         <span class="feed-act alert">${isOpen ? '开板' : '回封'}</span>
         <span class="feed-stock">${name} <em>${code}</em></span>
-        <span class="feed-meta">现价 ${pxTxt} · 涨停 ${luTxt}${lbcTxt} · 实盘不买，只作观察</span>
+        <span class="feed-meta">现价 ${pxTxt} · 涨停 ${luTxt}${lbcTxt} · 开板后回封即按本人买点成交</span>
+      </div>`;
+    }
+    if (e.type === 'buyable') {
+      const pxTxt = e.price == null ? '—' : Number(e.price).toFixed(2);
+      const luTxt = e.limitUp == null ? '—' : Number(e.limitUp).toFixed(2);
+      const qtyTxt = Number(e.qty) > 0 ? ' · ' + Number(e.qty) + ' 股' : '';
+      return `<div class="feed-row buyable">
+        <span class="feed-time">${stratEsc(timeTxt)}</span>
+        <span class="feed-person">${stratEsc(STRAT_NAME[e.person] || e.person || '—')}</span>
+        <span class="feed-act buyable">可买</span>
+        <span class="feed-stock">${name} <em>${code}</em></span>
+        <span class="feed-meta">触发 ${pxTxt} · 涨停 ${luTxt}${qtyTxt} · ${stratEsc(e.reason || '本人买点成立')}</span>
+        ${e.basis ? `<span class="feed-basis">${stratEsc(e.basis)}</span>` : ''}
       </div>`;
     }
     const pnlCls = e.pnlPct == null ? '' : (Number(e.pnlPct) > 0 ? 'up' : 'dn');
@@ -4140,7 +4160,7 @@ function auctionCard(c) {
       ? `<span class="a-tag" title="${esc(lxs.funnel.text)}">漏斗提示 ${lxs.funnel.hit.length}</span>` : '',
   ].join('') : '';
 
-  const oneWordBadge = c.oneWord ? '<span class="a-tag warn">⛔ 一字/封板·实盘不买</span>' : '';
+  const oneWordBadge = c.oneWord ? '<span class="a-tag warn">⛔ 一字/封板·9:25 买不到</span>' : '';
 
   // 大白话在前：先说能不能买、挂多少钱、买多少，专业指标收进折叠区
   const plainBlock = pl ? `
@@ -4215,7 +4235,7 @@ function auctionWatchRow(c) {
   const upTxt = lbc >= 1
     ? '今天封住 → 明天 ' + (lbc + 1) + ' 板，才够格进 ①'
     : '今天封板 → 明天才算连板候选';
-  const owBadge = c.oneWord ? '<span class="aw-tag" style="color:#c0392b">⛔ 一字/封板·实盘不买</span>' : '';
+  const owBadge = c.oneWord ? '<span class="aw-tag" style="color:#c0392b">⛔ 一字/封板·9:25 买不到</span>' : '';
   return `<div class="aw-item">
     <div class="aw-row">
       <span class="aw-name"><b>${esc(c.name)}</b><span class="code">${c.code}</span></span>
@@ -4249,9 +4269,9 @@ function auctionOneWordRow(c) {
       <span class="ow-brk ${brk > 0 ? 'warn' : ''}">${brkTxt}</span>
       <span class="ow-sec">${sector}</span>
       <span class="ow-score">${c.score} 分 · ${c.grade}</span>
-      <span class="ow-tag">⛔ 实盘不买</span>
+      <span class="ow-tag">⛔ 9:25 买不到</span>
     </div>
-    <div class="ow-next">实盘四账户不买：竞价封死买不进，硬排单只会给封单抬轿子。盘中若开板会推一条通知，明天再按分歧/接力口径看。</div>
+    <div class="ow-next">竞价封死＝当下买不进，硬排单只会给封单抬轿子。<b>盘中开板后不是一律不买</b>：只要重新封回（涨停价），龙行刺买三·回封、庄主弱转强·回封就会按涨停价成交并推一条「可买入」通知；小冰（9:30 开盘价口径）与女王（要等回踩）开板不追。</div>
   </div>`;
 }
 
@@ -4308,7 +4328,7 @@ function renderAuctionTriage(r) {
       <div class="avt-line" style="margin-top:8px">
         <span class="avt-chip exec">可挂单 S<small>${picks.length} 只</small></span>
         <span class="avt-chip watch">只看不做 A<small>${watch.length} 只</small></span>
-        ${oneWordList.length ? `<span class="avt-chip oneword">一字/封板 不买<small>${oneWordList.length} 只</small></span>` : ''}
+        ${oneWordList.length ? `<span class="avt-chip oneword">一字/封板 9:25 买不到<small>${oneWordList.length} 只</small></span>` : ''}
         <span class="avt-chip block">${DG.stale ? DG.label + ' 复盘 B/C/D' : '今日回避 B/C/D'}<small>${blocked.length} 只</small></span>
       </div>
       ${DG.stale ? `<div class="avt-sub">以上是 <b>${esc(DG.label)}</b> 的复盘统计，不是今天的新名单。今天${DG.tradeDay ? '竞价' : '休市'}，没有可执行推荐。</div>` : ''}
