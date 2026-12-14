@@ -1,0 +1,13 @@
+﻿==========================================================
+  小冰模型 发布包构建完成
+==========================================================
+  版本     v2.3.20
+  文件     555 个（原始 11.2MB）
+  安装包   release/xiaobing-v2.3.20.zip  (6.4MB)
+  SHA256   8bf01b006b76be8325985c823dbd4a985e696f8ee91c1f659c1591509ac33596
+  清单     release/manifest.json
+  指针     release/latest.json
+
+  下一步：
+    git add release/ && git commit && git push
+    或由 GitHub Actions 自动发布到 Releases

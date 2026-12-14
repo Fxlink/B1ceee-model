@@ -132,4 +132,25 @@ check('文案卡渲染', wxHtml.includes('微信群文案') && wxHtml.includes('
 check('文案正文', /9:25 竞价观察/.test(wxHtml) && wxHtml.includes('不构成投资建议'), '');
 check('文案无非法值', !/undefined|NaN|\[object/.test(wxHtml), '');
 
+// v2.3.23：一字/封板票独立展示位（买不到，盯开板），且不能同时在「淘汰表」里重复出现
+vm.runInContext(`
+  (function () {
+    const base = state.auctionResult.all.find(x => x.grade === 'S') || state.auctionResult.all[0];
+    const ow = Object.assign({}, base, {
+      code: '600003', name: '一字测试股', oneWord: true, buyable: false,
+      lbc: 4, sealFund: 3.2, breakCount: 1, sector: '测试板块', score: 72, grade: 'S'
+    });
+    state.auctionResult.all = state.auctionResult.all.concat([ow]);
+    state.auctionResult.blocked = state.auctionResult.all
+      .filter(x => ['B', 'C', 'D'].indexOf(x.grade) >= 0);
+    renderAuction();
+  })();
+`, sandbox);
+const owHtml = getEl('auctionOneWord').innerHTML;
+const dropsHtml3 = getEl('auctionDrops').innerHTML;
+check('一字独立展示位', owHtml.includes('一字测试股') && owHtml.includes('实盘不买'), owHtml.length);
+check('一字不进淘汰表', !dropsHtml3.includes('一字测试股'), dropsHtml3.length);
+check('结论条带一字符', /一字/.test(getEl('auctionTriage').innerHTML), '');
+check('一字行有开板提示', /开板/.test(owHtml) && !/undefined|NaN/.test(owHtml), '');
+
 console.log(fail ? ('FAILED ' + fail) : 'ALL_AUCTION_RENDER_PASSED');

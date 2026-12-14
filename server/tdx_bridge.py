@@ -1256,6 +1256,20 @@ def is_trade_day(now=None):
     return True
 
 
+def _prev_weekday(ymd):
+    """日期往前找最近的工作日（只跳周末）。指数日历拿不到时的兜底，
+    避免「基准日 = 今天」把当日自己的涨停池当成昨日涨停池（2026-12-14 事故）。"""
+    try:
+        t = time.strptime(str(ymd), '%Y%m%d')
+    except Exception:
+        return None
+    for _ in range(15):
+        t = time.localtime(time.mktime(t) - 86400)
+        if t.tm_wday < 5:
+            return time.strftime('%Y%m%d', t)
+    return None
+
+
 def resolve_auction_dates(now=None):
     """(base_date, auction_date)
     base_date：'昨日身份'的基准日＝最近一个已收盘交易日；
@@ -1274,17 +1288,32 @@ def resolve_auction_dates(now=None):
     ds = _index_dates() or []
     hm = t.tm_hour * 100 + t.tm_min
     trade_today = is_trade_day(t)
+    # 2026-12-14 修：指数日K拿不到（弱网/重启后缓存空）时，原来会 return (today, today)，
+    # 于是「昨日涨停池」变成今天自己的涨停池，候选全是一字板 → 当天 0 只可买。
+    # 现在一律退回「最近工作日」，宁可基准日保守，也不拿自己的当日池冒充昨日池。
+    def _prevset(excl_today=True):
+        # 指数日K是倒序返回的，必须排一次序再取「最近」，否则拿到的可能是一周前的日期
+        prev = sorted([d for d in ds if d < today])
+        if not prev:
+            fb = _prev_weekday(today)
+            if fb:
+                prev = [fb]
+        return prev
     # 收盘（15:00）前：昨日身份只能是「今天以前」的最近交易日，绝不能取今天
     if trade_today and hm < 1500:
-        prev = [d for d in ds if d < today]
-        return (prev[-1] if prev else today), today
+        prev = _prevset()
+        base = prev[-1] if prev else today
+        if base == today:
+            fb = _prev_weekday(today)
+            base = fb or today
+        return base, today
     if trade_today and today in ds:
         return today, today
-    prev = [d for d in ds if d < today]
+    prev = _prevset()
     if not prev:
         return today, today
     auc = prev[-1]
-    base = prev[-2] if len(prev) >= 2 else auc
+    base = prev[-2] if len(prev) >= 2 else (ds[-1] if ds else (_prev_weekday(auc) or auc))
     return base, auc
 
 
@@ -1982,12 +2011,14 @@ def auto_track_mirror(date=None):
 def auto_track_load(date=None):
     d = str(date or time.strftime('%Y%m%d')).replace('-', '')
     path = os.path.join(AUTO_TRACK_DIR, d + '.json')
-    base = {'date': d, 'records': [], 'updatedAt': None, 'history': []}
+    base = {'date': d, 'records': [], 'updatedAt': None, 'history': [], 'alerts': []}
     try:
         with open(path, 'r', encoding='utf-8') as f:
             obj = json.load(f)
         if isinstance(obj, dict):
             base.update({k: obj.get(k) for k in ('date', 'records', 'updatedAt') if obj.get(k) is not None})
+            # 一字/封板票的开板、回封提醒：原样透出，页面与手机端靠它推通知
+            base['alerts'] = obj.get('alerts') or []
     except Exception:
         pass
     # 最近已结算记录（给页面「历史」一栏，最多 5 天）
@@ -2180,6 +2211,52 @@ def data_health_snapshot():
     }
 
 
+def _signal_meta(signals, today=None):
+    """信号采集的健康度：最近一条、今天有没有、断档了多少个工作日。
+    只做事实陈述，不猜「为什么漏」——漏的原因留给日志/采集器自己说。"""
+    rows = [r for r in (signals or []) if r.get('date')]
+    today = today or time.strftime('%Y%m%d')
+    dates = sorted({str(r['date']).replace('-', '') for r in rows})
+    last = rows[-1] if rows else None
+    meta = {
+        'count': len(rows),
+        'dayCount': len(dates),
+        'lastDate': dates[-1] if dates else None,
+        'lastAt': (last or {}).get('at'),
+        'lastPicks': len((last or {}).get('picks') or []),
+        'hasToday': today in dates,
+        'catchupToday': bool((last or {}).get('catchup')) if today in dates else False,
+        'gapDays': 0,
+        'gapNote': None,
+    }
+    if dates:
+        # 断档 = 相邻两个信号日之间的工作日（周末不算；法定假日按工作日计，文案里说清楚「含假日」）
+        # 以前只算「最近一条→今天」，12-03 到 12-11 中间那一段断档反而看不见。
+        def _workdays_between(a, b):
+            out = []
+            t = time.strptime(a, '%Y%m%d')
+            end = time.strptime(b, '%Y%m%d')
+            while True:
+                t = time.localtime(time.mktime(t) + 86400)
+                if t[:3] >= end[:3]:
+                    break
+                if t.tm_wday < 5:
+                    out.append(time.strftime('%Y%m%d', t))
+            return out
+        gaps = []
+        for i in range(1, len(dates)):
+            gaps.extend(_workdays_between(dates[i - 1], dates[i]))
+        gaps.extend(_workdays_between(dates[-1], today))
+        gaps = sorted(set(gaps))
+        meta['gapDays'] = len(gaps)
+        if gaps:
+            meta['gapDates'] = gaps[-8:]
+            meta['gapNote'] = '信号记录断档 %d 个工作日（最近：%s，含可能撞上的法定假日）；' \
+                              '这段没有采集样本，胜率统计只算有记录的日子' % (
+                len(gaps), '、'.join(g[-4:] for g in gaps[-4:]))
+    return meta
+
+
 def _live_payload():
     """实盘采集日志。只转发原始数据，统计由前端 js/live.js 算。"""
     out = {'status': None, 'signals': [], 'results': [], 'dir': LIVE_DIR,
@@ -2191,6 +2268,7 @@ def _live_payload():
                 out['status'] = json.load(f)
         out['signals'] = _jsonl_rows(os.path.join(LIVE_DIR, 'signals.jsonl'))
         out['results'] = _jsonl_rows(os.path.join(LIVE_DIR, 'results.jsonl'))
+        out['signalMeta'] = _signal_meta(out['signals'])
         # 采集器进程是否真的在跑（status.json 只有心跳，进程可能已退出）
         st = out['status'] or {}
         pid = st.get('pid')

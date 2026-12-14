@@ -1635,7 +1635,7 @@ function trackAdvise(h, priceIn, todayYmd) {
  * 「今日推荐 · 教材门槛」是另一件事：今天在观察的票，不随自动跟踪改动。
  */
 const AUTO = {
-  rows: [], history: [], accounts: {}, entry: null, at: 0, loading: false, err: null, updatedAt: null, dataDate: null,
+  rows: [], history: [], accounts: {}, alerts: [], entry: null, at: 0, loading: false, err: null, updatedAt: null, dataDate: null,
   date() {
     const d = (state.today && state.today.data && state.today.data.auctionDate) || '';
     return String(d).replace(/-/g, '');
@@ -1651,6 +1651,7 @@ const AUTO = {
         AUTO.rows = j.data.records || [];
         AUTO.history = j.data.history || [];
         AUTO.accounts = j.data.accounts || {};
+        AUTO.alerts = j.data.alerts || [];
         AUTO.entry = j.data.entry || null;
         AUTO.dataDate = j.data.date || null;
         AUTO.updatedAt = j.data.updatedAt || null;
@@ -1785,6 +1786,21 @@ function trackFeedEvents(today) {
       price: Number(r.closePrice), pnlPct: r.pnlPct, reason: r.closeReason });
   });
 
+  // 一字/封板票的开板/回封提醒：不是成交，只是盘口事件，单独一种行
+  (AUTO.alerts || []).forEach(a => {
+    if (!a || !a.code) return;
+    const ts = String(a.ts || '').trim();
+    const ymd = ts.slice(0, 10).replace(/-/g, '');
+    if (ymd && ymd !== String(today)) return;
+    const key = 'a|' + a.code + '|' + (a.type || '') + '|' + ts;
+    if (seen[key]) return;
+    seen[key] = 1;
+    evs.push({ type: 'alert', alertType: a.type || 'open', person: null,
+      tsKey: ts.slice(0, 10).replace(/-/g, '') + ' ' + (hhmmOf(ts) || '00:00'),
+      ymd: ymd, hhmm: hhmmOf(ts), code: String(a.code), name: a.name || a.code,
+      price: a.price, limitUp: a.limitUp, lbc: a.lbc });
+  });
+
   evs.forEach(e => { if (!e.tsKey) e.tsKey = (e.ymd || '19700101') + ' ' + (e.hhmm || '00:00'); });
   evs.sort((a, b) => b.tsKey.localeCompare(a.tsKey));
   return evs.slice(0, 30);
@@ -1817,6 +1833,19 @@ function renderTrackPanel() {
       </div>`;
     }
     const timeTxt = mmddText(e.ymd) + ' ' + (e.hhmm || '—');
+    if (e.type === 'alert') {
+      const isOpen = e.alertType !== 'reseal';
+      const pxTxt = e.price == null ? '—' : Number(e.price).toFixed(2);
+      const luTxt = e.limitUp == null ? '—' : Number(e.limitUp).toFixed(2);
+      const lbcTxt = Number(e.lbc) >= 2 ? ' · ' + Number(e.lbc) + ' 连板' : '';
+      return `<div class="feed-row alert">
+        <span class="feed-time">${stratEsc(timeTxt)}</span>
+        <span class="feed-person">盯盘</span>
+        <span class="feed-act alert">${isOpen ? '开板' : '回封'}</span>
+        <span class="feed-stock">${name} <em>${code}</em></span>
+        <span class="feed-meta">现价 ${pxTxt} · 涨停 ${luTxt}${lbcTxt} · 实盘不买，只作观察</span>
+      </div>`;
+    }
     const pnlCls = e.pnlPct == null ? '' : (Number(e.pnlPct) > 0 ? 'up' : 'dn');
     const pnlTxt = e.pnlPct == null ? '—' : (Number(e.pnlPct) > 0 ? '+' : '') + Number(e.pnlPct).toFixed(1) + '%';
     return `<div class="feed-row sell">
@@ -1832,10 +1861,13 @@ function renderTrackPanel() {
     <div class="track-sub">无需任何操作。服务端 9:24 起自己抓竞价，9:25 后第一笔即锁定；盘中约 10 秒刷一次现价、30 秒同步一次成交。更新时间：${stratEsc(trackTimeText(AUTO.updatedAt))}　·　持仓与处置建议看下面各人页签</div>`;
   const body = events.length
     ? `<div class="feed-list">${rows}</div>`
-    : `<div class="track-empty">今天还没有成交记录，9:25 竞价后第一笔触发会出现在这里。</div>`;
+    : `<div class="track-empty">今天还没有成交记录，9:25 竞价后第一笔触发会出现在这里；一字/封板票开板只算提醒，不算成交。</div>`;
 
+  const noteTxt = '口径：四个人四本账，各自从当日全池按本人教材选票、按本人买点成交、按本人卖点卖出，互不共用资金与仓位；同一只票被两人以上买到，会在各自那条各记一遍。买入行的浮动＝现价相对成本；卖出行的盈亏＝该笔扣完费用的净额比例。到期没结算的仓位按卖出日收盘价补平。'
+    + (AUTO.err ? '<span class="track-err">' + stratEsc(AUTO.err) + '</span>' : '');
   host.innerHTML = `<div class="track-box">${head}${body}
-    <div class="track-note">口径：四个人四本账，各自从当日全池按本人教材选票、按本人买点成交、按本人卖点卖出，互不共用资金与仓位；同一只票被两人以上买到，会在各自那条各记一遍。买入行的浮动＝现价相对成本；卖出行的盈亏＝该笔扣完费用的净额比例。到期没结算的仓位按卖出日收盘价补平。${AUTO.err ? '<span class="track-err">' + stratEsc(AUTO.err) + '</span>' : ''}</div></div>`;
+    <details class="track-note-fold"><summary>口径说明</summary><div class="track-note">${noteTxt}</div></details>
+    <div class="track-note track-note-wide">${noteTxt}</div></div>`;
   renderHoldBoxes();
 }
 
@@ -1932,6 +1964,28 @@ function renderTodayReview() {
     results: (state.live && state.live.results) || [],
     quotes: state.today.quotes,
   });
+
+  // 采集健康度：断档、补采这两件事必须显式写在页面上，
+  // 否则用户只会看到「今天没票」而不知道是没采到还是真没票。
+  const meta = (state.live && state.live.signalMeta) || null;
+  if (meta && (meta.gapDays > 0 || meta.catchupToday)) {
+    const tip = document.createElement('div');
+    tip.className = 'live-meta-tip';
+    const bits = [];
+    if (meta.catchupToday) {
+      bits.push('<span class="lmt-tag catchup">盘中补采</span>' +
+        '今天这条信号是 <b>' + stratEsc(String(meta.lastAt || '').slice(11, 16) || '9:30 后') + '</b> 补记的：' +
+        '沿用的是 9:25 冻结的竞价快照（没有被盘中价污染），但买点已经过了，只作当日记账与复盘，不能再挂单。');
+    }
+    if (meta.gapDays > 0) {
+      bits.push('<span class="lmt-tag gap">记录断档</span>' +
+        stratEsc(meta.gapNote || ('信号断档 ' + meta.gapDays + ' 个工作日')) +
+        (meta.lastDate ? '｜最近一条有效信号：' + stratEsc(mmddText(meta.lastDate)) : '') +
+        '。断档的原因通常是采集器当时没在跑，不是系统当天没票。');
+    }
+    tip.innerHTML = bits.map(b => '<div class="lmt-row">' + b + '</div>').join('');
+    host.appendChild(tip);
+  }
 }
 
 /** 侧栏那个小圆点：能买就红点亮起来，空仓就是灰的 */
@@ -4176,6 +4230,44 @@ function auctionWatchRow(c) {
   </div>`;
 }
 
+/* ---- 一字/封板票：符合模式但竞价买不到，实盘一律不买（2026-12-14 用户拍板） ---- */
+function auctionOneWordRow(c) {
+  const gapCls = c.gap >= 0 ? 'up' : 'down';
+  const lbc = Number(c.lbc) || 0;
+  const lbcTxt = lbc >= 2 ? lbc + ' 连板' : (lbc === 1 ? '首板' : '板数未知');
+  const sealTxt = (c.sealFund != null && Number(c.sealFund) > 0)
+    ? '封单 ' + Number(c.sealFund).toFixed(2) + ' 亿' : '封单 —';
+  const brk = Number(c.breakCount) || 0;
+  const brkTxt = brk > 0 ? '竞价已开板 ' + brk + ' 次' : '竞价封死未开板';
+  const sector = c.sector ? esc(c.sector) : '未分类';
+  return `<div class="ow-item">
+    <div class="ow-row">
+      <span class="ow-name"><b>${esc(c.name)}</b><span class="code">${c.code}</span></span>
+      <span class="ow-px ${gapCls}">${c.aucPrice} <small>${c.gap >= 0 ? '+' : ''}${c.gap.toFixed(2)}%</small></span>
+      <span class="ow-lbc">${lbcTxt}</span>
+      <span class="ow-seal">${sealTxt}</span>
+      <span class="ow-brk ${brk > 0 ? 'warn' : ''}">${brkTxt}</span>
+      <span class="ow-sec">${sector}</span>
+      <span class="ow-score">${c.score} 分 · ${c.grade}</span>
+      <span class="ow-tag">⛔ 实盘不买</span>
+    </div>
+    <div class="ow-next">实盘四账户不买：竞价封死买不进，硬排单只会给封单抬轿子。盘中若开板会推一条通知，明天再按分歧/接力口径看。</div>
+  </div>`;
+}
+
+function renderAuctionOneWord(r) {
+  const host = document.getElementById('auctionOneWord');
+  if (!host) return;
+  const all = (r.all || []).filter(c => c.oneWord);
+  // 排序：连板高的在前，同样板数看封单，最后看分数
+  all.sort((a, b) => (Number(b.lbc) || 0) - (Number(a.lbc) || 0)
+    || (Number(b.sealFund) || 0) - (Number(a.sealFund) || 0)
+    || (Number(b.score) || 0) - (Number(a.score) || 0));
+  host.innerHTML = all.length
+    ? all.slice(0, 20).map(auctionOneWordRow).join('')
+    : '<div class="auction-empty">今天竞价没有一字/封板票。</div>';
+}
+
 /* ---- 顶部一句话结论条：今天能挂几只、几只只观察、几只回避 ---- */
 function renderAuctionTriage(r) {
   const el = document.getElementById('auctionTriage');
@@ -4185,7 +4277,8 @@ function renderAuctionTriage(r) {
   const g = (window.AUCTION && AUCTION.GATES) || { exec: ['S'], watch: ['A'] };
   const picks = (r.picks || []).filter(c => g.exec.indexOf(c.grade) >= 0);
   const watch = (r.watch || []).filter(c => g.watch.indexOf(c.grade) >= 0);
-  const blocked = (r.blocked || r.drops || []);
+  const blocked = (r.blocked || r.drops || []).filter(c => !c.oneWord);
+  const oneWordList = (r.all || []).filter(c => c.oneWord);
   const execOk = picks.filter(c => c.buyable);
 
   const now = new Date();
@@ -4215,6 +4308,7 @@ function renderAuctionTriage(r) {
       <div class="avt-line" style="margin-top:8px">
         <span class="avt-chip exec">可挂单 S<small>${picks.length} 只</small></span>
         <span class="avt-chip watch">只看不做 A<small>${watch.length} 只</small></span>
+        ${oneWordList.length ? `<span class="avt-chip oneword">一字/封板 不买<small>${oneWordList.length} 只</small></span>` : ''}
         <span class="avt-chip block">${DG.stale ? DG.label + ' 复盘 B/C/D' : '今日回避 B/C/D'}<small>${blocked.length} 只</small></span>
       </div>
       ${DG.stale ? `<div class="avt-sub">以上是 <b>${esc(DG.label)}</b> 的复盘统计，不是今天的新名单。今天${DG.tradeDay ? '竞价' : '休市'}，没有可执行推荐。</div>` : ''}
@@ -4352,6 +4446,8 @@ function renderAuction() {
     if (holdEl) holdEl.innerHTML = '';
     picksEl.innerHTML = '<div class="auction-empty">未取到竞价数据。请在交易日的 9:15-9:30 点「取当日竞价数据」；非交易时段只能复盘。</div>';
     dropsEl.innerHTML = '';
+    const owEl0 = document.getElementById('auctionOneWord');
+    if (owEl0) owEl0.innerHTML = '';
     const triageEl0 = document.getElementById('auctionTriage');
     if (triageEl0) triageEl0.innerHTML = '';
     const watchEl0 = document.getElementById('auctionWatch');
@@ -4370,6 +4466,8 @@ function renderAuction() {
     if (holdEl) holdEl.innerHTML = '';
     picksEl.innerHTML = '';
     dropsEl.innerHTML = '';
+    const owEl1 = document.getElementById('auctionOneWord');
+    if (owEl1) owEl1.innerHTML = '';
     const triageEl1 = document.getElementById('auctionTriage');
     if (triageEl1) triageEl1.innerHTML = '';
     const watchEl1 = document.getElementById('auctionWatch');
@@ -4534,7 +4632,10 @@ function renderAuction() {
   }
 
   // ── ③ 今日回避（B/C/D）：折叠一行，点开才看 ─────────────────────
-  const rest = (r.blocked || r.drops || []);
+  // 一字/封板票已单独在上一块展示（它们不是"该回避的垃圾票"，是"买不到的好票"），
+  // 这里剔掉，避免同一只票在一个页面出现两遍、两种说法。
+  renderAuctionOneWord(r);
+  const rest = (r.blocked || r.drops || []).filter(c => !c.oneWord);
   const sumEl = document.getElementById('auctionBlockSummary');
   if (sumEl) sumEl.innerHTML = `③ 今日回避（B / C / D）<small>${rest.length} 只 · 点开看为什么，不看也不影响操作</small>`;
   dropsEl.innerHTML = rest.length ? `
