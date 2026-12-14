@@ -2665,7 +2665,17 @@ def auto_track_loop():
                             pass
         except Exception as e:
             print('自动跟踪调度异常：%s' % e)
-        time.sleep(20 if 924 <= int(time.strftime('%H%M')) < 935 else 180)
+        # 2026-12-14：盘中轮询从 3 分钟提到 1 分钟。
+        # 小冰同学的盘中止损按「现价」判定（不拿当日最低价兜底），3 分钟一拍容易整段
+        # 漏掉跌破后短暂回抽的区间；1 分钟能覆盖绝大多数真实跌破。午休照旧 3 分钟，
+        # 收盘后回到 3 分钟，避免全天给行情接口加压。
+        hm_now = int(time.strftime('%H%M'))
+        if 924 <= hm_now < 935:
+            time.sleep(20)
+        elif (930 <= hm_now <= 1130) or (1300 <= hm_now <= 1505):
+            time.sleep(60)
+        else:
+            time.sleep(180)
 
 
 def fetch_watchdata(codes):

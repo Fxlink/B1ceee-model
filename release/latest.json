@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "2.3.21",
-  "package": "xiaobing-v2.3.21.zip",
-  "package_sha256": "84987ed3a7423f5a7c67705ec447e0f10d808f6cccd708207833bb95f318c81b",
-  "published_at": "2026-12-14T10:29:53",
-  "note": "涓€瀛?灏佹澘绁ㄥ睍绀烘斁寮€銆佸疄鐩樺洓璐︽埛鐓ф嫤"
+  "version": "2.3.22",
+  "package": "xiaobing-v2.3.22.zip",
+  "package_sha256": "19fa71286e85087b49164b3264a5c2a50e0878d3ad7a382958c2b6f196be3049",
+  "published_at": "2026-12-14T11:14:38",
+  "note": "采集器复活 + 小冰盘中止损 + 盘中1分钟轮询 + 一字板展示放开"
 }

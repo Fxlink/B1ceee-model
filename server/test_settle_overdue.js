@@ -125,5 +125,61 @@ console.log('== 9. T+1：次日开盘按止损口径正常卖出 ==');
   ok('持仓清空', led.accounts.zhuangzhu.positions.length === 0);
 }
 
+console.log('== 10. 小冰同学：次日盘中现价跌破 planStop 即刻卖出（不等收盘） ==');
+{
+  const led = mkLedger([pos({
+    id: 'x1', strategy: 'xiaobing', code: '002017', name: '东信和平',
+    buyDate: '20261210', sellDate: '20261211', buyPrice: 16.55, planStop: 16.01
+  })]);
+  const out = settleLedger(led, { '002017': { price: 15.99, open: 17.07, low: 15.99 } }, '20261211', 1030);
+  ok('盘中即卖出 1 笔', out.filter(x => x.closePrice).length === 1, JSON.stringify(out));
+  ok('成交价取现价 15.99（不编价）', out[0] && out[0].closePrice === 15.99, String(out[0] && out[0].closePrice));
+  ok('原因写明盘中跌破计划止损', out[0] && /盘中跌破计划止损/.test(out[0].reason || ''), out[0] && out[0].reason);
+  ok('持仓清空', led.accounts.zhuangzhu.positions.length === 0);
+}
+
+console.log('== 11. 小冰同学：当日买入即破止损 → T+1 只提示，不平仓 ==');
+{
+  const led = mkLedger([pos({
+    id: 'x2', strategy: 'xiaobing', code: '002017', name: '东信和平',
+    buyDate: '20261211', sellDate: '20261212', buyPrice: 16.55, planStop: 16.01
+  })]);
+  const out = settleLedger(led, { '002017': { price: 15.9, open: 16.55, low: 15.9 } }, '20261211', 1030);
+  ok('不当日平仓', out.filter(x => x.closePrice).length === 0, JSON.stringify(out));
+  ok('标记 T+1 锁定并写明次日执行', out.some(x => x.t1Hold === '20261211'), JSON.stringify(out));
+  ok('持仓仍在', led.accounts.zhuangzhu.positions.length === 1);
+}
+
+console.log('== 12. 小冰同学：现价在止损上方 → 不拿当日最低价兜底（严格现价口径） ==');
+{
+  const led = mkLedger([pos({
+    id: 'x3', strategy: 'xiaobing', code: '002017', name: '东信和平',
+    buyDate: '20261210', sellDate: '20261211', buyPrice: 16.55, planStop: 16.01
+  })]);
+  // 当日最低 15.99 破过止损，但现价已回到 16.41 → 按用户口径不卖，等 15:00 收盘卖
+  const out = settleLedger(led, { '002017': { price: 16.41, open: 17.07, low: 15.99 } }, '20261211', 1100);
+  ok('盘中不卖', out.filter(x => x.closePrice).length === 0, JSON.stringify(out));
+  ok('持仓仍在', led.accounts.zhuangzhu.positions.length === 1);
+}
+
+console.log('== 13. 小冰同学：没破止损时，15:00 后仍按 D2 收盘卖 ==');
+{
+  const led = mkLedger([pos({
+    id: 'x4', strategy: 'xiaobing', code: '002017', name: '东信和平',
+    buyDate: '20261210', sellDate: '20261211', buyPrice: 16.55, planStop: 16.01
+  })]);
+  const out = settleLedger(led, { '002017': { price: 16.41, open: 17.07, low: 15.99 } }, '20261211', 1501);
+  ok('收盘卖 1 笔', out.filter(x => x.closePrice).length === 1, JSON.stringify(out));
+  ok('原因仍是 D2 收盘卖', out[0] && /D2 收盘卖/.test(out[0].reason || ''), out[0] && out[0].reason);
+}
+
+console.log('== 14. 其他三人口径不变（庄主仍走次日开盘，不因新增止损被改） ==');
+{
+  const led = mkLedger([pos({ strategy: 'zhuangzhu', weakDate: '20261210', buyDate: '20261209', sellDate: '20261211' })]);
+  const out = settleLedger(led, { '000001': { price: 9.2, open: 9.6, low: 9.1 } }, '20261211', 940);
+  ok('按次日开盘价卖出', out.filter(x => x.closePrice).length === 1 && out[0].closePrice === 9.6,
+    JSON.stringify(out));
+}
+
 console.log('\n===== ' + pass + ' 通过 / ' + fail + ' 失败 =====');
 process.exitCode = fail ? 1 : 0;

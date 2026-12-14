@@ -300,11 +300,36 @@ def start_service(wait=25):
     return False
 
 
-def start_collector():
+def collector_running():
+    """常驻采集器是否活着（读 status.json 的 pid + mode=loop，并探活该 PID）。
+
+    为什么要有这一层：`--ensure` 是给计划任务/看门狗反复调用的，如果每次都无脑
+    spawn 一个 node，多个看门狗实例叠加就会同时拉起一堆采集器（2026-12-14 服务器上
+    看门狗一秒内触发两次、_collector.log 被刷到 7.9MB 就是这个叠加效应）。
+    """
+    pid = _read_collector_pid()
+    if not pid or not _pid_alive(pid):
+        return None
+    try:
+        import json
+        d = json.load(open(os.path.join(ROOT, 'data', 'live', 'status.json'), encoding='utf-8'))
+        if (d.get('mode') or 'loop') != 'loop':
+            return None      # 命令行一次性任务的残留状态，不算常驻
+    except Exception:
+        pass
+    return pid
+
+
+def start_collector(force=False):
     node = find_node()
     if not node:
         print('[!] 没找到 Node.js，装好再试')
         return False
+    if not force:
+        pid = collector_running()
+        if pid:
+            print('实盘采集器已在运行（PID %s），不重复拉起' % pid)
+            return True
     script = os.path.join(ROOT, 'server', 'live_record.js')
     pid = launch([node, script], os.path.join(LOG_DIR, '_collector.log'))
     print('实盘采集器已启动 PID %d（%s）' % (pid, node))

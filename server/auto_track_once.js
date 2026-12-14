@@ -307,7 +307,13 @@ function settleLedger(led, quotes, date, hm, opts) {
           }
         }
       } else {
-        if (p.sellDate && date >= p.sellDate && hm >= 1500 && price) {
+        // 小冰同学：教材口径是「破计划止损位就走，不扛单」——止损不能等到收盘。
+        // 2026-12-14 用户拍板：盘中「现价」跌破 planStop 即刻卖出（严格现价，不拿当日最低价兜底，
+        // 避免插针误杀），卖出记录照常落账 → APK 看到新卖出记录就推一条通知。
+        // 同一天买入仍受 T+1 约束：只提示、不成交（下面的 isLaterDay 闸门负责）。
+        if (p.planStop && price && price <= Number(p.planStop) + 1e-6) {
+          act = [price, '盘中跌破计划止损 ' + p.planStop + '（现价 ' + price + '，不扛单即时卖）'];
+        } else if (p.sellDate && date >= p.sellDate && hm >= 1500 && price) {
           act = [price, 'D2 收盘卖'];
         }
       }
