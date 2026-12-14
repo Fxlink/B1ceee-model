@@ -228,6 +228,13 @@ public class TradeWatchService extends Service {
 
         if ("buyable".equals(type)) {
             String who = STRAT_NAME.containsKey(strat) ? STRAT_NAME.get(strat) : strat;
+            // v2.3.29：小冰同学的并集票，标出买点来自哪本教材
+            String teach = a.optString("teach", "");
+            String kind = teach.length() > 0 ? teach : strat;
+            if (teach.length() > 0) {
+                String tn = STRAT_NAME.containsKey(teach) ? STRAT_NAME.get(teach) : teach;
+                who = who + "（" + tn + "口径）";
+            }
             String title = who + " 可买 " + name + " " + code;
             int qty = a.optInt("qty", 0);
             String reason = a.optString("reason", "");
@@ -241,7 +248,7 @@ public class TradeWatchService extends Service {
                     .append("触发价 ").append(fmt(px)).append(" · 涨停 ").append(fmt(lu))
                     .append(qty > 0 ? " · 计划 " + qty + " 股" : "").append("\n");
             if (why.length() > 0) bigSb.append("为什么买：").append(why).append("\n");
-            if (whyBoard.length() > 0 && !"zqnvwang".equals(strat) && !"xiaobing".equals(strat)) {
+            if (whyBoard.length() > 0 && !"zqnvwang".equals(kind) && !"xiaobing".equals(kind)) {
                 bigSb.append("为什么敢追板：").append(whyBoard).append("\n");
             }
             if (reason.length() > 0) bigSb.append("未成交原因：").append(reason).append("\n");
@@ -291,8 +298,15 @@ public class TradeWatchService extends Service {
                 + "\n当日涨幅 " + pct(dayPct) + " · " + qty + " 股 · " + t;
         String why = r.optString("whyBuy", "");
         String whyBoard = r.optString("whyBoard", "");
+        // v2.3.29：小冰同学的并集票带 teach，标题后缀标出买点来自哪本教材
+        String teach = r.optString("teach", "");
+        String kind = teach.length() > 0 ? teach : strat;
+        if (!Double.isNaN(cost) && teach.length() > 0) {
+            String tn = STRAT_NAME.containsKey(teach) ? STRAT_NAME.get(teach) : teach;
+            title = title + "（" + tn + "口径）";
+        }
         if (why.length() > 0) big += "\n为什么买：" + why;
-        if (whyBoard.length() > 0 && !"zqnvwang".equals(strat) && !"xiaobing".equals(strat)) {
+        if (whyBoard.length() > 0 && !"zqnvwang".equals(kind) && !"xiaobing".equals(kind)) {
             big += "\n为什么敢追板：" + whyBoard;
         }
 

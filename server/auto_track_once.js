@@ -1404,6 +1404,8 @@ function pushBuyable(store, r, info) {
   const at = (info && info.at) || '';
   store.alerts.push({
     id: id, type: 'buyable', strategy: r.strategy, code: String(r.code), name: r.name || String(r.code),
+    teach: r.teach || null,                    // 并集票：买点来自哪家教材（APK 标题会标）
+    alsoBy: (r.alsoBy && r.alsoBy.length) ? r.alsoBy.slice() : null,
     at: at, ts: r.date + ' ' + at,
     price: info && info.price != null ? round2(info.price) : null,
     limitUp: info && info.limitUp != null ? round2(info.limitUp) : null,
