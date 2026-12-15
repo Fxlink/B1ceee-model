@@ -35,7 +35,9 @@ const retreatWhy = TG.evaluate(pick(), { cycle: { phase: 'retreat' } }).failed[0
 ok(/空仓/.test(retreatWhy), '退潮不过原因引用教材原文', retreatWhy);
 
 console.log('\n[2] 竞价量价门槛（庄主）');
-ok(!TG.evaluate(pick({ gap: 6 }), { cycle: CYC_OK }).pass, '高开 6% 超 5% → 不过');
+ok(!TG.evaluate(pick({ gap: 6, lbc: 2 }), { cycle: CYC_OK }).pass, '连板高开 6% 超 5% → 不过');
+ok(TG.evaluate(pick({ gap: 6, lbc: 1 }), { cycle: CYC_OK }).pass, '首板高开 6% 在 1进2 的 3–7% 内 → 过');
+ok(!TG.evaluate(pick({ gap: 7.5, lbc: 1 }), { cycle: CYC_OK }).pass, '首板高开 7.5% 超 7% → 不过');
 ok(!TG.evaluate(pick({ gap: 2.5 }), { cycle: CYC_OK }).pass, '高开 2.5% 不足 3% → 不过');
 ok(!TG.evaluate(pick({ gap: null }), { cycle: CYC_OK }).pass, '缺高开数据 → 不过');
 ok(!TG.evaluate(pick({ label: '一字板' }), { cycle: CYC_OK }).pass, '一字板 → 不过（买不到）');
@@ -67,7 +69,7 @@ ok(g.quotes.length >= 3, '附教材出处（≥3 条）', g.quotes);
 ok(g.soft.length === 1 && /审美三滤/.test(g.soft[0].name), 'R34 审美三滤为提示项，不卡门槛');
 ok(g.quotes.every(q => TG.QUOTES[q] && TG.QUOTES[q].quote && TG.QUOTES[q].source && TG.QUOTES[q].file), '每个出处都带原文+来源+文件');
 ok(TG.badge(g).cls === 'tg-ok', '全过 → 徽章 tg-ok');
-ok(TG.badge(TG.evaluate(pick({ gap: 6 }), { cycle: CYC_OK })).cls === 'tg-no', '有不过 → 徽章 tg-no');
+ok(TG.badge(TG.evaluate(pick({ gap: 7.5, lbc: 1 }), { cycle: CYC_OK })).cls === 'tg-no', '有不过 → 徽章 tg-no');
 
 console.log('\n[6] 全部不过时 failed 汇总可读');
 const bad = TG.evaluate(pick({ gap: 7, amountYi: 2, ystatus: 'broken', score: 60 }), { cycle: { phase: 'retreat' } });

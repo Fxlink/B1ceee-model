@@ -340,6 +340,7 @@
    */
   function mainSector(sectorCount, sectorRank, sector, lbcMax) {
     const sc = num(sectorCount, 0);
+    const sname = (sector && String(sector).trim()) ? String(sector) : '未标注板块';
     const rankList = sectorRank || [];
     const idx = rankList.findIndex(x => x.name === sector || x.sector === sector);
     const inTop3 = idx >= 0 && idx < 3;
@@ -348,19 +349,19 @@
     const isMain = sc >= 5 && inTop3;
     if (isMain) {
       return { isMain: true, score: 8, ladder: hasLadder,
-        text: '「' + sector + '」昨日 ' + sc + ' 只涨停，板块涨幅榜第 ' + rankNo
+        text: '「' + sname + '」昨日 ' + sc + ' 只涨停，板块涨幅榜第 ' + rankNo
           + ' 名 → 主线板块' + (hasLadder ? '（有连板梯队，高标—中位—低位齐全）' : '') };
     }
     if (sc >= 5) {
       return { isMain: false, score: 6, ladder: hasLadder,
-        text: '「' + sector + '」昨日 ' + sc + ' 只涨停，梯队完整但未进板块涨幅榜前 3' };
+        text: '「' + sname + '」昨日 ' + sc + ' 只涨停，梯队完整但未进板块涨幅榜前 3' };
     }
     if (sc >= 3) {
       return { isMain: false, score: 4, ladder: false,
-        text: '「' + sector + '」昨日 ' + sc + ' 只涨停，属支线' };
+        text: '「' + sname + '」昨日 ' + sc + ' 只涨停，属支线' };
     }
     return { isMain: false, score: -3, ladder: false,
-      text: '「' + sector + '」昨日仅 ' + sc + ' 只涨停，非主线（庄主：竞价没动、盘中跟板块涨停的=跟风，不是目标）' };
+      text: '「' + sname + '」昨日仅 ' + sc + ' 只涨停，非主线（庄主：竞价没动、盘中跟板块涨停的=跟风，不是目标）' };
   }
 
   /* ================================================================

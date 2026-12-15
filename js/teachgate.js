@@ -86,17 +86,32 @@
         var label = p.label || '';
         var gap = num(p.gap, null);
         var buyable = p.buyable;
+        // 庄主两个买点的高开上限不同（v2.3.41）：
+        //   首板 1进2《1 进 2》3–7%；连板弱转强《集合竞价》3–5%
+        var lbc = num(p.lbc, 0);
+        var first = lbc === 1;
+        var hi = first ? 7 : 5;
         if (label === '一字板' || (buyable === false && gap != null && gap >= 9.5)) {
           return { pass: false, reason: '一字/秒板封死，竞价买不进（教材：一字硬板买不到，放弃排单）' };
         }
         if (gap == null) return { pass: false, reason: '缺竞价高开幅度，无法判量价（9:20 后量价才真实）' };
-        if (gap > 5) return { pass: false, reason: '高开 ' + gap.toFixed(1) + '% 超过 5%：空间不够、容易冲高回落，教材不接' };
+        if (gap > hi) {
+          return {
+            pass: false,
+            reason: '高开 ' + gap.toFixed(1) + '% 超过 ' + hi + '%（' + (first ? '首板 1进2 上限 7%' : '连板弱转强上限 5%')
+              + '）：空间不够、容易冲高回落，教材不接'
+          };
+        }
         if (gap < 3) return { pass: false, reason: '高开 ' + gap.toFixed(1) + '% 不足 3%：资金认可度不够，教材不接' };
         var score = num(p.score, null);
         if (score == null || score < 82) return { pass: false, reason: '评分 ' + (score == null ? '缺失' : score) + ' 不足 82：竞价选票质量不够硬' };
         var g = String(p.grade || '').toUpperCase();
         if (g !== 'A' && g !== 'S') return { pass: false, reason: '评级 ' + (p.grade || '—') + ' 非 A/S：不在可买档' };
-        return { pass: true, text: '竞价高开 ' + gap.toFixed(1) + '% 落在 3%~5%，9:20 后量价真实、非一字可成交；评分 ' + score + '（' + g + ' 级）' };
+        return {
+          pass: true,
+          text: '竞价高开 ' + gap.toFixed(1) + '% 落在 3%~' + hi + '%（' + (first ? '首板 1进2 教材 3–7%' : '连板弱转强教材 3–5%')
+            + '），9:20 后量价真实、非一字可成交；评分 ' + score + '（' + g + ' 级）'
+        };
       }
     },
     {
