@@ -1,9 +1,9 @@
 {
   "product": "小冰模型",
-  "version": "2.3.50",
-  "package": "xiaobing-v2.3.50.zip",
-  "package_sha256": "fc01ff3455893bef035e99b9ba2a0776e6300344902a713f54ef66f6a210b88c",
-  "built_at": "2026-12-15T11:17:49",
+  "version": "2.3.51",
+  "package": "xiaobing-v2.3.51.zip",
+  "package_sha256": "c8123105744106dcfe405b2cafd37e372889879fa846aa339f3436fea9f6d951",
+  "built_at": "2026-12-15T12:10:38",
   "file_count": 574,
   "files": {
     ".gitattributes": {
@@ -20,7 +20,7 @@
     },
     "VERSION": {
       "size": 6,
-      "sha256": "e9c040189ba4f3fdd8211cc77e0b7bf8839df7c04e55d7fe9ac2be11258aefb3"
+      "sha256": "11fe182620ccc80fa9e2404c1be11506864c50348c57d282275d8a10b7a9a54d"
     },
     "css/style.css": {
       "size": 179616,
@@ -1607,8 +1607,8 @@
       "sha256": "8bb71556c76dea588803d28dbb953cdb430f07be4539cbd895dffdb0267361b3"
     },
     "server/backfill_sentiment.py": {
-      "size": 6395,
-      "sha256": "73bca81cd48b25b3341883c9e12dfa094a09e7b13c83481ba56ce0e9849355d4"
+      "size": 7220,
+      "sha256": "82898fbf06438db83737cf9d64b98c54f41b4204714e21a939049e37a95801c0"
     },
     "server/backfill_settle.js": {
       "size": 4157,
@@ -1671,8 +1671,8 @@
       "sha256": "7c8c0e91dc6037b56ccb732be10729a3aec77a6b7ff934852f4be8bcd66be84e"
     },
     "server/tdx_bridge.py": {
-      "size": 173792,
-      "sha256": "35baea8a9e017a6a1350c01271cb9417684baac1c3a27ed31c7d65065c9e67b8"
+      "size": 175027,
+      "sha256": "c68cb78e9b607a39634e5a4afbc526c77bb9e38be0005abe012cf1862361127f"
     },
     "server/test_auction.js": {
       "size": 7513,
@@ -1975,8 +1975,8 @@
       "sha256": "f5bd45b5547f5f31ad1f48e0ca9913b1e620dd834799c6a2a52ab485d694ff0d"
     },
     "文档/CHANGELOG.md": {
-      "size": 198225,
-      "sha256": "8c61207aebf1567c82015cea0b6230de7bbcd05977a11de821a6b53894848ed4"
+      "size": 199657,
+      "sha256": "f11224af635394710a40ffcead3c93c4e08b07bbd9d04b188e7c37299131ace4"
     },
     "文档/PostgreSQL迁移说明.md": {
       "size": 6459,

@@ -142,11 +142,25 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('date', nargs='?', help='只回填某一天（YYYYMMDD）')
     ap.add_argument('--force', action='store_true', help='覆盖已有非空字段')
+    ap.add_argument('--leader-links', action='store_true',
+                    help='仅按相邻记录推导并落盘领涨存活/重合，不跑日K回填')
     args = ap.parse_args()
 
     with open(B.SENTI_HIST, encoding='utf-8') as f:
         data = json.load(f) or {}
     hist = data.get('history') or []
+
+    if args.leader_links:
+        B._derive_leader_links(hist)
+        data['history'] = hist
+        tmp = B.SENTI_HIST + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, B.SENTI_HIST)
+        filled = sum(1 for h in hist if h.get('leaderAlive') is not None)
+        print('领涨存活/重合落盘完成：%d 条记录有存活判定' % filled)
+        return
+
     kcache = {}
     patched = 0
     skipped = 0
