@@ -131,6 +131,35 @@
           return (hit && hit.reason) || '全部未过板阶与量能门槛';
         })() }
       : { text: '龙行刺口径' + ((ctx && ctx.dayWord) || '今天') + '打 ' + (sum.main.name || sum.main.code) + '（首板进 1 进 2）', reason: '昨日首板 + 成交额 5–20 亿 + 市值 >35 亿' };
+    // 教材建议（只提示、不下单）：主线确认/加速期「优先直接上核心龙头，不要因为涨太多去做低位小弟」；
+    // 高潮期「先清非龙头后排，龙头只做首阴反包」。本机回测只验证过 1进2（2进3 −1.97%），
+    // 所以这里只出建议卡，真正下单仍走主轨，避免用未验证的一段替掉他的胜负手。
+    var phase = (ctx && ctx.lxsCycle && ctx.lxsCycle.phase) || null;
+    var leaderHint = null;
+    if (phase === 'confirm' || phase === 'accelerate' || phase === 'climax') {
+      var arr = (picks || []).slice().sort(function (a, b) { return SB.num(b.lbc) - SB.num(a.lbc); });
+      var top = arr.length ? SB.num(arr[0].lbc) : null;
+      var cand = arr.filter(function (p) { return SB.num(p.lbc) === top && top >= 3; })[0];
+      if (cand) {
+        var base = SB.vetoes(cand, Object.assign({}, ctx, { looseSafety: true, gapCeil: 7 }))
+          // 教材底座（成交额 5–20 亿、流通市值 >35 亿）在 own() 里，这里只取这两条，
+          // 不把「≥4 板只进强中强支路」的板阶规则算成龙头不合格。
+          .concat(own(cand).filter(function (x) {
+            return ['amountUnknown', 'amountLow', 'amountHigh', 'floatMv'].indexOf(x.id) >= 0;
+          }));
+        leaderHint = {
+          code: String(cand.code || ''), name: cand.name || '', lbc: top,
+          buyable: cand.buyable !== false,
+          safe: base.length === 0,
+          veto: base.map(function (x) { return x.reason; }),
+          phase: phase,
+          text: phase === 'climax'
+            ? '教材：高潮当天先清掉非龙头后排，龙头只做「首阴反包」——①题材空间大、同题材还在冒首板二板；②赚钱效应正在高潮、龙头辨识度足够。两条不同时满足就不接。'
+            : '教材：主线确认后优先直接上核心龙头，不要因为「涨太多」去做低位小弟（龙头一字买不到才退到同题材首板/二板，1–2 成）。'
+        };
+      }
+    }
+    sum.leaderHint = leaderHint;
     return sum;
   }
 

@@ -1459,6 +1459,15 @@ function renderStrategyTabs() {
         <em>${esc(lx.action || '')}</em>
       </div>` : '';
 
+    // 教材建议位（只提示，不改主轨下单）：确认/加速期该上核心龙头、高潮期只做首阴反包
+    const hint = (m.k === 'lxs' && r.leaderHint) ? r.leaderHint : null;
+    const lxHint = hint ? `
+      <div class="strat-hint">
+        <b>教材建议：${esc(hint.name)} ${esc(hint.code)}（${esc(hint.lbc)} 板）${hint.safe ? '· 底座可过' : '· 底座卡 ' + hint.veto.length + ' 条'}${hint.buyable === false ? '· 一字/秒板买不到' : ''}</b>
+        <p>${esc(hint.text)}</p>
+        <em>本门主轨仍只打昨日首板 1 进 2（回测验证过的段），这条只是教材原话提示，不自动下单。</em>
+      </div>` : '';
+
     const bodyHtml = `
       <div id="hold-${m.k}"></div>
       ${lockBar}${marketStrip}${sectorBox}
@@ -1472,6 +1481,7 @@ function renderStrategyTabs() {
       </div>
       ${zzStrip}
       ${lxStrip}
+      ${lxHint}
       ${card}${nextTip}${strong}${alts}${rej}
       <div class="strat-foot">口径：本模块教材原文 + 1239 笔回测验证过的硬否决；回测为正但不显著的条件只当提示，不当保证。${off ? '板块主线取自同花顺官方概念板块榜（涨停家数前 20），按「前20 占 ≥5 只 + 梯队三层」判读，与同花顺 App 板块名一致，请顺手核对一眼。' : '板块主线由系统按「前20 占 ≥5 只 + 梯队三层」判读，请复核板块名是否与你的人工判断一致。'}</div>
       ${specBox}`;

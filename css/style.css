@@ -2553,3 +2553,9 @@ body.mobile-nav-open{overflow:hidden}
   .fa-tab{flex:0 0 50%}
   .feed-meta{font-size:12px}
 }
+
+/* 龙行刺页签：教材建议位（只提示、不改主轨下单）——v2.3.45 */
+.strat-hint{border:1px dashed #d8b26a;background:#fffaf0;border-radius:8px;padding:9px 12px;margin-bottom:12px;font-size:12.5px;line-height:1.65}
+.strat-hint b{display:block;font-size:13px;color:#8a5b00}
+.strat-hint p{margin:4px 0 2px;color:#4a4a4a}
+.strat-hint em{font-style:normal;color:var(--muted);font-size:11.5px}
