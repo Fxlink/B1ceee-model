@@ -1289,7 +1289,7 @@ function renderStrategyTabs() {
     </div>`;
 
   const mods = [
-    { k: 'zhuangzhu', eng: window.ZHUANGZHU, name: '庄主', rules: ['首板 1进2：竞价高开 3–7%', '连板弱转强：竞价高开 3–5%', '昨日涨停、不做 ≥4 板', '单票 3 成仓', '收盘确认止损', 'T+1 次日收盘卖'] },
+    { k: 'zhuangzhu', eng: window.ZHUANGZHU, name: '庄主', rules: ['周期闸：庄主五阶段——退潮/冰点/阶段不明不出手', '首板 1进2：竞价高开 3–7%', '连板弱转强：竞价高开 3–5%', '昨日涨停、不做 ≥4 板', '单票 3 成仓', '收盘确认止损', 'T+1 次日收盘卖'] },
     { k: 'zqnvwang', eng: window.ZQNVWANG, name: '周期女王', rules: ['阶段闸：退潮/冰点空仓', '运化 30% · 确认 70%', '只打领涨（连板最高）', '示弱即走'] },
     { k: 'lxs', eng: window.LXS, name: '龙行刺', rules: ['主轨：首板 1 进 2', '买一：竞价高开 3–7% 才按开盘价接', '高开 >7% 不追，改等回封', '2 板 / 3 板不做', '≥4 板只列强中强', '固定 4% 止损', 'T+1：次日开盘卖'] }
   ];
@@ -1297,6 +1297,7 @@ function renderStrategyTabs() {
   // 每套战法的选股逻辑与口径（页面底部展开，跟代码里的判定一一对应）
   const SPECS = {
     zhuangzhu: [
+      { h: '⓪ 第一道闸：庄主自己的周期（五阶段）', p: '《龙头战法之短线情绪周期》：启动期（高度 ≤4 板、3–4 板试盘先锋，3 成）→ 发酵期（空间龙头晋级、连板增多、无天地板，7 成，必须把握）→ 高潮期（连板 ≥15、总龙头筑顶、补涨龙出现，风险出现，4 成不加仓）→ 退潮期（先杀中位后灭高标，0 成、不做低吸）→ 冰点期（高度压 3–4 板、好板无溢价，只记笔记）。退潮/冰点/阶段不明时本人不出手，票只记录不下单。' },
       { h: '① 数据与时点', p: '池子＝昨日涨停池 + 昨日炸板池 + 自选/持仓；时点＝9:25 竞价快照。只认 9:20–9:25 不可撤单段，量价才是真实意图。' },
       { h: '② 账户铁律', p: '主板（60/00 开头）、T+1、一字/秒板买不进（一字硬板封死，排单也成交不了）。' },
       { h: '③ 本门口径（庄主教材原文）', p: '两个买点，高开上限不同：①首板 1进2——竞价高开 3–7% 都接（《1 进 2》原文上限 7%，5–7% 这段是回测最好的一段：46.6%/−0.04%）；②连板弱转强——高开 3–5%（《集合竞价》：超 5% 空间不够、容易冲高回落）。不足 3% 一律不接，资金不认可。昨日涨停且不做 ≥4 板（物极必反、高位板溢价不足即断板）。强者恒强——同条件下连板高者优先，开板换过手加分。' },
@@ -1435,6 +1436,16 @@ function renderStrategyTabs() {
         </div>
       </details>` : '';
 
+    // 庄主自己的周期条（五阶段），与女王六阶段各归各，不混用
+    const zz = (m.k === 'zhuangzhu') ? (state.zzResult || null) : null;
+    const zzCap = zz && window.ZZ_CYCLE && window.ZZ_CYCLE.positionCap ? window.ZZ_CYCLE.positionCap(zz.phase) : null;
+    const zzStrip = zz ? `
+      <div class="strat-phase${zzCap === 0 ? ' no' : ''}">
+        <b>${zz.emoji} 庄主·${esc(zz.name)}</b>
+        <span>仓位上限 ${zzCap == null ? '—' : zzCap + '%'}${zzCap === 0 ? '（本人不出手）' : ''}</span>
+        <em>${esc(zz.action || '')}</em>
+      </div>` : '';
+
     const bodyHtml = `
       <div id="hold-${m.k}"></div>
       ${lockBar}${marketStrip}${sectorBox}
@@ -1446,6 +1457,7 @@ function renderStrategyTabs() {
         <div class="strat-reason">${esc(r.conclusion.reason)}</div>
         <div class="strat-rules">${m.rules.map(x => `<span>${esc(x)}</span>`).join('')}</div>
       </div>
+      ${zzStrip}
       ${card}${nextTip}${strong}${alts}${rej}
       <div class="strat-foot">口径：本模块教材原文 + 1239 笔回测验证过的硬否决；回测为正但不显著的条件只当提示，不当保证。${off ? '板块主线取自同花顺官方概念板块榜（涨停家数前 20），按「前20 占 ≥5 只 + 梯队三层」判读，与同花顺 App 板块名一致，请顺手核对一眼。' : '板块主线由系统按「前20 占 ≥5 只 + 梯队三层」判读，请复核板块名是否与你的人工判断一致。'}</div>
       ${specBox}`;
