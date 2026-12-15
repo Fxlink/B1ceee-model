@@ -100,25 +100,30 @@ def counts_for(date, kcache):
     big_loss = [x for x in zb_items if x.get('changePct') is not None and x['changePct'] <= -7] if zb_items else None
 
     sky_ground = []
+    sky_unknown = False
     for x in zb_items:
         code = x.get('code')
         kr = kcache.get(code)
         ld = None
         if kr and kr.get('prevClose'):
             _, ld = _limit_prices(code, kr['prevClose'])
-        if ld and kr and kr.get('low') and kr['low'] <= ld * 1.005:
-            sky_ground.append(x)
-        elif x.get('changePct') is not None and x['changePct'] <= -9.5:
+        if not ld or not kr.get('low'):
+            sky_unknown = True
+            continue
+        if kr['low'] <= ld * 1.005:
             sky_ground.append(x)
 
     earth_sky = []
+    earth_unknown = False
     for x in zt_items:
         code = x.get('code')
         kr = kcache.get(code)
         if not kr or not kr.get('prevClose'):
+            earth_unknown = True
             continue
         lu, ld = _limit_prices(code, kr['prevClose'])
         if not lu or not ld:
+            earth_unknown = True
             continue
         touched = (kr.get('low') and kr['low'] <= ld * 1.005) or (kr.get('open') and kr['open'] <= ld * 1.005)
         if touched and kr.get('close') and kr['close'] >= lu * 0.995:
@@ -128,11 +133,11 @@ def counts_for(date, kcache):
     out['marketAmount'] = index_amount(date)
     if zt_items:
         out['oneWord'] = len(one_word)
-        out['earthSky'] = len(earth_sky)
+        out['earthSky'] = None if earth_unknown else len(earth_sky)
         out['ztCodes'] = [x.get('code') for x in zt_items if x.get('code')]
     if zb_items:
         out['bigLoss'] = len(big_loss)
-        out['skyGround'] = len(sky_ground)
+        out['skyGround'] = None if sky_unknown else len(sky_ground)
     if dt_items:
         out['dtCodes'] = [x.get('code') for x in dt_items if x.get('code')]
     return out
