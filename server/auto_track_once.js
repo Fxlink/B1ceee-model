@@ -674,18 +674,25 @@ function planFor(c, x, pool, entry) {
     // 龙行刺三买点（教材）：买一竞价弱转强 / 买二打板 / 买三爆量回封。
     // 用户 2026-12-12 口径：打板取保守版——首封买不到，只算「封→开→再封」那一笔。
     const gapPct = preClose > 0 ? (auc / preClose - 1) * 100 : null;
-    if (gapPct != null && gapPct >= 3) {
+    // 买一「竞价弱转强」：教材只写了「高开 3% 以上、放量加速」，没写上界。
+    // 本机回测（23627 笔，D1 开盘买 / D2 收盘卖 / 扣 0.15%）：
+    //   首板 5–7% 46.6%/−0.04% 最好，3–5% 45.1%/−0.24%，8% 以上 44.1%/−1.42%（t=−6.62）。
+    // 按用户口径「教材没写的账户线按回测调」，买一上限收到 7%：
+    //   高开 >7% 不按竞价追，改走教材买三「回封」——空间不够就等它打开再封回来。
+    if (gapPct != null && gapPct >= 3 && gapPct <= 7) {
       out.lxsMode = 'auction';
       out.planLow = round2(auc * 0.995);
       out.planHigh = round2(auc * 1.01);
       out.planWindow = '09:30–09:33';
-      out.planNote = '买一·竞价弱转强：高开 ' + gapPct.toFixed(1) + '%，9:30 按开盘价买（不打板、不排首封）';
+      out.planNote = '买一·竞价弱转强：高开 ' + gapPct.toFixed(1) + '%，9:30 按开盘价买（不打板、不排首封；≥5% 属 1进2 甜点段）';
     } else {
       out.lxsMode = 'refill';
       out.planLow = lim;
       out.planHigh = lim;
       out.planWindow = '09:30–10:30';
-      out.planNote = '买三·回封：首封不买，等涨停打开后再次封回才以涨停价成交（保守口径，≤10:30）';
+      out.planNote = gapPct != null && gapPct > 7
+        ? '高开 ' + gapPct.toFixed(1) + '% 超 7%（回测 8% 以上 44.1%/−1.42%），不按竞价追：改走买三·回封，涨停打开后再次封回才以涨停价成交（≤10:30）'
+        : '买三·回封：首封不买，等涨停打开后再次封回才以涨停价成交（保守口径，≤10:30）';
       out.allowAtLimit = true;   // 回封买点本身就是涨停价成交，不能被「贴涨停就跳过」拦掉
     }
   } else {

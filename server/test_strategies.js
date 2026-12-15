@@ -56,6 +56,14 @@ const zzPick = ZZ.pick([mk({ gap: 4, name: 'A' }), mk({ gap: 2, name: 'B' })], c
 ok(zzPick.passed === 1 && zzPick.main.name === 'A', '庄主：只出达标那只');
 ok(ZZ.pick([mk({ gap: 2 })], ctx).empty === true, '庄主：全不达标应空仓');
 
+// ---- 龙行刺：买一高开上限 7%（教材没写上界，按回测调）----
+const lx6 = LX.evaluate(mk({ gap: 6, limitUp: 11, amountYi: 8, floatMvYi: 60 }), {});
+ok(lx6.plan.buy && lx6.plan.buy.to === 10.7, '龙行刺：首板高开 6% 买点上限放到昨收+7%');
+ok(!lx6.vetoes.some(v => v.id === 'unbuyable'), '龙行刺：首板 6% 不被误判买不到');
+const lx75 = LX.evaluate(mk({ gap: 7.5, openPrice: 10.75, limitUp: 11, amountYi: 8, floatMvYi: 60 }), {});
+ok(lx75.plan.buy && lx75.plan.buy.from === 11 && /回封/.test(lx75.plan.buy.basis), '龙行刺：高开 7.5% 改走回封（涨停价 11）');
+ok(/买一不成立/.test(lx75.plan.note || ''), '龙行刺：高开 7.5% 写明买一不成立');
+
 // ---- 周期女王 ----
 ok(ZQ.evaluate(mk(), { cycle: { phase: 'retreat' }, maxBoards: 5, teamGap: 0 }).vetoes.some(v => v.id === 'phase'), '女王：退潮期应空仓');
 ok(ZQ.evaluate(mk(), { cycle: { phase: 'yuwin' }, maxBoards: 5, teamGap: 0 }).vetoes.some(v => v.id === 'phase'), '女王：余温期应空仓');

@@ -62,8 +62,22 @@
   }
 
   function plan(p) {
+    // 买一「竞价弱转强」：教材只写高开 3% 以上，上界按回测收到 7%（8% 以上 44.1%/−1.42%，t=−6.62）。
+    // 高开 >7% 不按竞价追，改走教材买三「回封」：等涨停打开后再封回，以涨停价成交。
+    var gap = SB.num(p.gap);
+    var lim = SB.num(p.limitUp);
+    if (gap !== null && gap > 7 && lim) {
+      return {
+        buy: { from: lim, to: lim, basis: '高开 ' + gap.toFixed(1) + '% 超 7%：买一不追，改走买三·回封（涨停打开后再封回，以涨停价 ' + lim + ' 成交）' },
+        stop: '固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）',
+        positionPct: 30,
+        sell: 'T+1，次日（D2）收盘卖',
+        sellDay: 'D2',
+        note: '买一不成立（高开超 7%），只等回封；回封未出现则今日不做'
+      };
+    }
     return {
-      buy: SB.buyRange(p) || { from: null, to: null, basis: '9:30 后按开盘价买，放量加速才动手' },
+      buy: SB.buyRange(Object.assign({}, p, { gapCeil: 7 })) || { from: null, to: null, basis: '9:30 后按开盘价买，放量加速才动手（高开 3–7%）' },
       stop: '固定 4% 止损，次日开盘无条件走（龙行刺：不扛单）',
       positionPct: 30,
       sell: 'T+1，次日（D2）收盘卖',
@@ -74,7 +88,7 @@
 
   function evaluate(p, ctx) {
     ctx = ctx || {};
-    var all = SB.vetoes(p, Object.assign({}, ctx, { looseSafety: true })).concat(own(p));
+    var all = SB.vetoes(p, Object.assign({}, ctx, { looseSafety: true, gapCeil: 7 })).concat(own(p));
     var bonus = SB.bonus(p, ctx);
     return {
       code: String(p.code || ''),

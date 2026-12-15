@@ -174,6 +174,8 @@ console.log('\n12b. 量能/昨日一字字段的数据有效性（v2.3.41）');
   ok('昨日一字写明封板时间证据', /09:25/.test(LXS.oneWordRule({ prevOneWord: true, prevSealTime: '09:25:00' }).text));
 }
 
+console.log('\n13. 买一高开上限 7%（教材没写上界，按回测调）—— 见 test_strategies.js');
+
 console.log('\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 console.log(' 通过 ' + pass + ' 项，失败 ' + fail + ' 项');
 console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
