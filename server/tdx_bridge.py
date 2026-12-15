@@ -1001,19 +1001,28 @@ def fetch_sentiment(date=None):
             _x.setdefault('limitUp', _q.get('limitUp'))
     # 大面：炸板池收盘较昨收 ≤ −7%
     big_loss = [x for x in zb_items if x.get('changePct') is not None and x['changePct'] <= -7]
-    # 天地板（涨停→跌停）：盘中最低价触跌停；缺行情时退回收盘 ≤ −9.5% 代理（proxy）
-    def _is_sky_ground(row):
+    # 天地板（涨停→跌停）：严格口径＝盘中最低价实际触跌停；取不到跌停价/最低价
+    # 视为该日形态未知（None），不用「收盘大跌」反推，避免臆想数据进入周期判定。
+    def _sky_touch(row):
         ld, low = row.get('limitDown'), row.get('low')
-        if ld and low and low <= ld * 1.005:
-            return True
-        return row.get('changePct') is not None and row['changePct'] <= -9.5
-    # 地天板（跌停→涨停）：开盘/最低触跌停后收在涨停价
-    def _is_earth_sky(row):
-        ld, low, op, price, lu = row.get('limitDown'), row.get('low'), row.get('open'), row.get('price'), row.get('limitUp')
-        touched = (ld and low and low <= ld * 1.005) or (ld and op and op <= ld * 1.005)
+        if not ld or low is None:
+            return None
+        return low <= ld * 1.005
+    # 地天板（跌停→涨停）：严格口径＝开盘/最低实际触跌停后收在涨停价；缺跌停价未知
+    def _earth_touch(row):
+        ld, low, op, price, lu = (row.get('limitDown'), row.get('low'),
+                                  row.get('open'), row.get('price'), row.get('limitUp'))
+        if not ld:
+            return None
+        touched = (low is not None and low <= ld * 1.005) or (op is not None and op <= ld * 1.005)
         return bool(touched and price and lu and price >= lu * 0.995)
-    sky_ground = [x for x in zb_items if _is_sky_ground(x)]
-    earth_sky = [x for x in zt_items if _is_earth_sky(x)]
+    sky_rows = [_sky_touch(x) for x in zb_items]
+    earth_rows = [_earth_touch(x) for x in zt_items]
+    sky_ground = [x for x, ok in zip(zb_items, sky_rows) if ok]
+    earth_sky = [x for x, ok in zip(zt_items, earth_rows) if ok]
+    # 任一标的触跌停行情缺失 → 该日形态记未知（None），不按 0 处理
+    skyGround = len(sky_ground) if all(ok is not None for ok in sky_rows) else None
+    earthSky = len(earth_sky) if all(ok is not None for ok in earth_rows) else None
     zt_codes = [x.get('code') for x in zt_items if x.get('code')]
     dt_codes = [x.get('code') for x in dt_items if x.get('code')]
     return {
@@ -1026,8 +1035,8 @@ def fetch_sentiment(date=None):
         'multiBoards': len([x for x in lbcs if x >= 2]),
         'oneWord': len(one_word),
         'bigLoss': len(big_loss),
-        'skyGround': len(sky_ground),
-        'earthSky': len(earth_sky),
+        'skyGround': skyGround,
+        'earthSky': earthSky,
         'marketAmount': market_amount,
         'ztCodes': zt_codes,
         'dtCodes': dt_codes,
