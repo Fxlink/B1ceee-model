@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "2.3.42",
-  "package": "xiaobing-v2.3.42.zip",
-  "package_sha256": "2b778974d42e8ce8ae636af93f9fb9e3e38840adf990248dd8a09b3e38f9b028",
-  "published_at": "2026-12-15T09:01:06",
-  "note": "龙行刺买一补高开上限7%：>7%改等回封；首板6%不再被误判买不到"
+  "version": "2.3.43",
+  "package": "xiaobing-v2.3.43.zip",
+  "package_sha256": "a1813ef9402df193b44d0744a4a034eff2f71b8554ab37de06bc4c139f96761d",
+  "published_at": "2026-12-15T09:41:31",
+  "note": "周期双体系对齐：女王六阶段/庄主五阶段各归各；兜底unknown不冒充余温；补形态承接字段与T+1溢价回填"
 }

@@ -40,7 +40,8 @@
     retreat: { text: '退潮期：教材「任何模式都失效，最好的方式是空仓」', src: 'retreat' },
     yuwin: { text: '余温期：教材「整个余温阶段全部舍弃，一股都不碰」', src: 'yuwin' },
     cut: { text: '切割期：旧周期正在终结，「等不到真风雨不出手」', src: 'retreat' },
-    ice: { text: '冰点期：「不动手，只记笔记」，等第一根阳线', src: 'ice' }
+    ice: { text: '冰点期：「不动手，只记笔记」，等第一根阳线', src: 'ice' },
+    unknown: { text: '阶段不明：退潮/余温/切割/运化/确认信号都未明确命中，按教材从严防守不出手', src: 'unknown' }
   };
 
   function phaseOf(ctx) {

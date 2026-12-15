@@ -56,6 +56,7 @@ function loadEngines() {
   global.POLICY = POLICY;   // auction.js 里的边界层审计要用（浏览器端由 index.html 先加载）
   vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'js', 'auction.js'), 'utf8'), { filename: 'auction.js' });
   const CYCLE = require(path.join(ROOT, 'js', 'cycle.js'));
+  const ZZ_CYCLE = require(path.join(ROOT, 'js', 'zz_cycle.js'));
   return {
     AUCTION: global.AUCTION,
     AO: require(path.join(ROOT, 'js', 'auction_order.js')),
@@ -63,11 +64,12 @@ function loadEngines() {
     ZQ: require(path.join(ROOT, 'js', 'zqnvwang.js')),
     LXS_ENG: require(path.join(ROOT, 'js', 'lxs.js')),
     CYCLE: CYCLE,
+    ZZ_CYCLE: ZZ_CYCLE,
     STYLE: require(path.join(ROOT, 'js', 'market_style.js'))
   };
 }
 
-function strategise(result, cycleRes) {
+function strategise(result, cycleRes, zzRes) {
   const all = (result && result.all) || [];
   const maxBoards = all.length ? Math.max.apply(null, all.map(x => Number(x.lbc) || 0)) : 0;
   let teamGap = null;
@@ -76,7 +78,7 @@ function strategise(result, cycleRes) {
     for (let b = 2; b <= maxBoards; b++) if (!all.some(x => (Number(x.lbc) || 0) === b)) teamGap++;
   }
   const picks = ((result && result.picks) || []).concat((result && result.watch) || []);
-  const ctx = { cycle: cycleRes || null, maxBoards: maxBoards || null, teamGap: teamGap,
+  const ctx = { cycle: cycleRes || null, zzCycle: zzRes || null, maxBoards: maxBoards || null, teamGap: teamGap,
                 leader: (result && result.leader) || null };
   return { picks, ctx, maxBoards, teamGap };
 }
@@ -803,19 +805,25 @@ async function main() {
 
   const ENG = loadEngines();
   let cycleRes = null;
+  let zzRes = null;
   let cycleHistory = [];
   try {
     const cy = await getJSON('/api/cycle');
-    if (cy.ok && cy.data && ENG.CYCLE && ENG.CYCLE.judgeCycle) {
+    if (cy.ok && cy.data) {
       cycleHistory = cy.data.history || [];
       const on = cy.data.base || cy.data.today || null;
-      if (on) cycleRes = ENG.CYCLE.judgeCycle(on, cy.data.history, { prevPhase: null, dataGap: cy.data.historyGap || cy.data.staleGap || null });
+      if (on && ENG.CYCLE && ENG.CYCLE.judgeCycle) {
+        cycleRes = ENG.CYCLE.judgeCycle(on, cy.data.history, { prevPhase: null, dataGap: cy.data.historyGap || cy.data.staleGap || null });
+      }
+      if (on && ENG.ZZ_CYCLE && ENG.ZZ_CYCLE.judgeZZCycle) {
+        zzRes = ENG.ZZ_CYCLE.judgeZZCycle(on, cy.data.history, { dataGap: cy.data.historyGap || cy.data.staleGap || null });
+      }
     }
   } catch (e) { /* 周期缺失不影响四套硬门槛，只影响周期女王 */ }
 
   const { AUCTION, AO, ZZ, ZQ, LXS_ENG, STYLE } = ENG;
   const result = AUCTION.build(data, { holdings: [] }, cycleRes);
-  const { picks, ctx } = strategise(result, cycleRes);
+  const { picks, ctx } = strategise(result, cycleRes, zzRes);
 
   /* 市场风格层（影子）：只记录，不直接改线上买点。
    * 等实盘 20 笔确认后，再把 styleGate 从 shadow 切 enforce。 */
