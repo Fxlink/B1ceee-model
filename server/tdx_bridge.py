@@ -1050,7 +1050,7 @@ SENTI_FIELDS = ('date', 'limitUp', 'broken', 'limitDown', 'brokenRate',
                 'maxBoards', 'multiBoards', 'highBoard', 'firstBoard',
                 'leader', 'leaders', 'source',
                 'oneWord', 'bigLoss', 'skyGround', 'earthSky', 'marketAmount', 'ztCodes', 'dtCodes',
-                'prevLeaderAlive', 'leaderOverlap', 'nextPremium', 'nextPromote')
+                'leaderAlive', 'prevLeaderAlive', 'leaderOverlap', 'nextPremium', 'nextPromote')
 
 
 def _save_senti_history(history):
@@ -1161,6 +1161,30 @@ def _backfill_premium(history, today_zt_codes):
         pass
 
 
+def _derive_leader_links(history):
+    """按相邻两条记录推导「领涨存活 / 领涨重合」，补齐历史记录上未落盘的字段。
+
+    存活（leaderAlive）：上一条记录的领涨票，是否仍出现在本记录的涨停池里。
+    重合（leaderOverlap）：上一条领涨名单与本记录领涨名单的交集个数。
+    缺涨停池或领涨名单时留 null（未知），不臆造 false / 0。
+    """
+    for i, rec in enumerate(history):
+        if i == 0:
+            continue
+        prev = history[i - 1]
+        pl = (prev or {}).get('leader') or {}
+        pcode = pl.get('code')
+        zt = rec.get('ztCodes')
+        if pcode and isinstance(zt, list):
+            alive = pcode in zt
+            rec['leaderAlive'] = alive
+            rec['prevLeaderAlive'] = alive
+        p_codes = [x.get('code') for x in (prev or {}).get('leaders') or []]
+        t_codes = [x.get('code') for x in rec.get('leaders') or []]
+        if p_codes and t_codes:
+            rec['leaderOverlap'] = len(set(p_codes) & set(t_codes))
+
+
 def build_cycle():
     """返回周期阶段机所需的全部数据：今日、昨日、近 40 日序列、领涨候选。
 
@@ -1240,6 +1264,9 @@ def build_cycle():
         h['iceStreak'] = ice
 
     prev = history[-2] if len(history) >= 2 else None
+
+    # 历史记录补推领涨存活/重合（含作为基准日的最近一条完整交易日）
+    _derive_leader_links(history)
 
     # 领涨存活/重合：prev 领涨今日是否还在涨停池；prev 领涨与今日领涨的重合度。
     if today:
