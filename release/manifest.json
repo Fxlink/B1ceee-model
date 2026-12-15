@@ -1,10 +1,10 @@
 {
   "product": "小冰模型",
-  "version": "2.3.45",
-  "package": "xiaobing-v2.3.45.zip",
-  "package_sha256": "80ca20e98a6bc8ab8455d105473ccbffb06e538f0e0556777ce428e636a8f871",
-  "built_at": "2026-12-15T10:14:10",
-  "file_count": 570,
+  "version": "2.3.46",
+  "package": "xiaobing-v2.3.46.zip",
+  "package_sha256": "fa0acda1be2a4b9a9cbcf063257ae7069739eef579e1ad55689a2dcdb92f2c65",
+  "built_at": "2026-12-15T10:22:55",
+  "file_count": 571,
   "files": {
     ".gitattributes": {
       "size": 342,
@@ -20,11 +20,11 @@
     },
     "VERSION": {
       "size": 6,
-      "sha256": "779efb2817ee5ec2c1a05f664d1c9ebb19f9e1fb29968dec663991a1ae8f1242"
+      "sha256": "c399028ec442bd2c63b5bf9f3f6d04548f008964901f52dc8b1d8789f1ffe9b0"
     },
     "css/style.css": {
-      "size": 179205,
-      "sha256": "379ed3a06624f2ade542aacd8881b746ed44d60d68631d7077da756247e8be63"
+      "size": 179616,
+      "sha256": "a03e545d18244a0d8cf03ec1acaf829b0710f854f6106aa9cc887418c0ae8de6"
     },
     "data/_601188_kline.json": {
       "size": 12208,
@@ -1447,8 +1447,8 @@
       "sha256": "9c347468cb52ef9b3d69babf38303befb2109a93dcaf16d4be8ae7435e74b01f"
     },
     "js/app.js": {
-      "size": 326644,
-      "sha256": "1b3db3c82176ce8cb1690fccdce70805fe5da32f4b2aad86c97fc9e748d01bbe"
+      "size": 327351,
+      "sha256": "e4603dd0486f2bc0ecf6d74cccecec3e890804be47a4a17a045071cf2df7aba2"
     },
     "js/auction.js": {
       "size": 60248,
@@ -1503,8 +1503,8 @@
       "sha256": "66bf83fbe2033b16b3708b99e196273ff6209a2a3dee6ef6ba456ec36ea53f65"
     },
     "js/lxs.js": {
-      "size": 7341,
-      "sha256": "73dabff7dcc723907bf36a7cf886a56ced41d0508fc1008c1d7b518bf4c53443"
+      "size": 9425,
+      "sha256": "8088bf1e4ea34063c4fd205853d885335b2c3f10933b242a0bf5ec584c83f391"
     },
     "js/lxs_cycle.js": {
       "size": 18308,
@@ -1742,6 +1742,10 @@
       "size": 7147,
       "sha256": "e373de8fc6264670b92ddcb9019d8abb2f4d89711a8909e02ce176e1ed5d5fbe"
     },
+    "server/test_lxs_pick.js": {
+      "size": 3203,
+      "sha256": "9c5260ede0c887301b84bc8a0949079beea273c2e25df23232f9f0d10c1958d3"
+    },
     "server/test_market_render.js": {
       "size": 7087,
       "sha256": "f9d860b69cbe8cb99b5b3b7d4ff67f459a19951cfb965702a9588cf715578468"
@@ -1959,8 +1963,8 @@
       "sha256": "f5bd45b5547f5f31ad1f48e0ca9913b1e620dd834799c6a2a52ab485d694ff0d"
     },
     "文档/CHANGELOG.md": {
-      "size": 192316,
-      "sha256": "bc13712b3af539f0459ee75355f86ade10fc12eed4295fe6025fb7bfc86a8afd"
+      "size": 193893,
+      "sha256": "ebe3c9d923b8bcdb19883b58098ee649700e30adf8de57a2fd194ece914df94a"
     },
     "文档/PostgreSQL迁移说明.md": {
       "size": 6459,
