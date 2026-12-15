@@ -1,10 +1,10 @@
 {
   "product": "小冰模型",
-  "version": "2.3.49",
-  "package": "xiaobing-v2.3.49.zip",
-  "package_sha256": "96716528f0c7a3e00153dbc624627e11ea50adc226fb6b5b5a230c0ba49256e4",
-  "built_at": "2026-12-15T11:02:36",
-  "file_count": 573,
+  "version": "2.3.50",
+  "package": "xiaobing-v2.3.50.zip",
+  "package_sha256": "fc01ff3455893bef035e99b9ba2a0776e6300344902a713f54ef66f6a210b88c",
+  "built_at": "2026-12-15T11:17:49",
+  "file_count": 574,
   "files": {
     ".gitattributes": {
       "size": 342,
@@ -15,12 +15,12 @@
       "sha256": "bbf444fbc3d3a77e6e074db825560b8a7b64a2eb9f8444b9fb989510897c55cc"
     },
     ".gitignore": {
-      "size": 1225,
-      "sha256": "02483e32c61efcf1150a9064d829aa3381002da42e8ed72e309dde4df87adb04"
+      "size": 1259,
+      "sha256": "1b0538ad9e6e1bff6c65419347536d31269c8c04d4aca13d918fb5d45267af77"
     },
     "VERSION": {
       "size": 6,
-      "sha256": "276b98cc85bd0f94a5ff5ce4e9ecd2ee85dd932a594ad5d87ac2156dbf4100cc"
+      "sha256": "e9c040189ba4f3fdd8211cc77e0b7bf8839df7c04e55d7fe9ac2be11258aefb3"
     },
     "css/style.css": {
       "size": 179616,
@@ -355,12 +355,16 @@
       "sha256": "08c29063bac43b7433ff47d144fbf178b6c8b027ac853c68572c0b154d0c68cd"
     },
     "data/sentiment-history.json": {
-      "size": 14377,
-      "sha256": "2767b5f925f7bcb5bd3134d2e71604a5268b812b6047bfff413648fd1b448c6b"
+      "size": 12510,
+      "sha256": "72bd60101191507cfba550226fc9537eed71ac2f6e3ef1b5b06ba2156fc3667f"
     },
     "data/sentiment-history.json.bak": {
       "size": 11321,
       "sha256": "c0dfa909c92e84be9a68b7ac0d8ed0e0c5bcbc0d1c925e60a6a4f423f1b813f1"
+    },
+    "data/sentiment-history.json.bak-weekend": {
+      "size": 14377,
+      "sha256": "2767b5f925f7bcb5bd3134d2e71604a5268b812b6047bfff413648fd1b448c6b"
     },
     "data/tactics-library.json": {
       "size": 24620,
@@ -1603,8 +1607,8 @@
       "sha256": "8bb71556c76dea588803d28dbb953cdb430f07be4539cbd895dffdb0267361b3"
     },
     "server/backfill_sentiment.py": {
-      "size": 5469,
-      "sha256": "7d5f80e1b4d1a8e1826f256a67ceb80cc5ca6bcc9ac0b4f24e9dcf2e2c6b1806"
+      "size": 6395,
+      "sha256": "73bca81cd48b25b3341883c9e12dfa094a09e7b13c83481ba56ce0e9849355d4"
     },
     "server/backfill_settle.js": {
       "size": 4157,
@@ -1971,8 +1975,8 @@
       "sha256": "f5bd45b5547f5f31ad1f48e0ca9913b1e620dd834799c6a2a52ab485d694ff0d"
     },
     "文档/CHANGELOG.md": {
-      "size": 197288,
-      "sha256": "26c9a45e9cccc3d29c25af4cf897dc6c3aca299f568dc3c600b8814b7307d7d1"
+      "size": 198225,
+      "sha256": "8c61207aebf1567c82015cea0b6230de7bbcd05977a11de821a6b53894848ed4"
     },
     "文档/PostgreSQL迁移说明.md": {
       "size": 6459,
