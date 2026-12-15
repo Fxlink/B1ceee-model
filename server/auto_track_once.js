@@ -852,20 +852,34 @@ async function main() {
     }));
   } catch (e) { }
   try {
+    // 庄主自己的五阶段闸门（教材《龙头战法之短线情绪周期》）：退潮/冰点/阶段不明时本人不出手；
+    // 启动/发酵/高潮按阶段给上限，再与他「单票 3 成」取更严的一个。
+    const zzPhase = (ctx.zzCycle && ctx.zzCycle.phase) || null;
+    const zzCap = ENG.ZZ_CYCLE && ENG.ZZ_CYCLE.positionCap ? ENG.ZZ_CYCLE.positionCap(zzPhase) : null;
+    const zzBlock = zzCap === 0;
+    const zzPct = zzCap == null ? 30 : Math.min(30, zzCap);
+    const zzTag = ctx.zzCycle ? ('庄主周期 ' + (ctx.zzCycle.name || zzPhase) + ' · 上限 ' + zzCap + '%') : '庄主周期未取到';
+    if (zzBlock) {
+      // 本人阶段不出手：不进候选（不建仓、不推送、也不混进小冰并集），
+      // 页面「庄主」页签仍会照常展示他看到的票和阶段，只是不下单。
+      console.log('[庄主] ' + zzTag + ' → 本阶段不出手，今日不建仓');
+    } else {
     const r = ZZ.pick(pool, ctx);
     const mains = r.main ? [r.main] : [];
     const alts = r.alts || [];
     mains.forEach(v => cands.push({
       strategy: 'zhuangzhu', code: v.code, name: v.name, stop: numOf(v.plan && v.plan.stop),
       planBuy: (v.plan && v.plan.buy) || null,
-      pct: 30, basePct: 30, mode: 'range', planText: (v.plan && v.plan.stop) || ''
+      pct: zzPct, basePct: zzPct, mode: 'range',
+      planText: ((v.plan && v.plan.stop) || '') + '（' + zzTag + '）'
     }));
     // 庄主教材：备选只观察，不占仓位（像本人在操作实盘）
     if (!ZZ_ONLY_MAIN) {
       alts.forEach(v => cands.push({
         strategy: 'zhuangzhu', code: v.code, name: v.name, stop: numOf(v.plan && v.plan.stop),
         planBuy: (v.plan && v.plan.buy) || null,
-        pct: 30, basePct: 30, mode: 'range', planText: (v.plan && v.plan.stop) || ''
+        pct: zzPct, basePct: zzPct, mode: 'range',
+        planText: ((v.plan && v.plan.stop) || '') + '（' + zzTag + '）'
       }));
     } else {
       alts.forEach(v => cands.push({
@@ -874,6 +888,7 @@ async function main() {
         pct: 0, basePct: 0, mode: 'range', watchOnly: true,
         planText: '庄主备选（教材只给 1 只主买，备选只观察不下单）'
       }));
+    }
     }
   } catch (e) { }
   try {

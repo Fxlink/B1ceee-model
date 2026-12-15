@@ -90,5 +90,16 @@ function run(T, hist) {
     '庄主分类器不输出女王阶段名', r.phase);
 }
 
+/* 8) 仓位闸门：退潮/冰点/阶段不明 → 0 成本人不出手；启动/发酵/高潮各有上限 */
+{
+  ok(ZZ.positionCap('retreat') === 0 && !ZZ.allowNew('retreat'), '退潮 → 0 成不出手', ZZ.positionCap('retreat'));
+  ok(ZZ.positionCap('ice') === 0 && !ZZ.allowNew('ice'), '冰点 → 0 成不出手', ZZ.positionCap('ice'));
+  ok(ZZ.positionCap('unknown') === 0 && !ZZ.allowNew('unknown'), '阶段不明 → 0 成不出手', ZZ.positionCap('unknown'));
+  ok(ZZ.positionCap('start') === 30 && ZZ.allowNew('start'), '启动 → 3 成', ZZ.positionCap('start'));
+  ok(ZZ.positionCap('ferment') === 70 && ZZ.allowNew('ferment'), '发酵 → 7 成', ZZ.positionCap('ferment'));
+  ok(ZZ.positionCap('climax') === 40 && ZZ.allowNew('climax'), '高潮 → 4 成（不加仓）', ZZ.positionCap('climax'));
+  ok(ZZ.positionCap(null) === 0, '相位为空按 0 成从严', ZZ.positionCap(null));
+}
+
 console.log(fail === 0 ? 'ALL_ZZ_CYCLE_PASSED' : ('ZZ_CYCLE_FAILED=' + fail));
 process.exit(fail === 0 ? 0 : 1);

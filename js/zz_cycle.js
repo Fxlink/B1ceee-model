@@ -250,7 +250,19 @@
 
   let lastGap = null;
 
-  const api = { VERSION, PHASES, judgeZZCycle, normDay };
+  /* 各阶段的仓位上限（庄主《龙头战法之短线情绪周期》+《建立属于你的交易系统》单票 3 成）：
+     退潮/冰点/阶段不明 = 0（本人不出手）；启动 3 成试盘；发酵 7 成（关键上仓段）；高潮 4 成（风险出现，不加仓）。
+     实盘下单再按「单票 3 成」二次收紧，取更严的一个。 */
+  const CAP = { start: 30, ferment: 70, climax: 40, retreat: 0, ice: 0, unknown: 0 };
+  function positionCap(phase) {
+    const v = CAP[phase];
+    return v == null ? 0 : v;
+  }
+  function allowNew(phase) {
+    return positionCap(phase) > 0;
+  }
+
+  const api = { VERSION, PHASES, CAP, positionCap, allowNew, judgeZZCycle, normDay };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof self !== 'undefined') self.ZZ_CYCLE = api;
   return api;

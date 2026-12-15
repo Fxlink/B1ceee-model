@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "2.3.43",
-  "package": "xiaobing-v2.3.43.zip",
-  "package_sha256": "a1813ef9402df193b44d0744a4a034eff2f71b8554ab37de06bc4c139f96761d",
-  "published_at": "2026-12-15T09:41:31",
-  "note": "周期双体系对齐：女王六阶段/庄主五阶段各归各；兜底unknown不冒充余温；补形态承接字段与T+1溢价回填"
+  "version": "2.3.44",
+  "package": "xiaobing-v2.3.44.zip",
+  "package_sha256": "7ee622ed02cf958bab22c3845f57705e40f100592d65fc16a73b162ae3bac9da",
+  "published_at": "2026-12-15T09:59:41",
+  "note": "庄主账户接入本派五阶段闸门：退潮/冰点/阶段不明不建仓，页面加庄主周期条"
 }
