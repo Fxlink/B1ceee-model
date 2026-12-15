@@ -787,8 +787,8 @@ function judgeDay(data, scored, cycleRes, tbCtx) {
         notes.push(...cycleRes.reasons.slice(0, 2));
         break;
       default:
-        level = 'defend'; title = '阶段不明·防守'; maxPos = 10;
-        desc = '周期状态不清晰，按"不确定"处理。看不懂的阶段不做，本身就是一种能力。';
+        level = 'empty'; title = '阶段不明·防守'; maxPos = 0;
+        desc = '退潮/切割/余温/运化/确认信号都未明确命中，按教材从严防守，看不懂的阶段不做，本身就是一种能力。';
     }
 
     // ── 庄主《超短择时》空仓红线：任意一条成立就一票否决 ──

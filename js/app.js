@@ -52,6 +52,7 @@ const state = {
   // 周期阶段机（周期女王体系）
   cycleData: null,
   cycleResult: null,
+  zzResult: null,
   cycleLoading: false,
   cycleError: null,
   // 9:25 竞价博弈
@@ -1229,7 +1230,7 @@ function renderStrategyTabs() {
   // 导致所有票被 teamGap 误杀（v1.14.25 修正）。
   const maxB = mkEarly.max || 0;
   const teamGap = maxB >= 2 ? mkEarly.gap : null;
-  const ctx = { cycle: state.cycleResult || null, maxBoards: maxB || null, teamGap };
+  const ctx = { cycle: state.cycleResult || null, zzCycle: state.zzResult || null, maxBoards: maxB || null, teamGap };
   const DG = dayGate();
   ctx.dayWord = DG.dayWord;   // 战法模块据此把「今天出」换成「上一交易日 12-11 出」
   const esc = stratEsc;
@@ -2971,15 +2972,20 @@ function escHtml(t) {
 }
 function esc(t) { return escHtml(t); }
 
-/* ---------- 周期状态辅助（周期女王六阶段） ---------- */
+/* ---------- 周期状态辅助（女王六阶段 / 庄主五阶段，各归各叫法） ---------- */
 function phaseEmoji(phase) {
-  const map = { confirm: '🟥', yunhua: '🟧', yuwin: '🟨', cut: '🟦', retreat: '🟩', ice: '🧊' };
+  const map = {
+    confirm: '🟥', yunhua: '🟧', yuwin: '🟨', cut: '🟦', retreat: '🟩', ice: '🧊',
+    start: '🟢', ferment: '🟠', climax: '🟡', unknown: '⬜'
+  };
   return map[phase] || '⬜';
 }
 function phaseName(phase) {
   const map = {
     confirm: '确认攻击·夏', yunhua: '运化攻击·春', yuwin: '余温期·秋冬交界',
-    cut: '切割期·秋冬→春', retreat: '退潮期·秋冬', ice: '冰点期·至暗'
+    cut: '切割期·秋冬→春', retreat: '退潮期·秋冬', ice: '冰点期·至暗',
+    start: '启动期·春试盘', ferment: '发酵期·春夏扩散', climax: '高潮期·夏末筑顶',
+    unknown: '阶段不明·防守'
   };
   return map[phase] || '未知';
 }
@@ -3133,11 +3139,15 @@ async function loadCycle() {
     // 判定用 base（最后一根完整交易日收盘）：9:15~15:00 当日池是残缺的，
     // 拿它判周期会永远判成冰点。today 只用于展示「今天实时跑到哪」
     const judgeOn = (j.data && (j.data.base || j.data.today)) || null;
+    const gap = (j.data.historyGap || j.data.staleGap) || null;
     state.cycleResult = (window.CYCLE && judgeOn)
       ? CYCLE.judgeCycle(judgeOn, j.data.history, {
           prevPhase: state.cycleResult ? state.cycleResult.phase : null,
-          dataGap: (j.data.historyGap || j.data.staleGap) || null
+          dataGap: gap
         })
+      : null;
+    state.zzResult = (window.ZZ_CYCLE && judgeOn)
+      ? ZZ_CYCLE.judgeZZCycle(judgeOn, j.data.history, { dataGap: gap })
       : null;
     state.cycleError = null;
   } catch (e) {
@@ -3343,10 +3353,57 @@ function cycleCardHtml(c) {
   </div>`;
 }
 
+/* 庄主五阶段紧凑卡：与女王卡并列展示，两套叫法各归各、互不冒充 */
+function zzCardHtml(c) {
+  if (!c) return '';
+  const pct = Math.max(0, Math.min(100, c.positionPct || 0));
+  const cls = 'cyc-' + c.phase;
+  return `
+  <div class="cyc-card zz-card ${cls}">
+    <div class="cyc-head">
+      <div class="cyc-title">
+        <span class="cyc-emoji">${c.emoji}</span>
+        <div>
+          <div class="cyc-name">庄主·${escHtml(c.name)}<span class="cyc-season">${escHtml(c.season)}</span></div>
+          <div class="cyc-sub">${escHtml(c.action)}</div>
+        </div>
+      </div>
+      <div class="cyc-pos">
+        <div class="cyc-pos-num">${pct}<small>%</small></div>
+        <div class="cyc-pos-lbl">该给的仓位</div>
+      </div>
+    </div>
+    <div class="cyc-body">
+      <div class="cyc-col">
+        <h5>为什么是这个阶段（庄主教材口径）</h5>
+        <ul class="cyc-why">${(c.reasons || []).map(x => `<li>${escHtml(x)}</li>`).join('')}</ul>
+        ${(c.warnings || []).length ? `<h5 class="cyc-warn-t">必须知道的风险</h5>
+        <ul class="cyc-warn">${c.warnings.map(x => `<li>${escHtml(x)}</li>`).join('')}</ul>` : ''}
+      </div>
+      <div class="cyc-col">
+        <h5>阶段指标（高度 / 阵型 / 承接）</h5>
+        <div class="cyc-check">
+          ${(c.checklist || []).map(x => `<div class="cc-row ${x.ok ? 'ok' : 'no'}">
+            <span class="cc-i">${x.ok ? '✓' : '✕'}</span><span>${escHtml(x.text)}</span></div>`).join('')}
+        </div>
+        <h5 class="cyc-next-t">怎么升级 / 怎么降档</h5>
+        <div class="cyc-next"><b>→</b> ${escHtml(c.nextUpgrade || '')}</div>
+        <div class="cyc-next down"><b>←</b> ${escHtml(c.nextDowngrade || '')}</div>
+      </div>
+    </div>
+    <div class="cyc-foot">
+      <span>${escHtml(c.desc)}</span>
+      <span class="cyc-cite">教材依据：${escHtml(c.citation || '')}</span>
+    </div>
+  </div>`;
+}
+
 function renderDragonCycle() {
   const host = document.getElementById('dragonCycle');
   if (!host) return;
-  host.innerHTML = cycleCardHtml(state.cycleResult);
+  const queen = cycleCardHtml(state.cycleResult);
+  const zz = zzCardHtml(state.zzResult);
+  host.innerHTML = queen + (zz ? `<div class="cyc-divider">庄主体系独立判定（不与女王阶段混用）</div>` + zz : '');
 }
 
 /** 档位卡：先回答"今天该不该出手" */

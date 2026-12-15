@@ -2,6 +2,23 @@
 
 版本号规则：`主版本.次版本.修订号`。改功能升次版本，修 bug 升修订号，改数据结构升主版本。
 
+## v2.3.43 · 2026-12-15
+**主题：周期判定双体系各归各——女王六阶段 / 庄主五阶段严格对齐教材；兜底 unknown 不冒充余温；补齐形态/承接字段与 T+1 溢价回填**
+
+- **问题**：此前周期分类只有女王一套叫法，兜底也贴「余温期·全部舍弃」标签，但理由写「方向不明」——标签冒充了教材阶段；且庄主教材的启动/发酵/高潮/退潮/冰点没有独立分类器。女王在余温/退潮/切割/冰点本应完全不出手，混判会影响四个账户分别出手。
+- **双体系口径**（教材转写稿见 `data/教材提取/视频转写/`）：
+  - 女王六阶段：退潮 / 余温 / 切割 / 运化 / 确认 / 冰点；只有运化（3 成试错）、确认（5–7 成）允许出手，其余 0 成。
+  - 庄主五阶段：启动 / 发酵 / 高潮 / 退潮 / 冰点；两套标签互不冒充，判定不混用。
+- **落地**：
+  - `js/cycle.js`：兜底相位拆为 `unknown`（阶段不明·防守，0 成），不再并入 `yuwin`；补齐 `skyGround/bigLoss/oneWord/nextPremium/nextPromote/leaderAlive/leaderOverlap` 透传；切割 A 杀按 `leaderAlive===false` 判，数据缺失不臆断。
+  - 新增 `js/zz_cycle.js`：庄主五阶段 + unknown 分类器（UMD 浏览器/Node 共用）；缺次日溢价/形态字段时从严返回 unknown，不硬判阶段。
+  - `server/tdx_bridge.py`：采集器补一字板/炸板大面/天地板（收盘跌幅代理）计数与当日池代码；`prevLeaderAlive/leaderOverlap` 计算；收盘后回填前一日 T+1 开盘均溢价与晋级率（`nextPremium/nextPromote`），拉不到行情留 null、不默认 0；历史 42 天早期缺池记录不补 0。
+  - `server/auto_track_once.js`：装载 `ZZ_CYCLE`，女王/庄主两套周期结果分别挂进 `ctx.cycle / ctx.zzCycle`。
+  - `js/zqnvwang.js`、`js/teachgate.js`：闸门 NO/CYCLE_NO 补 `unknown`（阶段不明·防守不出手）；`js/auction.js` 未知相位降为 0 成空仓。
+  - `js/app.js` + `index.html` + `css/style.css`：加载 `zz_cycle.js`；周期页女王卡与庄主卡并列，各显示本体系阶段名/仓位/理由/升降档；`unknown` 与庄主五阶段配色补齐。
+- **测试**：新增 `server/test_zz_cycle.js`（五阶段 + unknown + 缺数据从严 + 标签不互冒，7 组用例）；全量回归 47/47 绿。
+- **口径说明**：庄主教材给定性描述、未给数字阈值；代码中连板 ≥15、封单缩 70%、bigLoss ≥3、nextPremium <−3 等为工程校准，已在 `zz_cycle.js` 注释与 reasons 标注，后续按回测偏差调参。天地板为收盘跌幅代理（池行未存最低价），非严格「最低价触跌停」。
+
 ## v2.3.42 · 2026-12-15
 **主题：龙行刺买一补高开上限 7%——教材没写上界，按回测调；超 7% 不追竞价，改等回封**
 

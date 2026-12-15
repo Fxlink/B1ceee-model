@@ -965,6 +965,15 @@ def fetch_sentiment(date=None):
     zb_n = zb.get('total') or len(zb_items)
     dt_n = dt.get('total') or len(dt_items)
     lbcs = [x.get('lbc') or 0 for x in zt_items]
+    # 形态/承接计数（日级汇总；缺行情时为 None，不默认 0）
+    one_word = [x for x in zt_items if str(x.get('firstTime') or '') == '09:25:00'
+                and (x.get('breakCount') or 0) == 0]
+    # 大面：炸板池收盘较昨收 ≤ −7%；天地板近似：炸板池收盘 ≤ −9.5%（严格定义需最低价触跌停，
+    # 池行未存 low，这里用收盘跌幅代理，文案与报告中标注为 proxy）
+    big_loss = [x for x in zb_items if x.get('changePct') is not None and x['changePct'] <= -7]
+    sky_ground = [x for x in zb_items if x.get('changePct') is not None and x['changePct'] <= -9.5]
+    zt_codes = [x.get('code') for x in zt_items if x.get('code')]
+    dt_codes = [x.get('code') for x in dt_items if x.get('code')]
     return {
         'date': date,
         'limitUp': zt_n,
@@ -973,6 +982,11 @@ def fetch_sentiment(date=None):
         'brokenRate': round(zb_n / (zt_n + zb_n) * 100, 2) if (zt_n + zb_n) else None,
         'maxBoards': max(lbcs) if lbcs else 0,
         'multiBoards': len([x for x in lbcs if x >= 2]),
+        'oneWord': len(one_word),
+        'bigLoss': len(big_loss),
+        'skyGround': len(sky_ground),
+        'ztCodes': zt_codes,
+        'dtCodes': dt_codes,
         'zt': zt_items, 'zb': zb_items, 'dt': dt_items,
     }
 
@@ -990,7 +1004,9 @@ SENTI_HIST = os.path.join(ROOT, 'data', 'sentiment-history.json')
 # 这里在收盘后由接口侧做一次幂等补齐，既不依赖人记得跑脚本，也不改历史已有记录。
 SENTI_FIELDS = ('date', 'limitUp', 'broken', 'limitDown', 'brokenRate',
                 'maxBoards', 'multiBoards', 'highBoard', 'firstBoard',
-                'leader', 'leaders', 'source')
+                'leader', 'leaders', 'source',
+                'oneWord', 'bigLoss', 'skyGround', 'ztCodes', 'dtCodes',
+                'prevLeaderAlive', 'leaderOverlap', 'nextPremium', 'nextPromote')
 
 
 def _save_senti_history(history):
@@ -1045,6 +1061,62 @@ def _day_stat(rows, date, src='ths'):
     }
 
 
+def _patch_senti_record(date, fields):
+    """幂等更新历史情绪记录的指定字段（次日溢价回填等），不改其他记录。"""
+    try:
+        data = {}
+        if os.path.exists(SENTI_HIST):
+            data = json.load(open(SENTI_HIST, encoding='utf-8')) or {}
+        hist = data.get('history') or []
+        for h in hist:
+            if h.get('date') == date:
+                h.update({k: v for k, v in fields.items() if v is not None})
+                break
+        else:
+            return False
+        data['history'] = hist
+        tmp = SENTI_HIST + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, SENTI_HIST)
+        return True
+    except Exception:
+        return False
+
+
+def _backfill_premium(history, today_zt_codes):
+    """T+1 回填：昨日涨停票今天的开盘均溢价（%）与晋级率（%）。
+    缺行情/已回填则跳过，不臆造数字。"""
+    if len(history) < 2:
+        return
+    prev = history[-2]
+    codes = prev.get('ztCodes') or []
+    if not codes or prev.get('nextPremium') is not None:
+        return
+    try:
+        quotes = fetch_quotes_em([(c, None) for c in codes])
+        if isinstance(quotes, dict) and quotes.get('error'):
+            return
+        prem, promoted, got = [], 0, 0
+        for c in codes:
+            q = quotes.get(c)
+            if not q:
+                continue
+            pc, op = q.get('preClose') or 0, q.get('open') or 0
+            if pc > 0 and op > 0:
+                prem.append((op / pc - 1) * 100)
+                got += 1
+            if c in (today_zt_codes or []):
+                promoted += 1
+        if got:
+            prev['nextPremium'] = round(sum(prem) / got, 2)
+            prev['nextPromote'] = round(promoted / len(codes) * 100, 1)
+            _patch_senti_record(prev['date'], {
+                'nextPremium': prev['nextPremium'], 'nextPromote': prev['nextPromote']})
+    except Exception:
+        pass
+
+
 def build_cycle():
     """返回周期阶段机所需的全部数据：今日、昨日、近 40 日序列、领涨候选。
 
@@ -1097,6 +1169,10 @@ def build_cycle():
                                 'lbc': x.get('lbc'), 'firstTime': x.get('firstTime'),
                                 'sector': x.get('sector')}
                                for x in sorted(zt, key=lambda x: -(x.get('lbc') or 0))[:8]]
+        # 形态/承接计数 + 当日池代码（供领涨存活、次日溢价回填）
+        live.update({'oneWord': s.get('oneWord'), 'bigLoss': s.get('bigLoss'),
+                     'skyGround': s.get('skyGround'), 'ztCodes': s.get('ztCodes'),
+                     'dtCodes': s.get('dtCodes')})
 
         # today = 当日实时（9:15 起就有竞价/涨停池，未收盘时是不完整的）
         today = live
@@ -1119,6 +1195,20 @@ def build_cycle():
         h['iceStreak'] = ice
 
     prev = history[-2] if len(history) >= 2 else None
+
+    # 领涨存活/重合：prev 领涨今日是否还在涨停池；prev 领涨与今日领涨的重合度。
+    if today:
+        pl = (prev or {}).get('leader') if prev else None
+        if pl and pl.get('code'):
+            alive = pl['code'] in (today.get('ztCodes') or [])
+            today['leaderAlive'] = alive
+            today['prevLeaderAlive'] = alive
+        pCodes = [x.get('code') for x in (prev or {}).get('leaders') or []]
+        tCodes = [x.get('code') for x in (today.get('leaders') or [])]
+        today['leaderOverlap'] = len(set(pCodes) & set(tCodes))
+    # 收盘后回填前一日 T+1 溢价/晋级率
+    if not intraday:
+        _backfill_premium(history, today.get('ztCodes') if today else [])
 
     # 情绪序列缺口检测：history 的「上一条」不一定是真正的上一个交易日。
     # 2026-12-01 踩过：11-24~11-30 五天没写进文件，judgeCycle 拿 11-23 的 146 家

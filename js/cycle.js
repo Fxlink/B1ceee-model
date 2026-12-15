@@ -90,6 +90,16 @@
       action: '领涨不换人，就盯着一个打持续；剩余 3 成蹭情绪打酱油，同时留修正子弹。',
       desc: '持续度、包容度、强硬度三者同时成立，领涨个股日日新高并带动阵型扩散。这才是能上仓位的阶段。',
       color: 'attack'
+    },
+    /* 兜底：任何教材阶段信号都没命中。刻意不并入 yuwin——
+       「阶段不明」不能冒充「余温」，两者文案、风险含义不同；防守仓位 0 成，等信号清晰。 */
+    unknown: {
+      key: 'unknown', name: '阶段不明·防守', emoji: '⬜', season: '未定',
+      position: '0 成（信号不清，不动手）',
+      positionPct: 0,
+      action: '没有出现明确的教材阶段信号，按不确定处理，等盘面走出来再判。',
+      desc: '持续/包容/强硬与退潮/切割/余温信号都不充分。看不懂的阶段不做，本身就是一种能力。',
+      color: 'cash'
     }
   };
 
@@ -118,7 +128,15 @@
       highBoard: n(d.highBoard),
       sealRatio: n(d.sealRatio),
       iceStreak: n(d.iceStreak),
-      leader: d.leader || null
+      leader: d.leader || null,
+      // 形态/承接类字段（bridge 日级汇总；缺则为 null，不默认 0）
+      skyGround: d.skyGround != null ? n(d.skyGround) : null,   // 天地板家数
+      bigLoss: d.bigLoss != null ? n(d.bigLoss) : null,         // 炸板大面家数（收盘较昨收 ≤−7%）
+      oneWord: d.oneWord != null ? n(d.oneWord) : null,         // 一字板家数
+      nextPremium: d.nextPremium != null ? n(d.nextPremium) : null, // 昨涨停票次日开盘均溢价 %（T+1 回填）
+      nextPromote: d.nextPromote != null ? n(d.nextPromote) : null, // 昨涨停票次日晋级率 %（T+1 回填）
+      leaderAlive: d.leaderAlive == null ? null : !!d.leaderAlive, // 昨领涨今是否仍在涨停/未跌停
+      leaderOverlap: d.leaderOverlap != null ? n(d.leaderOverlap) : null // 昨今领涨代码重合数
     };
   }
 
@@ -199,13 +217,22 @@
        切割的过程需要 2–3 天确认，期间不出手。 */
     const heightBroken = P && T.maxBoards < P.maxBoards;
     const fading = P && T.limitUp < P.limitUp;
-    if (heightBroken && fading) {
-      reasons.push(`最高板 ${P.maxBoards} → ${T.maxBoards}，上一轮的高度断了`);
-      reasons.push(`涨停 ${P.limitUp} → ${T.limitUp} 家，跟风同步收缩`);
-      if (T.maxBoards >= 2) {
-        reasons.push('新高度仍在出现 → 属于「换空间板」式切割（教材第二种路径），比 A 杀温和但同样不能接');
-      } else {
-        reasons.push('高度塌到 2 板以下 → 属于「领涨直接 A 杀」（教材第一种路径）');
+    // ① 领涨直接 A 杀：昨领涨今天已不在涨停池（或进了跌停池）。
+    //    数据缺失（leaderAlive=null）时不臆断 A 杀，交给后续规则。
+    const aKill = T.leaderAlive === false;
+    // ② 换空间板：高度掉档 + 跟风收缩。
+    const spaceSwap = heightBroken && fading;
+    if (aKill || spaceSwap) {
+      if (aKill) {
+        reasons.push('上一轮领涨今天已掉队（无法新高/触及跌停）→ 教材路径①：领涨直接 A 杀');
+      }
+      if (spaceSwap) {
+        reasons.push(`最高板 ${P.maxBoards} → ${T.maxBoards}，上一轮的高度断了；涨停 ${P.limitUp} → ${T.limitUp} 家，跟风同步收缩`);
+        if (T.maxBoards >= 2) {
+          reasons.push('新高度仍在出现 → 属于「换空间板」式切割（教材第二种路径），比 A 杀温和但同样不能接');
+        } else {
+          reasons.push('高度塌到 2 板以下 → 属于「领涨直接 A 杀」（教材第一种路径）');
+        }
       }
       reasons.push('切割是一个过程，需要 2–3 天才能确认完成；这期间等真风雨，不出手');
       warnings.push('切割期最容易被骗：看到新出现的板以为新周期开始了，实际上它只是这一轮的垫脚石。');
@@ -260,12 +287,12 @@
       return pack('yunhua', T, P, { dZt, dZtPct, dMax, dMulti, dRate }, reasons, warnings, checklist, hist);
     }
 
-    /* ===== 7) 默认：中性偏防守，按余温处理（最保守） ===== */
+    /* ===== 7) 兜底：阶段不明，防守 0 成（不冒充余温） ===== */
     reasons.push(`涨停 ${T.limitUp} 家、炸板率 ${T.brokenRate != null ? T.brokenRate.toFixed(1) + '%' : '—'}，方向不明`);
     if (P) reasons.push(`环比：涨停 ${dZt >= 0 ? '+' : ''}${dZt} 家、连板 ${dMulti >= 0 ? '+' : ''}${dMulti} 家、最高板 ${dMax >= 0 ? '+' : ''}${dMax}`);
-    reasons.push('没有出现明确的阶段信号 → 按“不确定”处理，仓位给 0，等信号清晰');
+    reasons.push('退潮/切割/余温/运化/确认的教材信号都未明确命中 → 按「阶段不明」处理，仓位给 0，等信号清晰');
     warnings.push('看不懂的阶段不做，本身就是一种能力。');
-    return pack('yuwin', T, P, { dZt, dZtPct, dMax, dMulti, dRate }, reasons, warnings, checklist, hist);
+    return pack('unknown', T, P, { dZt, dZtPct, dMax, dMulti, dRate }, reasons, warnings, checklist, hist);
   }
 
   /* ---------------- 打包输出 ---------------- */
@@ -296,6 +323,7 @@
         : '';
 
     return {
+      school: 'zqnvwang',
       phase: code, name: m.name, emoji: m.emoji, season: m.season,
       position: m.position, positionPct: m.positionPct, posNote,
       action: m.action, desc: m.desc, color: m.color,
