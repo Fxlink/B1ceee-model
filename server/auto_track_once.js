@@ -57,6 +57,7 @@ function loadEngines() {
   vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'js', 'auction.js'), 'utf8'), { filename: 'auction.js' });
   const CYCLE = require(path.join(ROOT, 'js', 'cycle.js'));
   const ZZ_CYCLE = require(path.join(ROOT, 'js', 'zz_cycle.js'));
+  const LXS_CYCLE = require(path.join(ROOT, 'js', 'lxs_cycle.js'));
   return {
     AUCTION: global.AUCTION,
     AO: require(path.join(ROOT, 'js', 'auction_order.js')),
@@ -65,11 +66,12 @@ function loadEngines() {
     LXS_ENG: require(path.join(ROOT, 'js', 'lxs.js')),
     CYCLE: CYCLE,
     ZZ_CYCLE: ZZ_CYCLE,
+    LXS_CYCLE: LXS_CYCLE,
     STYLE: require(path.join(ROOT, 'js', 'market_style.js'))
   };
 }
 
-function strategise(result, cycleRes, zzRes) {
+function strategise(result, cycleRes, zzRes, lxsRes) {
   const all = (result && result.all) || [];
   const maxBoards = all.length ? Math.max.apply(null, all.map(x => Number(x.lbc) || 0)) : 0;
   let teamGap = null;
@@ -78,7 +80,7 @@ function strategise(result, cycleRes, zzRes) {
     for (let b = 2; b <= maxBoards; b++) if (!all.some(x => (Number(x.lbc) || 0) === b)) teamGap++;
   }
   const picks = ((result && result.picks) || []).concat((result && result.watch) || []);
-  const ctx = { cycle: cycleRes || null, zzCycle: zzRes || null, maxBoards: maxBoards || null, teamGap: teamGap,
+  const ctx = { cycle: cycleRes || null, zzCycle: zzRes || null, lxsCycle: lxsRes || null, maxBoards: maxBoards || null, teamGap: teamGap,
                 leader: (result && result.leader) || null };
   return { picks, ctx, maxBoards, teamGap };
 }
@@ -806,6 +808,7 @@ async function main() {
   const ENG = loadEngines();
   let cycleRes = null;
   let zzRes = null;
+  let lxsRes = null;
   let cycleHistory = [];
   try {
     const cy = await getJSON('/api/cycle');
@@ -818,12 +821,15 @@ async function main() {
       if (on && ENG.ZZ_CYCLE && ENG.ZZ_CYCLE.judgeZZCycle) {
         zzRes = ENG.ZZ_CYCLE.judgeZZCycle(on, cy.data.history, { dataGap: cy.data.historyGap || cy.data.staleGap || null });
       }
+      if (on && ENG.LXS_CYCLE && ENG.LXS_CYCLE.judgeLXSCycle) {
+        lxsRes = ENG.LXS_CYCLE.judgeLXSCycle(on, cy.data.history, { dataGap: cy.data.historyGap || cy.data.staleGap || null });
+      }
     }
   } catch (e) { /* 周期缺失不影响四套硬门槛，只影响周期女王 */ }
 
   const { AUCTION, AO, ZZ, ZQ, LXS_ENG, STYLE } = ENG;
   const result = AUCTION.build(data, { holdings: [] }, cycleRes);
-  const { picks, ctx } = strategise(result, cycleRes, zzRes);
+  const { picks, ctx } = strategise(result, cycleRes, zzRes, lxsRes);
 
   /* 市场风格层（影子）：只记录，不直接改线上买点。
    * 等实盘 20 笔确认后，再把 styleGate 从 shadow 切 enforce。 */
@@ -842,6 +848,19 @@ async function main() {
   // 三人按各自教材从「当日全池」自己挑，不沿用我这边的筛后池
   const pool = (result && result.all && result.all.length) ? result.all : picks;
 
+  // 龙行刺自己的「龙头五阶段」闸门（教材《1期第03课·短线情绪周期》）：过渡/阶段不明＝本人不出手；
+  // 其余阶段按本派给的上限，再与他「单票 3 成」取更严的一个；混沌期低位试错只给 1 成。
+  const lxsPhase = (ctx.lxsCycle && ctx.lxsCycle.phase) || null;
+  const lxsCap = (ctx.lxsCycle && ctx.lxsCycle.positionPct != null)
+    ? Number(ctx.lxsCycle.positionPct)
+    : (ENG.LXS_CYCLE && ENG.LXS_CYCLE.positionCap ? ENG.LXS_CYCLE.positionCap(lxsPhase) : null);
+  const lxsBlocked = lxsCap === 0;
+  const lxsPct = lxsCap == null ? 30 : Math.min(30, lxsCap);
+  const lxsTag = ctx.lxsCycle ? ('龙行刺周期 ' + (ctx.lxsCycle.name || lxsPhase) + ' · 上限 ' + lxsCap + '%') : '龙行刺周期未取到';
+  if (ctx.lxsCycle) {
+    console.log('[龙行刺] ' + lxsTag + (lxsBlocked ? ' → 本阶段不出手，今日不建仓' : ' · 单票按 ' + lxsPct + '%'));
+  }
+
   let cands = [];
   try {
     (AO.build(result, { capital: 100000, maxOrders: 2 }).chosen || []).forEach(o => cands.push({
@@ -851,14 +870,14 @@ async function main() {
       mode: 'xb', planText: '9:30 后按小冰买点触发，T+1 次日收盘卖'
     }));
   } catch (e) { }
+  // 庄主自己的五阶段闸门（教材《龙头战法之短线情绪周期》）：退潮/冰点/阶段不明时本人不出手；
+  // 启动/发酵/高潮按阶段给上限，再与他「单票 3 成」取更严的一个（开板回封也一并受此闸门）。
+  const zzPhase = (ctx.zzCycle && ctx.zzCycle.phase) || null;
+  const zzCap = ENG.ZZ_CYCLE && ENG.ZZ_CYCLE.positionCap ? ENG.ZZ_CYCLE.positionCap(zzPhase) : null;
+  const zzBlock = zzCap === 0;
+  const zzPct = zzCap == null ? 30 : Math.min(30, zzCap);
+  const zzTag = ctx.zzCycle ? ('庄主周期 ' + (ctx.zzCycle.name || zzPhase) + ' · 上限 ' + zzCap + '%') : '庄主周期未取到';
   try {
-    // 庄主自己的五阶段闸门（教材《龙头战法之短线情绪周期》）：退潮/冰点/阶段不明时本人不出手；
-    // 启动/发酵/高潮按阶段给上限，再与他「单票 3 成」取更严的一个。
-    const zzPhase = (ctx.zzCycle && ctx.zzCycle.phase) || null;
-    const zzCap = ENG.ZZ_CYCLE && ENG.ZZ_CYCLE.positionCap ? ENG.ZZ_CYCLE.positionCap(zzPhase) : null;
-    const zzBlock = zzCap === 0;
-    const zzPct = zzCap == null ? 30 : Math.min(30, zzCap);
-    const zzTag = ctx.zzCycle ? ('庄主周期 ' + (ctx.zzCycle.name || zzPhase) + ' · 上限 ' + zzCap + '%') : '庄主周期未取到';
     if (zzBlock) {
       // 本人阶段不出手：不进候选（不建仓、不推送、也不混进小冰并集），
       // 页面「庄主」页签仍会照常展示他看到的票和阶段，只是不下单。
@@ -905,13 +924,18 @@ async function main() {
     }
   } catch (e) { }
   try {
-    const r = LXS_ENG.pick(pool, ctx);
-    if (r.main) cands.push({
-      strategy: 'lxs', code: r.main.code, name: r.main.name, stopPct: 4,
-      planBuy: (r.main.plan && r.main.plan.buy) || null,
-      pct: Number((r.main.plan && r.main.plan.positionPct) || 30), basePct: 30,
-      mode: 'lxs', planText: '龙行刺三买点：买一竞价弱转强 / 买三回封（首封不买）；固定 4% 止损，次日开盘走'
-    });
+    if (lxsBlocked) {
+      // 本人阶段不出手（过渡窗口/阶段不明）：不建仓、不推送，也不混进小冰并集；
+      // 「龙行刺」页签照常展示他看到的票与阶段，只是不下单。
+    } else {
+      const r = LXS_ENG.pick(pool, ctx);
+      if (r.main) cands.push({
+        strategy: 'lxs', code: r.main.code, name: r.main.name, stopPct: 4,
+        planBuy: (r.main.plan && r.main.plan.buy) || null,
+        pct: lxsPct, basePct: lxsPct,
+        mode: 'lxs', planText: '龙行刺三买点：买一竞价弱转强 / 买三回封（首封不买）；固定 4% 止损，次日开盘走（' + lxsTag + '）'
+      });
+    }
   } catch (e) { }
 
   // 小冰买点：默认开盘价；等分时样本够了由 optimize_xiaobing_entry.js 写入更优买点
@@ -976,17 +1000,19 @@ async function main() {
       const brokeOpen = px < lu - 0.005 ||
         (store.alerts || []).some(z => z && z.code === code && z.type === 'open');
       if (!brokeOpen) return;                       // 还封着：首封不买
-      if (cands.some(c => String(c.code) === code && c.openBreak)) return;
-      cands.push({
-        strategy: 'lxs', code: code, name: a.name || code, stopPct: 4, mode: 'lxs',
-        openBreak: true, limitUp: lu, lbc: a.lbc != null ? Number(a.lbc) : null,
-        planText: '开板回封（买三）：涨停价成交，固定 4% 止损，次日开盘走'
-      });
-      cands.push({
-        strategy: 'zhuangzhu', code: code, name: a.name || code, pct: 30, basePct: 30, mode: 'range',
-        openBreak: true, limitUp: lu, lbc: a.lbc != null ? Number(a.lbc) : null,
-        planText: '开板回封（弱转强）：涨停价成交，破买入日低点次日开盘走'
-      });
+      if (!cands.some(c => String(c.code) === code && c.openBreak)) {
+        if (!lxsBlocked) cands.push({
+          strategy: 'lxs', code: code, name: a.name || code, stopPct: 4, mode: 'lxs',
+          openBreak: true, limitUp: lu, lbc: a.lbc != null ? Number(a.lbc) : null,
+          pct: lxsPct, basePct: lxsPct,
+          planText: '开板回封（买三）：涨停价成交，固定 4% 止损，次日开盘走（' + lxsTag + '）'
+        });
+        if (!zzBlock) cands.push({
+          strategy: 'zhuangzhu', code: code, name: a.name || code, pct: zzPct, basePct: zzPct, mode: 'range',
+          openBreak: true, limitUp: lu, lbc: a.lbc != null ? Number(a.lbc) : null,
+          planText: '开板回封（弱转强）：涨停价成交，破买入日低点次日开盘走'
+        });
+      }
       console.log('  开板票进候选 ' + (a.name || code) + '（' + code + '）涨停 ' + round2(lu) +
         ' 现价 ' + round2(px) + '（回封才成交）');
     });

@@ -53,6 +53,7 @@ const state = {
   cycleData: null,
   cycleResult: null,
   zzResult: null,
+  lxsResult: null,
   cycleLoading: false,
   cycleError: null,
   // 9:25 竞价博弈
@@ -1230,7 +1231,7 @@ function renderStrategyTabs() {
   // 导致所有票被 teamGap 误杀（v1.14.25 修正）。
   const maxB = mkEarly.max || 0;
   const teamGap = maxB >= 2 ? mkEarly.gap : null;
-  const ctx = { cycle: state.cycleResult || null, zzCycle: state.zzResult || null, maxBoards: maxB || null, teamGap };
+  const ctx = { cycle: state.cycleResult || null, zzCycle: state.zzResult || null, lxsCycle: state.lxsResult || null, maxBoards: maxB || null, teamGap };
   const DG = dayGate();
   ctx.dayWord = DG.dayWord;   // 战法模块据此把「今天出」换成「上一交易日 12-11 出」
   const esc = stratEsc;
@@ -1315,6 +1316,7 @@ function renderStrategyTabs() {
       { h: '⑥ 出处', p: '《周期体系》《确认攻击的识别与把握》《余温与孕化阶段的识别与应对》《自然之力仓随势动》。' }
     ],
     lxs: [
+      { h: '⓪ 第一道闸：龙行刺自己的周期（龙头五阶段）', p: '《1期第03课·短线情绪周期的讲解》：轮动过渡期（上一龙头分歧断板＝周期结束，0 成不开新仓）→ 轮动混沌期（中位补涨最高 5 成、龙头补涨 1–2 成、低位试错 ≤1 成且分 2–3 只；本门实盘单票 3 成）→ 主线确认期（优先直接上核心龙头，7 成）→ 主线加速期（确认后次日加速，8 成）→ 主线高潮期（高潮当天清掉非龙头后排，3 成）。过渡窗口与阶段不明时本人不出手，票只照常展示不下单。' },
       { h: '① 主轨：首板 1 进 2', p: '只做昨日首板（1 板）→ 今日 1 进 2；2 板、3 板不做（2 进 3 回测 −1.97%，t=−2.76）。' },
       { h: '①-2 买一的高开区间（v2.3.42）', p: '教材只写「高开 3% 以上、放量加速」，没写上界。本机回测（23627 笔）：首板 5–7% 46.6%/−0.04% 最好，3–5% 45.1%/−0.24%，8% 以上 44.1%/−1.42%（t=−6.62）。按「教材没写的账户线按回测调」，买一上限收到 7%：高开 3–7% 按 9:30 开盘价接；高开 >7% 不追，改走教材买三「回封」，等涨停打开后再封回来才以涨停价成交。' },
       { h: '② 强中强支路', p: '≥4 板只列「强中强」支路，只提示、不主买——给的是观察名单，不是买入指令。' },
@@ -1446,6 +1448,17 @@ function renderStrategyTabs() {
         <em>${esc(zz.action || '')}</em>
       </div>` : '';
 
+    // 龙行刺自己的「龙头五阶段」周期条，也不借用庄主/女王的名字
+    const lx = (m.k === 'lxs') ? (state.lxsResult || null) : null;
+    const lxCap = lx && lx.positionPct != null ? Number(lx.positionPct)
+      : (lx && window.LXS_CYCLE && window.LXS_CYCLE.positionCap ? window.LXS_CYCLE.positionCap(lx.phase) : null);
+    const lxStrip = lx ? `
+      <div class="strat-phase${lxCap === 0 ? ' no' : ''}">
+        <b>${lx.emoji} 龙行刺·${esc(lx.name)}</b>
+        <span>仓位上限 ${lxCap == null ? '—' : lxCap + '%'}${lxCap === 0 ? '（本人不出手）' : ''}</span>
+        <em>${esc(lx.action || '')}</em>
+      </div>` : '';
+
     const bodyHtml = `
       <div id="hold-${m.k}"></div>
       ${lockBar}${marketStrip}${sectorBox}
@@ -1458,6 +1471,7 @@ function renderStrategyTabs() {
         <div class="strat-rules">${m.rules.map(x => `<span>${esc(x)}</span>`).join('')}</div>
       </div>
       ${zzStrip}
+      ${lxStrip}
       ${card}${nextTip}${strong}${alts}${rej}
       <div class="strat-foot">口径：本模块教材原文 + 1239 笔回测验证过的硬否决；回测为正但不显著的条件只当提示，不当保证。${off ? '板块主线取自同花顺官方概念板块榜（涨停家数前 20），按「前20 占 ≥5 只 + 梯队三层」判读，与同花顺 App 板块名一致，请顺手核对一眼。' : '板块主线由系统按「前20 占 ≥5 只 + 梯队三层」判读，请复核板块名是否与你的人工判断一致。'}</div>
       ${specBox}`;
@@ -3160,6 +3174,9 @@ async function loadCycle() {
       : null;
     state.zzResult = (window.ZZ_CYCLE && judgeOn)
       ? ZZ_CYCLE.judgeZZCycle(judgeOn, j.data.history, { dataGap: gap })
+      : null;
+    state.lxsResult = (window.LXS_CYCLE && judgeOn)
+      ? LXS_CYCLE.judgeLXSCycle(judgeOn, j.data.history, { dataGap: gap })
       : null;
     state.cycleError = null;
   } catch (e) {
