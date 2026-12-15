@@ -2,8 +2,8 @@
   "product": "小冰模型",
   "version": "2.3.38",
   "package": "xiaobing-v2.3.38.zip",
-  "package_sha256": "a81bb5dcc7c2667db60169a19198854eae8ceafd7b4d56b09d338eb94c5b23f4",
-  "built_at": "2026-12-15T07:49:39",
+  "package_sha256": "5ab1679daf637eb40d76c0dc8aaa7acd57d69c8a431c8ccaebed83fe9f7d1642",
+  "built_at": "2026-12-15T07:56:57",
   "file_count": 564,
   "files": {
     ".gitattributes": {
@@ -1443,8 +1443,8 @@
       "sha256": "3884206a640e7f3e7de035013fb12e704c5e404ac7e95fd0bb929a783145cd77"
     },
     "js/app.js": {
-      "size": 319876,
-      "sha256": "60a2784b07ef768592ca066b717de9a5877a7d76ddecc858c08e1851ea78548b"
+      "size": 319952,
+      "sha256": "61dad90c2d8fa237ed50d4e3057d8977090721df1b747db4c404df6d6428338c"
     },
     "js/auction.js": {
       "size": 59447,

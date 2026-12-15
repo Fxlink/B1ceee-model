@@ -2,7 +2,7 @@
   "product": "小冰模型",
   "version": "2.3.38",
   "package": "xiaobing-v2.3.38.zip",
-  "package_sha256": "a81bb5dcc7c2667db60169a19198854eae8ceafd7b4d56b09d338eb94c5b23f4",
-  "published_at": "2026-12-15T07:49:39",
-  "note": "十日榜接入领涨判定：收盘后自动刷新；findLeader交叉榜单前10；女王领涨=领涨本人或最高板；回归46/46"
+  "package_sha256": "5ab1679daf637eb40d76c0dc8aaa7acd57d69c8a431c8ccaebed83fe9f7d1642",
+  "published_at": "2026-12-15T07:56:57",
+  "note": "十日榜接入领涨判定：收盘后自动刷新；findLeader交叉榜单前10；女王领涨=领涨本人或最高板；前端规则文案对齐；回归46/46"
 }
