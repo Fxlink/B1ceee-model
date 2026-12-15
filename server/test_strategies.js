@@ -38,7 +38,12 @@ ok(SB.buyRange(mk()) && SB.buyRange(mk()).to > SB.buyRange(mk()).from, '买点�
 
 // ---- 庄主 ----
 ok(ZZ.evaluate(mk({ gap: 2.5 }), ctx).vetoes.some(v => v.id === 'gap'), '庄主：高开<3% 不接');
-ok(ZZ.evaluate(mk({ gap: 6 }), ctx).vetoes.some(v => v.id === 'gap'), '庄主：高开>5% 不接');
+ok(ZZ.evaluate(mk({ gap: 6, lbc: 2 }), ctx).vetoes.some(v => v.id === 'gap'), '庄主：连板高开>5% 不接');
+ok(ZZ.evaluate(mk({ gap: 7.5, lbc: 1 }), ctx).vetoes.some(v => v.id === 'gap'), '庄主：首板高开>7% 不接');
+const zzFirst6 = ZZ.evaluate(mk({ gap: 6, lbc: 1 }), ctx);
+ok(zzFirst6.pass === true, '庄主：首板 1进2 高开 6% 应通过（教材 3–7%）');
+ok(zzFirst6.plan.buy && zzFirst6.plan.buy.to === 10.7, '庄主：首板买点上限放到昨收+7%（不被 5% 压住）');
+ok(ZZ.evaluate(mk({ gap: 6, lbc: 1, buyable: false }), ctx).pass === true, '庄主：首板 6% 不被执行器 buyable=false 误判成买不到');
 ok(ZZ.evaluate(mk({ lbc: 4 }), ctx).vetoes.some(v => v.id === 'lbc'), '庄主：4 板高位不接');
 ok(ZZ.evaluate(mk({ lbc: 0 }), ctx).vetoes.some(v => v.id === 'lbc'), '庄主：昨日未涨停不接');
 const zz = ZZ.evaluate(mk({ gap: 4 }), ctx);

@@ -33,10 +33,20 @@
     var gap = SB.num(p.gap);
     var lbc = SB.num(p.lbc);
     var score = SB.num(p.score);
-
+    // 庄主教材是两个买点，高开上限不同：
+    //   · 首板 1进2（lbc=1）《1 进 2》：今日高开 3–7% 接（5–7% 这一段是 1进2 的甜点，旧口径被 5% 卡掉了）
+    //   · 连板弱转强（lbc≥2）《集合竞价》：超 5% 空间不够、容易冲高回落，只做 3–5%
+    // 回测（server/eval_gap_lbc1.js，23627 笔）：首板 5–7% 胜率 46.6%/均值 −0.04%，优于 3–5% 的 45.1%/−0.24%；
+    //   首板 8% 以上 44.1%/−1.42%（t=−6.62）；连板 3–5% 与 5–7% 互有胜负、样本小，维持教材 3–5%。
+    var ceil = (lbc === 1) ? 7 : 5;
     if (gap === null) fails.push({ id: 'gap', name: '竞价高开', reason: '缺竞价高开幅度，9:20 后量价无法判' });
     else if (gap < 3) fails.push({ id: 'gap', name: '竞价高开不足', reason: '高开 ' + gap.toFixed(1) + '% 不足 3%：资金认可度不够，教材不接' });
-    else if (gap > 5) fails.push({ id: 'gap', name: '竞价高开过高', reason: '高开 ' + gap.toFixed(1) + '% 超 5%：空间不够、容易冲高回落，教材不接' });
+    else if (gap > ceil) {
+      fails.push({ id: 'gap', name: '竞价高开过高',
+        reason: lbc === 1
+          ? '高开 ' + gap.toFixed(1) + '% 超 7%：1进2 空间不够（回测 8% 以上 44.1%/−1.42%，t=−6.62），教材不接'
+          : '高开 ' + gap.toFixed(1) + '% 超 5%：连板弱转强空间不够、容易冲高回落（教材《集合竞价》），不接' });
+    }
 
     if (lbc === null) fails.push({ id: 'lbc', name: '昨日身份', reason: '缺连板数，强者恒强无法确认' });
     else if (lbc < 1) fails.push({ id: 'lbc', name: '昨日未涨停', reason: '昨日未涨停，非强者恒强口径' });
@@ -52,13 +62,15 @@
 
   function plan(p, ctx) {
     var gap = SB.num(p.gap);
+    var lbc = SB.num(p.lbc);
+    var ceil = (lbc === 1) ? 7 : 5;
     return {
-      buy: SB.buyRange(p) || { from: null, to: null, basis: '9:30 后按开盘价买，高开 3–5% 区间内才动手' },
+      buy: SB.buyRange(Object.assign({}, p, { gapCeil: ceil })) || { from: null, to: null, basis: '9:30 后按开盘价买，' + (lbc === 1 ? '高开 3–7%' : '高开 3–5%') + ' 区间内才动手' },
       stop: '收盘确认破买入日最低价 → 次日开盘无条件走（庄主：收盘确认止损）',
       positionPct: 30, // 庄主：按能承担的风险定仓位，默认单票 3 成
       sell: 'T+1，次日（D2）收盘卖；期间老龙头负反馈/被卡位则次日开盘走',
       sellDay: 'D2',
-      note: gap !== null && gap > 4.5 ? '已接近 5% 上限，冲高回落风险偏高，宁可少买' : null
+      note: gap !== null && gap > ceil - 0.5 ? '已接近 ' + ceil + '% 上限，冲高回落风险偏高，宁可少买' : null
     };
   }
 
@@ -66,7 +78,9 @@
   function evaluate(p, ctx) {
     ctx = ctx || {};
     // 庄主本人怎么选就怎么选：不套账户安全线（成交额带/梯队/换手/市值），只留主板与一字买不到
-    var loose = Object.assign({}, ctx, { looseSafety: true });
+    // gapCeil 随身位走：首板 1进2 放到 7%，连板弱转强仍是 5%（否则竞价引擎按 3–5% 标的 buyable=false 会误判成「一字买不到」）
+    var lbc = SB.num(p.lbc);
+    var loose = Object.assign({}, ctx, { looseSafety: true, gapCeil: (lbc === 1) ? 7 : 5 });
     var all = SB.vetoes(p, loose).concat(rules(p));
     var bonus = SB.bonus(p, ctx);
     return {
