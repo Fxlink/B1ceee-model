@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "2.3.38",
-  "package": "xiaobing-v2.3.38.zip",
-  "package_sha256": "5ab1679daf637eb40d76c0dc8aaa7acd57d69c8a431c8ccaebed83fe9f7d1642",
-  "published_at": "2026-12-15T07:56:57",
-  "note": "十日榜接入领涨判定：收盘后自动刷新；findLeader交叉榜单前10；女王领涨=领涨本人或最高板；前端规则文案对齐；回归46/46"
+  "version": "2.3.39",
+  "package": "xiaobing-v2.3.39.zip",
+  "package_sha256": "3926291922398777a5eb703d3c059bb8f06dceec93f51cfbad096baeaf4799c4",
+  "published_at": "2026-12-15T08:04:36",
+  "note": "底座市值否决35→50亿（回测结案：35-50亿档-1.06%/34%、5季全负；≤50亿n=163/-1.76%/t=-2.65）；龙行刺教材35亿不动；回归46/46"
 }

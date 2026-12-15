@@ -24,7 +24,9 @@ ok(SB.vetoes(mk({ amountYi: 25 }), ctx).some(v => v.id === 'amountHigh'), '成�
 ok(SB.vetoes(mk({ amountYi: null }), ctx).some(v => v.id === 'amountUnknown'), '缺成交额应判无法确认');
 ok(SB.vetoes(mk(), { teamGap: 2 }).some(v => v.id === 'teamGap'), '梯队空 2 档应否决');
 ok(SB.vetoes(mk({ turnover: 32 }), ctx).some(v => v.id === 'turnover'), '换手 30% 应否决');
-ok(SB.vetoes(mk({ floatMvYi: 20 }), ctx).some(v => v.id === 'floatMv'), '市值 ≤35 亿应否决');
+ok(SB.vetoes(mk({ floatMvYi: 20 }), ctx).some(v => v.id === 'floatMv'), '市值 ≤50 亿应否决（20 亿）');
+ok(SB.vetoes(mk({ floatMvYi: 45 }), ctx).some(v => v.id === 'floatMv'), '市值 ≤50 亿应否决（45 亿，原 35 亿线漏掉的档）');
+ok(!SB.vetoes(mk({ floatMvYi: 60 }), ctx).some(v => v.id === 'floatMv'), '市值 60 亿不否决');
 ok(SB.vetoes(mk({ label: '一字板', buyable: false }), ctx).some(v => v.id === 'unbuyable'), '一字板应判买不到');
 ok(SB.vetoes(mk({ gap: 9.8, buyable: false }), ctx).some(v => v.id === 'unbuyable'), '秒板应判买不到');
 ok(SB.vetoes(mk(), ctx).length === 0, '干净票应零否决');
