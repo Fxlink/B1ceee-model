@@ -965,13 +965,55 @@ def fetch_sentiment(date=None):
     zb_n = zb.get('total') or len(zb_items)
     dt_n = dt.get('total') or len(dt_items)
     lbcs = [x.get('lbc') or 0 for x in zt_items]
+    # 两市成交额（龙行刺《1期03课》拐点信号：连板高度逐步抬升 + 两市成交额回到 1 万亿以上）
+    market_amount = None
+    try:
+        _mq = fetch_quotes([('000001', '1'), ('399001', '0')])
+        if isinstance(_mq, dict):
+            _ma = 0.0
+            for _ic in ('000001', '399001'):
+                _q = _mq.get(_ic)
+                if _q and _q.get('amount'):
+                    _ma += float(_q['amount'])
+            market_amount = round(_ma, 2) if _ma > 0 else None
+    except Exception:
+        pass
     # 形态/承接计数（日级汇总；缺行情时为 None，不默认 0）
     one_word = [x for x in zt_items if str(x.get('firstTime') or '') == '09:25:00'
                 and (x.get('breakCount') or 0) == 0]
-    # 大面：炸板池收盘较昨收 ≤ −7%；天地板近似：炸板池收盘 ≤ −9.5%（严格定义需最低价触跌停，
-    # 池行未存 low，这里用收盘跌幅代理，文案与报告中标注为 proxy）
+    # 池行补开/低/跌停价，供「天地板/地天板」按严格口径判定；取不到行情时退回跌幅代理
+    _pairs = [(x.get('code'), x.get('market')) for x in zt_items + zb_items if x.get('code')]
+    _qmap = {}
+    for _i in range(0, len(_pairs), 60):
+        try:
+            _q, _ = fetch_quotes_resilient(_pairs[_i:_i + 60])
+            if isinstance(_q, dict):
+                _qmap.update({k: v for k, v in _q.items() if k and 'error' not in k})
+        except Exception:
+            continue
+    for _x in zt_items + zb_items:
+        _q = _qmap.get(str(_x.get('code')))
+        if _q:
+            _x.setdefault('open', _q.get('open'))
+            _x.setdefault('low', _q.get('low'))
+            _x.setdefault('preClose', _q.get('preClose'))
+            _x.setdefault('limitDown', _q.get('limitDown'))
+            _x.setdefault('limitUp', _q.get('limitUp'))
+    # 大面：炸板池收盘较昨收 ≤ −7%
     big_loss = [x for x in zb_items if x.get('changePct') is not None and x['changePct'] <= -7]
-    sky_ground = [x for x in zb_items if x.get('changePct') is not None and x['changePct'] <= -9.5]
+    # 天地板（涨停→跌停）：盘中最低价触跌停；缺行情时退回收盘 ≤ −9.5% 代理（proxy）
+    def _is_sky_ground(row):
+        ld, low = row.get('limitDown'), row.get('low')
+        if ld and low and low <= ld * 1.005:
+            return True
+        return row.get('changePct') is not None and row['changePct'] <= -9.5
+    # 地天板（跌停→涨停）：开盘/最低触跌停后收在涨停价
+    def _is_earth_sky(row):
+        ld, low, op, price, lu = row.get('limitDown'), row.get('low'), row.get('open'), row.get('price'), row.get('limitUp')
+        touched = (ld and low and low <= ld * 1.005) or (ld and op and op <= ld * 1.005)
+        return bool(touched and price and lu and price >= lu * 0.995)
+    sky_ground = [x for x in zb_items if _is_sky_ground(x)]
+    earth_sky = [x for x in zt_items if _is_earth_sky(x)]
     zt_codes = [x.get('code') for x in zt_items if x.get('code')]
     dt_codes = [x.get('code') for x in dt_items if x.get('code')]
     return {
@@ -985,6 +1027,8 @@ def fetch_sentiment(date=None):
         'oneWord': len(one_word),
         'bigLoss': len(big_loss),
         'skyGround': len(sky_ground),
+        'earthSky': len(earth_sky),
+        'marketAmount': market_amount,
         'ztCodes': zt_codes,
         'dtCodes': dt_codes,
         'zt': zt_items, 'zb': zb_items, 'dt': dt_items,
@@ -1005,7 +1049,7 @@ SENTI_HIST = os.path.join(ROOT, 'data', 'sentiment-history.json')
 SENTI_FIELDS = ('date', 'limitUp', 'broken', 'limitDown', 'brokenRate',
                 'maxBoards', 'multiBoards', 'highBoard', 'firstBoard',
                 'leader', 'leaders', 'source',
-                'oneWord', 'bigLoss', 'skyGround', 'ztCodes', 'dtCodes',
+                'oneWord', 'bigLoss', 'skyGround', 'earthSky', 'marketAmount', 'ztCodes', 'dtCodes',
                 'prevLeaderAlive', 'leaderOverlap', 'nextPremium', 'nextPromote')
 
 
@@ -1171,8 +1215,9 @@ def build_cycle():
                                for x in sorted(zt, key=lambda x: -(x.get('lbc') or 0))[:8]]
         # 形态/承接计数 + 当日池代码（供领涨存活、次日溢价回填）
         live.update({'oneWord': s.get('oneWord'), 'bigLoss': s.get('bigLoss'),
-                     'skyGround': s.get('skyGround'), 'ztCodes': s.get('ztCodes'),
-                     'dtCodes': s.get('dtCodes')})
+                     'skyGround': s.get('skyGround'), 'earthSky': s.get('earthSky'),
+                     'marketAmount': s.get('marketAmount'),
+                     'ztCodes': s.get('ztCodes'), 'dtCodes': s.get('dtCodes')})
 
         # today = 当日实时（9:15 起就有竞价/涨停池，未收盘时是不完整的）
         today = live
@@ -1276,7 +1321,10 @@ def build_cycle():
                          'baseDate': bdate}
 
     # 收盘后自动补一条当日记录（幂等，只增不改）。盘中不写，避免把半天数据固化。
-    if today and time.strftime('%H%M') >= '1530' and today.get('date') == time.strftime('%Y%m%d'):
+    # 2026-12-15 修：周末/节假日行情快照仍是上一交易日，若按当天日期落盘会写成
+    # 「周末幻影记录」（1205/1206、1212/1213 两两重复）。非交易日直接不落盘。
+    if (today and is_trade_day() and time.strftime('%H%M') >= '1530'
+            and today.get('date') == time.strftime('%Y%m%d')):
         n_added = _save_senti_history(history)
         if n_added and history_gap:
             warnings.append('今日情绪已自动补入历史文件（%d 条）' % n_added)

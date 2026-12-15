@@ -145,5 +145,31 @@ t('昨日 gapfill 脏值（涨停 413）→ 环比不参与，只按绝对水平
   assert(['confirm', 'accelerate', 'climax'].indexOf(r.phase) >= 0, '脏值不该让判定崩成 chaos/unknown，实得 ' + r.phase);
 });
 
+/* ---------- 9. 批量地天板＝由坏转好（修复信号，不落确认/加速） ---------- */
+t('批量地天板 ≥3 → 混沌修复档，不给确认/加速仓位', () => {
+  const prev = day({ date: '20261213', maxBoards: 3, multiBoards: 6, limitUp: 30, brokenRate: 40 });
+  const today = day({ date: '20261214', maxBoards: 3, multiBoards: 8, limitUp: 37, brokenRate: 35,
+                      earthSky: 4, skyGround: 0, leaderAlive: false });
+  const r = LXS.judgeLXSCycle(today, [prev, today]);
+  assert.strictEqual(r.phase, 'chaos');
+  assert.strictEqual(r.positionPct, 10, '高度 ≤4 板只给低位试错 1 成');
+  assert(/地天板/.test(r.reasons.join('')));
+});
+
+t('批量天地板 ≥3 → 过渡停手（优先级高于地天板修复）', () => {
+  const prev = day({ date: '20261213', maxBoards: 5 });
+  const today = day({ date: '20261214', maxBoards: 3, earthSky: 2, skyGround: 4, bigLoss: 6 });
+  const r = LXS.judgeLXSCycle(today, [prev, today]);
+  assert.strictEqual(r.phase, 'transition');
+  assert.strictEqual(r.positionPct, 0);
+});
+
+t('地天板不足 3 只不触发修复信号', () => {
+  const prev = day({ date: '20261213', maxBoards: 4, multiBoards: 8 });
+  const today = day({ date: '20261214', maxBoards: 4, multiBoards: 7, brokenRate: 32, earthSky: 2 });
+  const r = LXS.judgeLXSCycle(today, [prev, today]);
+  assert(!/地天板/.test(r.reasons.join('')), '少于 3 只不应出修复理由');
+});
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

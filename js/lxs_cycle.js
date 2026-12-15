@@ -97,12 +97,14 @@
       leader: d.leader || null,
       leaders: d.leaders || [],
       skyGround: d.skyGround != null ? n(d.skyGround) : null,
+      earthSky: d.earthSky != null ? n(d.earthSky) : null,
       bigLoss: d.bigLoss != null ? n(d.bigLoss) : null,
       oneWord: d.oneWord != null ? n(d.oneWord) : null,
       nextPremium: d.nextPremium != null ? n(d.nextPremium) : null,
       nextPromote: d.nextPromote != null ? n(d.nextPromote) : null,
       leaderAlive: d.leaderAlive == null ? null : !!d.leaderAlive,
-      leaderOverlap: d.leaderOverlap != null ? n(d.leaderOverlap) : null
+      leaderOverlap: d.leaderOverlap != null ? n(d.leaderOverlap) : null,
+      marketAmount: d.marketAmount != null ? n(d.marketAmount) : null
     };
   }
 
@@ -164,20 +166,29 @@
       { ok: sameLeader || leaderAlive === null, text: `龙头：${leader ? (leader.name || leader.code) + ' ' + (leader.lbc || '?') + ' 板' : '—'}${leaderAlive === true ? '（昨龙头今日仍在涨停池/未换人）' : leaderAlive === false ? '（昨龙头已断板/换人）' : '（存活数据缺）'}` }
     );
 
-    /* ===== 1) 轮动过渡期：上一龙头分歧断板＝周期结束 =====
+    /* ===== 1) 批量天地板：情绪由好转坏，立刻停止高位接力（《2期第1课》） ===== */
+    if ((T.skyGround != null && T.skyGround >= 3) || (T.bigLoss != null && T.bigLoss >= 5)) {
+      reasons.push(`天地板 ${T.skyGround || 0} 只 / 大面 ${T.bigLoss || 0} 只 → 教材：批量天地板停手`);
+      warnings.push('天地板成群时，任何「反抽」都先当诱多。');
+      return pack('transition', T, P, { dZt, dZtPct, dMax, dMulti }, reasons, warnings, checklist, hist);
+    }
+    /* 批量地天板：情绪由坏转好（《2期第1课》举例：跨境通/实益达/龙芯科技先后地天板＝修复信号）。
+       注意是「修复」不是「主线确认」——只给混沌试错档，不直接上确认/加速仓位。 */
+    if (T.earthSky != null && T.earthSky >= 3) {
+      reasons.push(`地天板 ${T.earthSky} 只 → 教材：批量地天板＝由坏转好的修复信号`);
+      reasons.push('节奏：前一日低位震荡 → 次日修复 → 第三日才可能进加速；修复段先按混沌试错，不等主线确认不加仓');
+      const lowTrial = T.maxBoards <= 4;
+      const out = pack('chaos', T, P, { dZt, dZtPct, dMax, dMulti }, reasons, warnings, checklist, hist);
+      if (lowTrial) { out.positionPct = 10; out.position = '≤1 成（低位试错，分 2~3 只）'; }
+      return out;
+    }
+    /* ===== 2) 轮动过渡期：上一龙头分歧断板＝周期结束 =====
        教材：「直到出现核心龙头打破高度才切换」——所以老龙头死、但新高已经打出来时，
        那是新周期的确认/加速，不算过渡窗口。 */
     if (leaderAlive === false && T.maxBoards <= (P ? P.maxBoards : 0)) {
       reasons.push(`上一龙头已分歧断板，且高度没打出来（最高 ${T.maxBoards} 板 ≤ 昨 ${P ? P.maxBoards : '—'} 板）→ 教材：断板＝周期结束，进入过渡窗口`);
       reasons.push('过渡窗口不开新仓，等核心龙头打破高度、连板重新抬升');
       warnings.push('老龙头刚断板时中位还在补跌，这一段接飞刀最贵。');
-      return pack('transition', T, P, { dZt, dZtPct, dMax, dMulti }, reasons, warnings, checklist, hist);
-    }
-    /* 批量天地板：情绪由好转坏，立刻停止高位接力（《2期第1课》） */
-    if ((T.skyGround != null && T.skyGround >= 3) || (T.bigLoss != null && T.bigLoss >= 5)) {
-      reasons.push(`天地板/炸板大面 ${T.skyGround != null ? T.skyGround : '—'}/${T.bigLoss != null ? T.bigLoss : '—'} 家 → 教材：批量天地板由好转坏，立刻停止高位接力`);
-      reasons.push('按过渡处理：今天不新开高位仓');
-      warnings.push('天地板成群时，任何「反抽」都先当诱多。');
       return pack('transition', T, P, { dZt, dZtPct, dMax, dMulti }, reasons, warnings, checklist, hist);
     }
 

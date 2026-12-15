@@ -131,12 +131,14 @@
       leader: d.leader || null,
       // 形态/承接类字段（bridge 日级汇总；缺则为 null，不默认 0）
       skyGround: d.skyGround != null ? n(d.skyGround) : null,   // 天地板家数
+      earthSky: d.earthSky != null ? n(d.earthSky) : null,      // 地天板家数（跌停→涨停）
       bigLoss: d.bigLoss != null ? n(d.bigLoss) : null,         // 炸板大面家数（收盘较昨收 ≤−7%）
       oneWord: d.oneWord != null ? n(d.oneWord) : null,         // 一字板家数
       nextPremium: d.nextPremium != null ? n(d.nextPremium) : null, // 昨涨停票次日开盘均溢价 %（T+1 回填）
       nextPromote: d.nextPromote != null ? n(d.nextPromote) : null, // 昨涨停票次日晋级率 %（T+1 回填）
       leaderAlive: d.leaderAlive == null ? null : !!d.leaderAlive, // 昨领涨今是否仍在涨停/未跌停
-      leaderOverlap: d.leaderOverlap != null ? n(d.leaderOverlap) : null // 昨今领涨代码重合数
+      leaderOverlap: d.leaderOverlap != null ? n(d.leaderOverlap) : null, // 昨今领涨代码重合数
+      marketAmount: d.marketAmount != null ? n(d.marketAmount) : null // 两市成交额（元）
     };
   }
 
