@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "2.3.44",
-  "package": "xiaobing-v2.3.44.zip",
-  "package_sha256": "7ee622ed02cf958bab22c3845f57705e40f100592d65fc16a73b162ae3bac9da",
-  "published_at": "2026-12-15T09:59:41",
-  "note": "庄主账户接入本派五阶段闸门：退潮/冰点/阶段不明不建仓，页面加庄主周期条"
+  "version": "2.3.45",
+  "package": "xiaobing-v2.3.45.zip",
+  "package_sha256": "80ca20e98a6bc8ab8455d105473ccbffb06e538f0e0556777ce428e636a8f871",
+  "published_at": "2026-12-15T10:14:10",
+  "note": "龙行刺接上本派龙头五阶段闸门；过渡/阶段不明不出手；庄主开板回封纳入闸门"
 }
