@@ -46,9 +46,17 @@
     }
 
     var label = String(p.label || '');
-    var gap = num(p.gap);
-    if (label === '一字板' || label === '秒板' || p.buyable === false) {
-      out.push({ id: 'unbuyable', name: '一字/秒板', reason: '一字或秒板封死，竞价买不进（教材：一字硬板买不到）' });
+    var gapRaw = num(p.gap);
+    // 竞价引擎的 buyable 是「小冰执行器口径」：高开 3–5% 才算可买。
+    // 但庄主首板 1进2 的教材买点是 3–7%，6% 的票会被引擎标成 buyable=false。
+    // 所以这里不能一见 buyable=false 就当「一字买不到」：只要高开落在该战法的 allowed 区间内，就不算买不到。
+    var gapCeil = num(ctx.gapCeil);
+    if (gapCeil === null) gapCeil = 5;
+    // buyable=false 的成因很多（量能不够/高度超限/昨日一字/高开出区间），只放开「高开超过 5% 但在本战法区间内」这一种，
+    // 其余成因照旧否决，免得顺手放宽了女王、龙行刺的量能与高度约束。
+    var gapOnlyCeil = gapRaw !== null && gapRaw > 5 && gapRaw <= gapCeil;
+    if (label === '一字板' || label === '秒板' || (p.buyable === false && !gapOnlyCeil)) {
+      out.push({ id: 'unbuyable', name: '一字/秒板', reason: '一字或秒板封死（或竞价量能不满足），竞价买不进（教材：一字硬板买不到）' });
     }
 
     var amt = num(p.amountYi);
@@ -93,13 +101,16 @@
     return pts;
   }
 
-  /** 买点区间（9:30 后按开盘价买，区间只用于限价保护） */
+  /** 买点区间（9:30 后按开盘价买，区间只用于限价保护）
+   *  p.gapCeil：该战法允许的最高高开（默认 5；庄主首板 1进2 传 7） */
   function buyRange(p) {
     var open = num(p.openPrice) || num(p.price);
     var gap = num(p.gap);
     var yc = num(p.preClose);
+    var ceil = num(p.gapCeil);
+    if (ceil === null) ceil = 5;
     if (open && yc && gap !== null) {
-      var upPct = Math.min(5, Math.max(gap, 3) + 1);
+      var upPct = Math.min(ceil, Math.max(gap, 3) + 1);
       var lo = open;
       var hi = Math.max(lo, yc * (1 + upPct / 100));
       return { from: +lo.toFixed(2), to: +hi.toFixed(2), basis: '9:30 开盘价起，最高不超过昨收 +' + upPct.toFixed(1) + '%' };

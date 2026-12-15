@@ -1,10 +1,10 @@
 {
   "product": "小冰模型",
-  "version": "2.3.39",
-  "package": "xiaobing-v2.3.39.zip",
-  "package_sha256": "3926291922398777a5eb703d3c059bb8f06dceec93f51cfbad096baeaf4799c4",
-  "built_at": "2026-12-15T08:04:36",
-  "file_count": 564,
+  "version": "2.3.40",
+  "package": "xiaobing-v2.3.40.zip",
+  "package_sha256": "af983d89171b3204fcf08c6d97892410cc28537ae5663d8f13c9f5c31b39c3a6",
+  "built_at": "2026-12-15T08:30:10",
+  "file_count": 566,
   "files": {
     ".gitattributes": {
       "size": 342,
@@ -20,7 +20,7 @@
     },
     "VERSION": {
       "size": 6,
-      "sha256": "5b6963674ef5e2fa2b84d3e13f2b7c4631dd73927e4118b538ed6847ba0d718f"
+      "sha256": "542644ea2e3b9dd9c6d449aa3ed942520c595f6d27381b14d7f38c655f778c6e"
     },
     "css/style.css": {
       "size": 177982,
@@ -373,6 +373,10 @@
     "data/xiaobing-conditional-exit.json": {
       "size": 18467,
       "sha256": "09c41c52a4c90f0bc5139eece3284d522fb37fb4294f9fe59b28841ab8c3da5a"
+    },
+    "data/xiaobing-gap-lbc1.json": {
+      "size": 6202,
+      "sha256": "ece734b3892ae2afd0e872ca424a9e25614e1fd71b0c61d3cb03e8d4541d7f4e"
     },
     "data/xiaobing-gap-raw.json": {
       "size": 5326,
@@ -1443,8 +1447,8 @@
       "sha256": "3884206a640e7f3e7de035013fb12e704c5e404ac7e95fd0bb929a783145cd77"
     },
     "js/app.js": {
-      "size": 320198,
-      "sha256": "4f74d13de293987909ae212c098655ba99b54ee4b426abc9bbe4d9cb6ad73246"
+      "size": 320527,
+      "sha256": "bbe02b4a8d909ca42e5d5ee50dbea4a4401004fe958e848f18e5813af4b13929"
     },
     "js/auction.js": {
       "size": 59447,
@@ -1539,8 +1543,8 @@
       "sha256": "a4b875d7c78306e2e693e42f8a493568a4f8ff578021f1d4b33b0e812b15ae5b"
     },
     "js/strategybase.js": {
-      "size": 6682,
-      "sha256": "1073a8c4004e548171566398abc4aaf613ba6c755b6d34ae35e150199f2bb3d6"
+      "size": 7652,
+      "sha256": "3fcea698f23bc9c15bcb7b014bffe9ada61ddb061d6251f64fc8d4b0404701bf"
     },
     "js/tactics.js": {
       "size": 16489,
@@ -1579,8 +1583,8 @@
       "sha256": "7b565a5df04f0e7ec80af8c66ef1927646fbbb7c93b2d3dcba7ff6fa25d5ec76"
     },
     "js/zhuangzhu.js": {
-      "size": 6169,
-      "sha256": "5050b1bbf2d29ce3e664a3d2899a95f49bc7fc29a3052da2286e0f265a912768"
+      "size": 7410,
+      "sha256": "5a5c55f9df3492786867f302fe18c8009496a5435f7aa0cc022ed284415bef29"
     },
     "js/zqnvwang.js": {
       "size": 6484,
@@ -1791,8 +1795,8 @@
       "sha256": "257aee109d18f3666d9fb9c1398e8d83b351d2de21b812b30b575bb4e5e19744"
     },
     "server/test_strategies.js": {
-      "size": 5772,
-      "sha256": "7094e680b4fb689d9f542d6ca7d3cb539a93d2fa09fa0b98f4be60f320cc4406"
+      "size": 6324,
+      "sha256": "2de6f65c50cabf58b2c557a03141b76a85baa06401fb495e99da7f475a46919e"
     },
     "server/test_tailboard.js": {
       "size": 16701,
@@ -1939,8 +1943,8 @@
       "sha256": "f5bd45b5547f5f31ad1f48e0ca9913b1e620dd834799c6a2a52ab485d694ff0d"
     },
     "文档/CHANGELOG.md": {
-      "size": 179009,
-      "sha256": "b91c5229269641822f0b23f1a3a0f1b0675f165150a5eca1c96e0fccd431e768"
+      "size": 181335,
+      "sha256": "095ef7cab541571730066c600ee45e9990991eef1199080ba89d9a6259eb33b7"
     },
     "文档/PostgreSQL迁移说明.md": {
       "size": 6459,
@@ -2013,6 +2017,10 @@
     "文档/小冰上周四账户复盘_20261130-20261204.md": {
       "size": 11288,
       "sha256": "5a66ad43f798b82ed15773d540a1a3f9148270ab13ba72a0e1e6a057c262fdfe"
+    },
+    "文档/小冰战法学习_1进2高开区间复核.md": {
+      "size": 3541,
+      "sha256": "8dc3a9c074d65079f4a819ef4e9d49e322925974cc9c22e2d66c7a8c5e46b55a"
     },
     "文档/小冰战法学习_480天扩样本.md": {
       "size": 2308,
@@ -2143,8 +2151,8 @@
       "sha256": "989be2b2feb8b60602c95ce8384e796ad3a65b6e160517f16a3948563bd28aba"
     },
     "文档/教材规则对齐报告_v2.2.2.md": {
-      "size": 23787,
-      "sha256": "42c07a4d679b66424b1cb229a88f98c46e15224c057c2a68f35f9a2622ff7cb4"
+      "size": 25265,
+      "sha256": "419fbb08e8456770e9acd51f56630eeced152b1f2f44b0ec0c058e8f1364d2c7"
     },
     "文档/早盘界面与评级闸门改造计划.md": {
       "size": 4141,

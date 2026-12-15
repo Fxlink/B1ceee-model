@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "2.3.39",
-  "package": "xiaobing-v2.3.39.zip",
-  "package_sha256": "3926291922398777a5eb703d3c059bb8f06dceec93f51cfbad096baeaf4799c4",
-  "published_at": "2026-12-15T08:04:36",
-  "note": "底座市值否决35→50亿（回测结案：35-50亿档-1.06%/34%、5季全负；≤50亿n=163/-1.76%/t=-2.65）；龙行刺教材35亿不动；回归46/46"
+  "version": "2.3.40",
+  "package": "xiaobing-v2.3.40.zip",
+  "package_sha256": "af983d89171b3204fcf08c6d97892410cc28537ae5663d8f13c9f5c31b39c3a6",
+  "published_at": "2026-12-15T08:30:10",
+  "note": "庄主买点按身位拆高开区间：首板1进2 3-7%（教材原文）、连板弱转强 3-5%；buyable 不再误杀"
 }
