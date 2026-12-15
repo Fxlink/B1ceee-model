@@ -44,6 +44,32 @@ def kline_for(code, date, cache):
     return row
 
 
+def index_amount(date, cache=None):
+    """两市成交额（元）：上证指数 000001 + 深证成指 399001 当日成交额合计。
+
+    指数日 K 保留历史，不依赖涨停/跌停池快照；取不到返回 None（不臆造 0）。
+    """
+    cache = cache or {}
+    total = 0.0
+    got = False
+    for code, setcode in (('000001', '1'), ('399001', '0')):
+        key = 'idx_' + code
+        if key not in cache:
+            try:
+                cache[key] = B.fetch_kline(code, setcode, 40) or []
+            except Exception:
+                cache[key] = []
+        amt = None
+        for r in cache[key]:
+            if str(r.get('date', '')).replace('-', '') == str(date):
+                amt = r.get('amount')
+                break
+        if amt:
+            total += float(amt)
+            got = True
+    return round(total, 2) if got and total > 0 else None
+
+
 def _limit_prices(code, prev_close):
     pct = B._limit_pct_of(code)
     if not prev_close:
@@ -97,6 +123,7 @@ def counts_for(date, kcache):
             earth_sky.append(x)
 
     out = {'poolOk': pool_ok}
+    out['marketAmount'] = index_amount(date)
     if zt_items:
         out['oneWord'] = len(one_word)
         out['earthSky'] = len(earth_sky)
