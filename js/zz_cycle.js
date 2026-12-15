@@ -95,12 +95,14 @@
       leader: d.leader || null,
       leaders: d.leaders || [],
       skyGround: d.skyGround != null ? n(d.skyGround) : null,
+      earthSky: d.earthSky != null ? n(d.earthSky) : null,
       bigLoss: d.bigLoss != null ? n(d.bigLoss) : null,
       oneWord: d.oneWord != null ? n(d.oneWord) : null,
       nextPremium: d.nextPremium != null ? n(d.nextPremium) : null,
       nextPromote: d.nextPromote != null ? n(d.nextPromote) : null,
       leaderAlive: d.leaderAlive == null ? null : !!d.leaderAlive,
-      leaderOverlap: d.leaderOverlap != null ? n(d.leaderOverlap) : null
+      leaderOverlap: d.leaderOverlap != null ? n(d.leaderOverlap) : null,
+      marketAmount: d.marketAmount != null ? n(d.marketAmount) : null
     };
   }
 

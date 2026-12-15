@@ -1,10 +1,10 @@
 {
   "product": "小冰模型",
-  "version": "2.3.46",
-  "package": "xiaobing-v2.3.46.zip",
-  "package_sha256": "fa0acda1be2a4b9a9cbcf063257ae7069739eef579e1ad55689a2dcdb92f2c65",
-  "built_at": "2026-12-15T10:22:55",
-  "file_count": 571,
+  "version": "2.3.49",
+  "package": "xiaobing-v2.3.49.zip",
+  "package_sha256": "96716528f0c7a3e00153dbc624627e11ea50adc226fb6b5b5a230c0ba49256e4",
+  "built_at": "2026-12-15T11:02:36",
+  "file_count": 573,
   "files": {
     ".gitattributes": {
       "size": 342,
@@ -20,7 +20,7 @@
     },
     "VERSION": {
       "size": 6,
-      "sha256": "c399028ec442bd2c63b5bf9f3f6d04548f008964901f52dc8b1d8789f1ffe9b0"
+      "sha256": "276b98cc85bd0f94a5ff5ce4e9ecd2ee85dd932a594ad5d87ac2156dbf4100cc"
     },
     "css/style.css": {
       "size": 179616,
@@ -1479,8 +1479,8 @@
       "sha256": "d03479b38d4a1c38e8b56db4ffd9704f5b0db59e61cbe1eb9c010230d791fb65"
     },
     "js/cycle.js": {
-      "size": 23544,
-      "sha256": "14e225dd0f9cef54dcbd873d2366fb83d54b9ad4da8184f34531fc86a917022e"
+      "size": 23749,
+      "sha256": "81ac109275355d99c0a23543d235c7636be8ac151e1a4be4922bf2a2e3f9c691"
     },
     "js/dragonxuan.js": {
       "size": 26378,
@@ -1507,8 +1507,8 @@
       "sha256": "8088bf1e4ea34063c4fd205853d885335b2c3f10933b242a0bf5ec584c83f391"
     },
     "js/lxs_cycle.js": {
-      "size": 18308,
-      "sha256": "9454cca1c2b4123470aaca7eeb8db56e6632c75a1af5f7eed6c46c7462b76076"
+      "size": 19165,
+      "sha256": "f34dc00b4308bad424cdd517dbe9474cce214f2b5fda578644773ca77f002a78"
     },
     "js/market_style.js": {
       "size": 11053,
@@ -1595,12 +1595,16 @@
       "sha256": "7ebae5a93df257f68766fa2567eab98309a05b9a0f9024b2ea866c8bb943f6c2"
     },
     "js/zz_cycle.js": {
-      "size": 15249,
-      "sha256": "700d76f95f28a7c3c0b75f679f6e6bb25e02c40edfd7d0ef51a1e3b9faf930a0"
+      "size": 15379,
+      "sha256": "4e028cba386d55654f5bb23b2a51f9e6cdbb2fa625f85d846ea5ce50809f29c1"
     },
     "server/auto_track_once.js": {
       "size": 84528,
       "sha256": "8bb71556c76dea588803d28dbb953cdb430f07be4539cbd895dffdb0267361b3"
+    },
+    "server/backfill_sentiment.py": {
+      "size": 5469,
+      "sha256": "7d5f80e1b4d1a8e1826f256a67ceb80cc5ca6bcc9ac0b4f24e9dcf2e2c6b1806"
     },
     "server/backfill_settle.js": {
       "size": 4157,
@@ -1609,6 +1613,10 @@
     "server/backfill_t1.py": {
       "size": 10826,
       "sha256": "53b238219b0bab18716e7653c249d5ec3a4d0fda13ea90e49ab240b32d999faf"
+    },
+    "server/cleanup_weekend_records.py": {
+      "size": 3312,
+      "sha256": "0d7c462d14ccc7ada280385fe0550879e8ccf3ccf6f0464805981c9f51592b17"
     },
     "server/config.py": {
       "size": 1188,
@@ -1659,8 +1667,8 @@
       "sha256": "7c8c0e91dc6037b56ccb732be10729a3aec77a6b7ff934852f4be8bcd66be84e"
     },
     "server/tdx_bridge.py": {
-      "size": 171285,
-      "sha256": "5e4b934313e805001a690e9d7aa51652a5667bfaee18d5a2dfc1d0c967c02440"
+      "size": 173792,
+      "sha256": "35baea8a9e017a6a1350c01271cb9417684baac1c3a27ed31c7d65065c9e67b8"
     },
     "server/test_auction.js": {
       "size": 7513,
@@ -1739,8 +1747,8 @@
       "sha256": "bcbc333f2107aa0c7d82e25946d7d68cef45c374182b3d08dfd84d49966aac0b"
     },
     "server/test_lxs_cycle.js": {
-      "size": 7147,
-      "sha256": "e373de8fc6264670b92ddcb9019d8abb2f4d89711a8909e02ce176e1ed5d5fbe"
+      "size": 8589,
+      "sha256": "c73c5bea3efb55ab8b914124caf9b06b98bfe0affb655e9215340ff4c59105d3"
     },
     "server/test_lxs_pick.js": {
       "size": 3203,
@@ -1963,8 +1971,8 @@
       "sha256": "f5bd45b5547f5f31ad1f48e0ca9913b1e620dd834799c6a2a52ab485d694ff0d"
     },
     "文档/CHANGELOG.md": {
-      "size": 193893,
-      "sha256": "ebe3c9d923b8bcdb19883b58098ee649700e30adf8de57a2fd194ece914df94a"
+      "size": 197288,
+      "sha256": "26c9a45e9cccc3d29c25af4cf897dc6c3aca299f568dc3c600b8814b7307d7d1"
     },
     "文档/PostgreSQL迁移说明.md": {
       "size": 6459,

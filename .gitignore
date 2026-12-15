@@ -45,6 +45,7 @@ data/_bt_cache/
 
 # 情绪历史备份（_save_senti_history 每次补写前留的副本）
 data/sentiment-history.json.bak
+data/sentiment-history.json.bak-*
 
 # 根目录临时调试输出
 _tmp_*.json
