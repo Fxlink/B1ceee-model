@@ -233,11 +233,18 @@ function scoreIdentity(it, out) {
   return s;
 }
 
-/** 竞价价格分：高开幅度落在哪一档（v3.2 甜点区 3%~5%，与执行器口径统一） */
+/** 竞价价格分：高开幅度落在哪一档
+ *  v2.3.41：按身位分两套甜点区——庄主两个买点本来就不一样
+ *    · 首板 1进2（lbc=1）：教材《1 进 2》3–7%，回测 5–7% 段 46.6%/−0.04% 比 3–5% 的 45.1%/−0.24% 还好，8% 以上才差
+ *    · 连板弱转强（lbc≥2）：教材《集合竞价》3–5%，超 5% 空间不够
+ */
 function scoreGap(it, out) {
   const gap = aNum(it.gap, 0);
   const px = aNum(it.aucPrice, 0);
   const lu = aNum(it.limitUp, 0);
+  const lbc = aNum(it.lbc, 0);
+  const first = lbc === 1;          // 昨日首板 → 今天 1进2
+  const hi = first ? 7 : 5;         // 该身位的教材上限
   const oneWord = lu > 0 && px >= lu - 0.005;
   let s = 0;
 
@@ -247,12 +254,15 @@ function scoreGap(it, out) {
     // 实盘四账户仍由 buyable 闸门 + 执行器拦截，一字板一律不买。
     out.tags.push('竞价涨停');
     out.risks.unshift('一字/开盘封板：竞价买不到，实盘不买入（仅展示）');
-  } else if (gap >= 6) {
-    s -= 10; out.risks.push('高开 ' + gap.toFixed(1) + '%，超过 5% 不接，容易冲高回落（参考 603687 大胜达）');
-  } else if (gap >= 5) {
-    s -= 6; out.risks.push('高开 ' + gap.toFixed(1) + '%，已到上限，冲涨停空间不够');
+  } else if (gap > hi + 1) {
+    s -= 10; out.risks.push('高开 ' + gap.toFixed(1) + '%，超过' + (first ? ' 7%（1进2 上限）' : ' 5%') +
+      '，回测这一档胜率明显掉档，不接');
+  } else if (gap > hi) {
+    s -= 4; out.risks.push('高开 ' + gap.toFixed(1) + '%，已贴' + (first ? ' 7%' : ' 5%') + '上限，空间不够别追');
+  } else if (first && gap >= 5) {
+    s += 10; out.reasons.push('首板 1进2 高开 ' + gap.toFixed(1) + '%，落在 5%~7% 甜点段（回测 46.6%，优于 3%~5% 的 45.1%）');
   } else if (gap >= 3) {
-    s += 14; out.reasons.push('高开 ' + gap.toFixed(1) + '%，正落在最优区间 3%~5%（留有冲涨停空间）');
+    s += 14; out.reasons.push('高开 ' + gap.toFixed(1) + '%，正落在最优区间 3%~' + hi + '%（留有冲涨停空间）');
   } else if (gap >= 2) {
     s += 7; out.reasons.push('高开 ' + gap.toFixed(1) + '%，偏弱但可做（庄主《集合竞价》：弱转强买单往上 1%~3%）');
   } else if (gap >= 1) {
@@ -297,7 +307,8 @@ function scoreVolume(it, out, mode) {
   //   ① 服务端 auctionValid=false —— 快照不在 9:15~9:30 竞价时段，取到的是全天数据；
   //   ② amRatio > 100 —— 竞价额不可能超过昨日全天成交额；
   //   ③ aucTurn > 30 —— 真实竞价换手在 0~3%，超过 30% 必然是全天换手。
-  const dirty = (it.auctionValid === false)
+  const dirty = (it.amValid === false)
+    || (it.auctionValid === false && it.amValid !== true)
     || (ar != null && ar > 100)
     || (aNum(it.aucTurn, null) > 30);
   if (dirty) {

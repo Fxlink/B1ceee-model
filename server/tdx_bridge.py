@@ -2561,10 +2561,46 @@ def _build_auction_raw(extra_codes=None):
 
         limit_up = q.get('limitUp') or round(pre * (1 + _limit_pct_of(code) / 100), 2)
         limit_down = q.get('limitDown') or round(pre * (1 - _limit_pct_of(code) / 100), 2)
-        sealed_auction = bool(limit_up and px >= limit_up - 0.005)
+        # 今日竞价价是否已在涨停（原 sealedAuction 的真实语义，改名保留给展示用）
+        auction_limit_up = bool(limit_up and px >= limit_up - 0.005)
+        # 昨日一字封板（龙行刺《2期第1课》真正要的字段）：
+        # 同花顺涨停池的 fbt＝首次封板时间、zbc＝开板次数；
+        # 一字板＝集合竞价即封（fbt 09:25:00 一档）且全天一次没开板（zbc=0）。
+        # 原来这里用「今日价≥今日涨停」冒充昨日一字，导致规则对真·昨日一字票不触发、
+        # 反而把所有今日封板的票都拦掉（000158 这类 09:25 封板的才是教材说的那种）。
+        y_time = str(y.get('firstTime') or '').strip()
+        y_break = y.get('breakCount') or 0
+        prev_one_word = bool(
+            str(y.get('ystatus') or '') == 'limit_up'
+            and y_break == 0
+            and y_time != ''
+            and y_time <= '09:25:59'
+        )
+        # 高度（连板数）：涨停池带 lbc；万一缺字段，昨日涨停至少是 1 板
+        lbc_val = y.get('lbc')
+        if lbc_val in (None, '') and str(y.get('ystatus') or '') == 'limit_up':
+            lbc_val = 1
 
         qtime = str(q.get('time') or '')
         stale = bool(mode == 'live' and qtime and qtime[:8] and qtime[:8] != auc_date)
+
+        # 竞价量能是否可信：
+        #   ① live：必须落在 9:15~9:30 竞价窗口，否则拿到的是全天累计成交；
+        #   ② replay：用的是当日 09:30 第一根分时，量额就是竞价撮合量，可信；
+        #   ③ 快照时间戳必须是当天（stale=false），否则是昨日残留；
+        #   ④ 物理上限：竞价额不可能超过昨日全天成交额（100%）。
+        # 不可信时 amRatio/aucTurn 直接给 None（不再把 242% 这种脏值喂给前端打分），
+        # 原始值留在 amRatioRaw 里方便排查。
+        am_valid = bool(
+            am_ratio is not None
+            and 0 < am_ratio <= 100
+            and not stale
+            and (mode == 'replay' or auction_valid)
+        )
+        if not am_valid:
+            auc_turn = None
+        if not am_valid:
+            bid_ratio = None
 
         items.append({
             'code': code, 'name': q.get('name') or y.get('name') or code,
@@ -2574,16 +2610,23 @@ def _build_auction_raw(extra_codes=None):
             'gap': round(gap, 2),
             'aucVol': auc_vol,
             'aucAmt': round(auc_amt) if auc_amt else None,
-            'amRatio': None if am_ratio is None else round(am_ratio, 2),
+            'amRatio': None if not am_valid else round(am_ratio, 2),
+            'amRatioRaw': None if am_ratio is None else round(am_ratio, 2),
+            'amValid': am_valid,
             'aucTurn': None if auc_turn is None else round(auc_turn, 2),
             'bid1': q.get('bid1'), 'bid1Vol': q.get('bid1Vol'),
             'ask1': q.get('ask1'), 'ask1Vol': q.get('ask1Vol'),
             'bidRatio': None if bid_ratio is None else round(bid_ratio, 1),
             'limitUp': round(limit_up, 2), 'limitDown': round(limit_down, 2),
-            'sealedAuction': sealed_auction,
+            'sealedAuction': prev_one_word,        # 昨日一字封板（教材口径）
+            'prevOneWord': prev_one_word,          # 同上，新字段名，便于阅读
+            'prevSealTime': y_time or None,        # 昨日首次封板时间（证据）
+            'prevBreakCount': y_break,             # 昨日开板次数（证据）
+            'auctionLimitUp': auction_limit_up,    # 今日竞价价是否已在涨停（仅展示）
+            'auctionLimit': auction_limit_up,      # 别名，前端沿用
             'floatMv': float_mv, 'turnover': y.get('turnover'),
             'ystatus': y.get('ystatus'),
-            'lbc': y.get('lbc') or 0,
+            'lbc': lbc_val or 0,
             'sealFund': y.get('sealFund'), 'amount': y.get('amount'),
             'amountSrc': y.get('amountSrc'),
             'breakCount': y.get('breakCount') or 0,

@@ -98,7 +98,7 @@
       var o = pair[0], slot = pair[1];
       return {
         code: o.code, name: o.name, grade: o.grade, score: o.score,
-        gap: o.gap, aucPrice: o.aucPrice,
+        gap: o.gap, aucPrice: o.aucPrice, lbc: num(o.lbc, 0),
         buyLow: o.orderLow, buyHigh: o.orderHigh, stop: o.stop,
         shares: o.shares, amount: o.amount, lu: num(o.lu, 0),
         slot: slot, rank: i + 1,
@@ -144,7 +144,8 @@
         buyLow: low, buyHigh: high, stop: stop,
         lu: num(p.limitUp != null ? p.limitUp : p.lu, 0),
         reason: 'A 级：高分但昨日板数不够（要 ≥2 板才是 S）。只观察，今天不下单；封板才谈明天',
-        triggers: triggers({ buyLow: low, buyHigh: high, stop: stop, lu: num(p.limitUp != null ? p.limitUp : p.lu, 0) }),
+        lbc: num(p.lbc, 0),
+        triggers: triggers({ buyLow: low, buyHigh: high, stop: stop, lu: num(p.limitUp != null ? p.limitUp : p.lu, 0), lbc: num(p.lbc, 0) }),
         date: ctx.date || ymd(now), createdAt: hhmm(now)
       };
     });
@@ -156,17 +157,26 @@
     var low = num(rec.buyLow, null), high = num(rec.buyHigh, null);
     var stop = num(rec.stop, null), lu = num(rec.lu, 0);
     var out = [];
+    var lbc = num(rec.lbc, 0);
+    var first = lbc === 1;
+    var hi = first ? 7 : 5;
 
     // ① 明确可买/不可买（依据竞价 gap，不是盘中区间）
     if (gap != null) {
       if (lu > 0 && gap >= 9.5) {
         out.push({ tone: 'no', cond: '竞价一字板（gap ' + gap + '%）', act: '不可买：封死买不到，放弃排单' });
-      } else if (gap > 5) {
-        out.push({ tone: 'no', cond: '高开 ' + gap + '% 超过 5%', act: '不可买：已经涨太多，冲涨停空间小、容易冲高回落（参考 603687 大胜达）' });
+      } else if (gap > hi) {
+        out.push({
+          tone: 'no', cond: '高开 ' + gap + '% 超过 ' + hi + '%',
+          act: '不可买：超出' + (first ? '首板 1进2 的 7% 上限' : '连板弱转强的 5% 上限') + '，冲涨停空间小、容易冲高回落'
+        });
       } else if (gap < 3) {
         out.push({ tone: 'no', cond: '高开 ' + gap + '% 不足 3%', act: '不可买：资金认可度不够，接力盘不愿接' });
       } else {
-        out.push({ tone: 'buy', cond: '竞价高开 ' + gap + '%，落在 3%~5% 区间', act: '可买：9:30 按开盘价买入，目标是 10:30 前涨停' });
+        out.push({
+          tone: 'buy', cond: '竞价高开 ' + gap + '%，落在 3%~' + hi + '% 区间',
+          act: '可买：9:30 按开盘价买入，目标是 10:30 前涨停' + (first && gap >= 5 ? '（首板 5%~7% 是 1进2 甜点段）' : '')
+        });
       }
     }
 

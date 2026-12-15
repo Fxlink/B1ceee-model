@@ -152,6 +152,28 @@ section('12. 引擎层：漏斗证伪项不改变可买性');
   ok('风险/理由里给出教材漏斗提示', /漏斗/.test((sc.reasons || []).join(' ') + (sc.risks || []).join(' ')));
 }
 
+console.log('\n12b. 量能/昨日一字字段的数据有效性（v2.3.41）');
+{
+  const base = {
+    code: '600519', name: '测试', aucPrice: 10.5, preClose: 10, gap: 4, limitUp: 11,
+    amRatio: 6, ystatus: 'limit_up', lbc: 1, amount: 3e8, floatMv: 30e8,
+  };
+  // 竞价额占比 242% 是收盘后取到全天成交的脏值：必须判无效、不计分
+  const dirty = AUCTION.scoreItem(Object.assign({}, base, { amRatio: 242, aucTurn: 300 }), { mode: 'live' });
+  ok('amRatio 242% 判脏数据', /无效|全天/.test((dirty.risks || []).join(' ')), (dirty.risks || []).join('|').slice(0, 80));
+  ok('脏数据不打抢筹加分', !(dirty.reasons || []).some(r => /抢筹/.test(r)));
+  // 服务端已置 amValid=false 并给 null：前端不显示、但不当成「没人抢」扣分
+  const nulled = AUCTION.scoreItem(Object.assign({}, base, { amRatio: null, amValid: false, auctionValid: false }), { mode: 'live' });
+  ok('amValid=false 时提示不计分', /无效|全天/.test((nulled.risks || []).join(' ')));
+  ok('amValid=false 不误判没人抢', !(nulled.risks || []).some(r => /没人抢/.test(r)));
+  // 真竞价时段（9:15~9:30）数据可信：正常给抢筹分
+  const valid = AUCTION.scoreItem(Object.assign({}, base, { amRatio: 6, amValid: true, auctionValid: true }), { mode: 'live' });
+  ok('竞价时段 6% → 有资金加分', (valid.reasons || []).some(r => /有资金/.test(r)), (valid.reasons || []).join('|').slice(0, 60));
+  // 昨日一字：新字段 prevOneWord 与旧字段 sealedAuction 等价
+  ok('prevOneWord 别名生效', LXS.oneWordRule({ prevOneWord: true }).blocked === true);
+  ok('昨日一字写明封板时间证据', /09:25/.test(LXS.oneWordRule({ prevOneWord: true, prevSealTime: '09:25:00' }).text));
+}
+
 console.log('\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 console.log(' 通过 ' + pass + ' 项，失败 ' + fail + ' 项');
 console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');

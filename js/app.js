@@ -1360,7 +1360,7 @@ function renderStrategyTabs() {
           <div class="sm"><span>开板次数</span><b>${stratInt(raw && raw.breakCount, ' 次')}</b></div>
           <div class="sm"><span>封单/成交</span><b>${sealRatio == null ? '—' : sealRatio.toFixed(1) + '%'}</b></div>
           <div class="sm"><span>竞价高开</span><b class="${stratNum(raw && raw.gap) > 0 ? 'up' : ''}">${stratPct(raw && raw.gap)}</b></div>
-          <div class="sm"><span>竞价额占昨额</span><b>${stratNum(raw && raw.amRatio) == null ? '—' : stratNum(raw.amRatio).toFixed(1) + '%'}</b></div>
+          <div class="sm"><span>竞价额占昨额</span><b>${stratNum(raw && raw.amRatio) == null ? (raw && raw.amValid === false ? '—（非竞价时段）' : '—') : stratNum(raw.amRatio).toFixed(1) + '%'}</b></div>
           <div class="sm"><span>昨日成交</span><b>${stratYi(raw && raw.amountYi)}</b></div>
           <div class="sm"><span>换手</span><b>${stratNum(raw && raw.turnover) == null ? '—' : stratNum(raw.turnover).toFixed(1) + '%'}</b></div>
           <div class="sm"><span>流通市值</span><b>${stratYi(raw && raw.floatMvYi)}</b></div>
@@ -4262,7 +4262,7 @@ function auctionCard(c) {
     <details class="ac-more">
       <summary>看详细数据与依据（${c.reasons.length + c.risks.length} 条信号）</summary>
       <div class="ac-metrics">
-        <span><i>竞价成交额</i><b>${fmtAmt(c.aucAmt)}</b></span>
+        <span><i>竞价成交额</i><b>${c.amValid === false || c.aucAmt == null ? '—' : fmtAmt(c.aucAmt)}</b></span>
         <span><i>占昨日成交</i><b>${c.amRatio != null ? c.amRatio.toFixed(1) + '%' : '—'}</b></span>
         <span><i>竞价换手</i><b>${c.aucTurn != null ? c.aucTurn.toFixed(2) + '%' : '—'}</b></span>
         <span><i>未匹配买量</i><b>${c.bidRatio != null ? c.bidRatio.toFixed(0) + '%' : '—'}</b></span>
