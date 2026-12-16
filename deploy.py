@@ -132,6 +132,11 @@ EXCLUDE_FILES = {
     'data/xiaobing-learning-t1-rows-480.json',
     'data/xiaobing-learning-t1-rows-oos.json',
     'data/index-480.json',
+    # 服务器情绪历史快照（开发机诊断/回测用）：服务器 data/ 跨版本保留不覆盖，
+    # 这些快照随包分发只会让包变大、还可能让人误以为是现网数据。
+    'data/_srv_senti.json',
+    'data/_srv_senti_fixed.json',
+    'data/_srv_senti_v2367.json',
 }
 # 根目录下划线开头的临时文件（抓数脚本 dump、代理列表、无头浏览器日志）不进包
 EXCLUDE_ROOT_PREFIX = ('_',)

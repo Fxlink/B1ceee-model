@@ -873,10 +873,18 @@ async function main() {
   // 庄主自己的五阶段闸门（教材《龙头战法之短线情绪周期》）：退潮/冰点/阶段不明时本人不出手；
   // 启动/发酵/高潮按阶段给上限，再与他「单票 3 成」取更严的一个（开板回封也一并受此闸门）。
   const zzPhase = (ctx.zzCycle && ctx.zzCycle.phase) || null;
-  const zzCap = ENG.ZZ_CYCLE && ENG.ZZ_CYCLE.positionCap ? ENG.ZZ_CYCLE.positionCap(zzPhase) : null;
+  // 择时空仓信号（庄主《超短择时》：情绪背离 / 龙头断板当天被动空间板）会把 positionPct 压到 0，
+  // 优先读它，读不到再退回按阶段给的仓位上限。
+  const zzCap = (ctx.zzCycle && ctx.zzCycle.positionPct != null)
+    ? Number(ctx.zzCycle.positionPct)
+    : (ENG.ZZ_CYCLE && ENG.ZZ_CYCLE.positionCap ? ENG.ZZ_CYCLE.positionCap(zzPhase) : null);
   const zzBlock = zzCap === 0;
   const zzPct = zzCap == null ? 30 : Math.min(30, zzCap);
-  const zzTag = ctx.zzCycle ? ('庄主周期 ' + (ctx.zzCycle.name || zzPhase) + ' · 上限 ' + zzCap + '%') : '庄主周期未取到';
+  const zzTag = ctx.zzCycle
+    ? ('庄主周期 ' + (ctx.zzCycle.name || zzPhase)
+      + (ctx.zzCycle.gated ? ' · 择时空仓(' + (ctx.zzCycle.gates || []).filter(g => g.hit).map(g => g.name).join('+') + ')' : '')
+      + ' · 上限 ' + zzCap + '%')
+    : '庄主周期未取到';
   try {
     if (zzBlock) {
       // 本人阶段不出手：不进候选（不建仓、不推送、也不混进小冰并集），

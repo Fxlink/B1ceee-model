@@ -952,6 +952,48 @@ def fetch_gainers_with_fallback(pagesize=200):
     return _cached('gainers_sina', 90, run)
 
 
+_PREV_LBC_CACHE = {}
+
+
+def _prev_lbc(code, date):
+    """跌停票的「身位」＝截至跌停前一日的连续涨停板数（纯日 K 事实）。
+
+    庄主《超短择时》的「同身位极端地板 + 极端涨停」要拿跌停票的板数跟涨停票的
+    板数比，涨停侧有池里的 lbc，跌停侧池子不给，只能从日 K 数连续涨停。
+    取不到日 K 返回 None（未知），不返回 0 冒充「首板」。
+    历史值不会变，进程内缓存，避免每轮情绪刷新都重拉日 K。
+    """
+    key = '%s|%s' % (code, date)
+    if key in _PREV_LBC_CACHE:
+        return _PREV_LBC_CACHE[key]
+    rows = fetch_kline(code, None, 40) or []
+    if not rows:
+        return None
+    cap = _limit_pct_of(code) / 100.0
+    idx = None
+    for i, r in enumerate(rows):
+        if str(r.get('date', '')).replace('-', '') == str(date):
+            idx = i
+            break
+    if idx is None or idx == 0:
+        return None
+    cnt = 0
+    for i in range(idx - 1, 0, -1):
+        close = rows[i].get('close')
+        prev = rows[i - 1].get('close')
+        if close is None or prev is None:
+            break
+        lu = round(prev * (1 + cap), 2)
+        if close >= lu - 0.005:
+            cnt += 1
+        else:
+            break
+    if len(_PREV_LBC_CACHE) > 20000:
+        _PREV_LBC_CACHE.clear()
+    _PREV_LBC_CACHE[key] = cnt
+    return cnt
+
+
 def fetch_sentiment(date=None):
     """情绪周期三件套：涨停 / 炸板 / 跌停。炸板率是退潮最灵敏的先行指标。"""
     date = date or time.strftime('%Y%m%d')
@@ -967,6 +1009,7 @@ def fetch_sentiment(date=None):
     lbcs = [x.get('lbc') or 0 for x in zt_items]
     # 两市成交额（龙行刺《1期03课》拐点信号：连板高度逐步抬升 + 两市成交额回到 1 万亿以上）
     market_amount = None
+    index_pct = None
     try:
         _mq = fetch_quotes([('000001', '1'), ('399001', '0')])
         if isinstance(_mq, dict):
@@ -975,6 +1018,8 @@ def fetch_sentiment(date=None):
                 _q = _mq.get(_ic)
                 if _q and _q.get('amount'):
                     _ma += float(_q['amount'])
+                if _ic == '000001' and _q and _q.get('changePct') is not None:
+                    index_pct = round(float(_q['changePct']), 2)
             market_amount = round(_ma, 2) if _ma > 0 else None
     except Exception:
         pass
@@ -1025,6 +1070,21 @@ def fetch_sentiment(date=None):
     earthSky = len(earth_sky) if all(ok is not None for ok in earth_rows) else None
     zt_codes = [x.get('code') for x in zt_items if x.get('code')]
     dt_codes = [x.get('code') for x in dt_items if x.get('code')]
+    # 身位分布：涨停侧直接数池里的 lbc；跌停侧按日 K 数「跌停前连续几板」。
+    # 跌停票有任一取不到身位时置 dtBoardComplete=False，庄主「同身位」信号不据此触发。
+    board_dist = {}
+    for b in lbcs:
+        board_dist[str(b)] = board_dist.get(str(b), 0) + 1
+    dt_board_dist = {}
+    dt_board_complete = True
+    for x in dt_items[:200]:
+        c = x.get('code')
+        b = _prev_lbc(c, date) if c else None
+        if b is None:
+            dt_board_complete = False
+            continue
+        dt_board_dist[str(b)] = dt_board_dist.get(str(b), 0) + 1
+    dt_boards = [int(k) for k, v in dt_board_dist.items() for _ in range(v)]
     return {
         'date': date,
         'limitUp': zt_n,
@@ -1038,8 +1098,13 @@ def fetch_sentiment(date=None):
         'skyGround': skyGround,
         'earthSky': earthSky,
         'marketAmount': market_amount,
+        'indexPct': index_pct,
         'ztCodes': zt_codes,
         'dtCodes': dt_codes,
+        'boardDist': board_dist,
+        'dtBoardDist': dt_board_dist,
+        'dtBoardComplete': dt_board_complete,
+        'dtMaxBoard': max([b for b in dt_boards if b >= 2], default=0),
         'zt': zt_items, 'zb': zb_items, 'dt': dt_items,
     }
 
@@ -1058,8 +1123,83 @@ SENTI_HIST = os.path.join(ROOT, 'data', 'sentiment-history.json')
 SENTI_FIELDS = ('date', 'limitUp', 'broken', 'limitDown', 'brokenRate',
                 'maxBoards', 'multiBoards', 'highBoard', 'firstBoard',
                 'leader', 'leaders', 'source',
-                'oneWord', 'bigLoss', 'skyGround', 'earthSky', 'marketAmount', 'ztCodes', 'dtCodes',
-                'leaderAlive', 'prevLeaderAlive', 'leaderOverlap', 'nextPremium', 'nextPromote')
+                'oneWord', 'bigLoss', 'skyGround', 'earthSky', 'marketAmount',
+                'marketVolume', 'ztCodes', 'dtCodes',
+                'leaderAlive', 'prevLeaderAlive', 'leaderOverlap', 'nextPremium', 'nextPromote',
+                'boardDist', 'dtBoardDist', 'dtMaxBoard', 'aKillStop', 'aKillPool', 'aKillCodes',
+                'tenDayTop10', 'leaderPct', 'leaderCodePrev', 'indexPct',
+                # v2.3.68：行业二级分布 / 概念标签 / 涨跌家数（每日采集直接落盘，不靠事后回填兜底）
+                'sectorZt', 'sectorTop', 'sectorDt', 'dtSectorTop',
+                'conceptZt', 'conceptDt', 'conceptTop',
+                'advCount', 'decCount', 'flatCount', 'breadthTotal',
+                'nextGapUpRate', 'leaderNextGap')
+
+_SECTOR_MAP_CACHE = None
+
+
+def _sector_map():
+    """懒加载全 A 行业/概念映射（data/sector-map.json）；缺文件则空映射，不臆造标签。"""
+    global _SECTOR_MAP_CACHE
+    if _SECTOR_MAP_CACHE is not None:
+        return _SECTOR_MAP_CACHE
+    try:
+        p = os.path.join(ROOT, 'data', 'sector-map.json')
+        _SECTOR_MAP_CACHE = ((json.load(open(p, encoding='utf-8')) or {}).get('stocks') or {})
+    except Exception:
+        _SECTOR_MAP_CACHE = {}
+    return _SECTOR_MAP_CACHE
+
+
+def _boards_of(code):
+    s = _sector_map().get(str(code)) or {}
+    l2 = s.get('l2')
+    concepts = [str(x).strip() for x in (s.get('c') or []) if str(x).strip()]
+    return l2, concepts
+
+
+def _attach_sector_concept(rec):
+    """把行业二级分布、概念标签挂到当日情绪记录。sector-map 缺失则不写（留空，不填 0/不反推）。"""
+    if not rec or not _sector_map():
+        return
+    zt = [str(c) for c in (rec.get('ztCodes') or [])]
+    dt = [str(c) for c in (rec.get('dtCodes') or [])]
+    sz, sd, cz, cd = {}, {}, {}, {}
+    for c in zt:
+        l2, concepts = _boards_of(c)
+        if l2:
+            sz[l2] = sz.get(l2, 0) + 1
+        for t in concepts:
+            cz[t] = cz.get(t, 0) + 1
+    for c in dt:
+        l2, concepts = _boards_of(c)
+        if l2:
+            sd[l2] = sd.get(l2, 0) + 1
+        for t in concepts:
+            cd[t] = cd.get(t, 0) + 1
+    if sz:
+        rec['sectorZt'] = dict(sorted(sz.items(), key=lambda kv: -kv[1]))
+        rec['sectorTop'] = [[k, v] for k, v in list(rec['sectorZt'].items())[:6]]
+    if sd:
+        rec['sectorDt'] = dict(sorted(sd.items(), key=lambda kv: -kv[1]))
+        rec['dtSectorTop'] = [[k, v] for k, v in list(rec['sectorDt'].items())[:6]]
+    if cz:
+        rec['conceptZt'] = dict(sorted(cz.items(), key=lambda kv: -kv[1]))
+        rec['conceptTop'] = [[k, v] for k, v in list(rec['conceptZt'].items())[:6]]
+    if cd:
+        rec['conceptDt'] = dict(sorted(cd.items(), key=lambda kv: -kv[1]))
+    ld = rec.get('leader')
+    if ld and ld.get('code'):
+        l2, concepts = _boards_of(ld['code'])
+        if l2:
+            ld.setdefault('sector', l2)
+        ld['concept'] = concepts
+    for x in (rec.get('leaders') or []):
+        it = x[0] if isinstance(x, list) else x
+        if isinstance(it, dict) and it.get('code'):
+            l2, concepts = _boards_of(it['code'])
+            if l2:
+                it.setdefault('sector', l2)
+            it['concept'] = concepts
 
 
 def _save_senti_history(history):
@@ -1184,7 +1324,9 @@ def _derive_leader_links(history):
         pl = (prev or {}).get('leader') or {}
         pcode = pl.get('code')
         zt = rec.get('ztCodes')
-        if pcode and isinstance(zt, list):
+        # 领涨身位只有 1 板（或未知）时不构成「A 杀」判据：首板个股不是本轮龙头，
+        # 它断板只说明轮动无高度，不是上一轮龙头死了。留 null（未知），不臆造 false。
+        if pcode and isinstance(zt, list) and (pl.get('lbc') or 0) >= 2:
             alive = pcode in zt
             rec['leaderAlive'] = alive
             rec['prevLeaderAlive'] = alive
@@ -1250,7 +1392,9 @@ def build_cycle():
         live.update({'oneWord': s.get('oneWord'), 'bigLoss': s.get('bigLoss'),
                      'skyGround': s.get('skyGround'), 'earthSky': s.get('earthSky'),
                      'marketAmount': s.get('marketAmount'),
+                     'indexPct': s.get('indexPct'),
                      'ztCodes': s.get('ztCodes'), 'dtCodes': s.get('dtCodes')})
+        _attach_sector_concept(live)
 
         # today = 当日实时（9:15 起就有竞价/涨停池，未收盘时是不完整的）
         today = live
@@ -1280,13 +1424,57 @@ def build_cycle():
     # 领涨存活/重合：prev 领涨今日是否还在涨停池；prev 领涨与今日领涨的重合度。
     if today:
         pl = (prev or {}).get('leader') if prev else None
-        if pl and pl.get('code'):
+        # 身位 ≥2 的领涨才算「上一轮龙头」；首板日留空，不判 A 杀（同 _derive_leader_links）
+        if pl and pl.get('code') and (pl.get('lbc') or 0) >= 2:
             alive = pl['code'] in (today.get('ztCodes') or [])
             today['leaderAlive'] = alive
             today['prevLeaderAlive'] = alive
+        # 昨日领涨今日涨跌幅（leaderPct，v2.3.62 补实时）：
+        # 与 rebuild_history_pool 同口径——上一交易日领涨（身位≥2）今天的实际涨跌幅。
+        # 盘中/盘后 9:15 起用基准日（base）的领涨做参照；收盘后 today 即基准，参照 history[-2]（=prev）。
+        # 9:15 前集合竞价还没开始，行情接口返回的是昨日收盘涨跌幅，不能当成「今日」写（否则盘前显示假数）。
+        try:
+            if (not intraday) or (now.tm_hour * 60 + now.tm_min) >= 9 * 60 + 15:
+                ref = base if intraday else prev
+                rl = ((ref or {}).get('leader') or {})
+                rcode = rl.get('code')
+                if rcode and (rl.get('lbc') or 0) >= 2:
+                    _q = fetch_quotes([(rcode, 1 if str(rcode).startswith(('6', '9')) else 0)])
+                    _row = _q.get(str(rcode)) if isinstance(_q, dict) else None
+                    if _row and _row.get('changePct') is not None:
+                        today['leaderPct'] = round(float(_row['changePct']), 2)
+                        today['leaderCodePrev'] = rcode
+        except Exception:
+            pass
         pCodes = [x.get('code') for x in (prev or {}).get('leaders') or []]
         tCodes = [x.get('code') for x in (today.get('leaders') or [])]
         today['leaderOverlap'] = len(set(pCodes) & set(tCodes))
+        # A 杀老标当日止跌计数（龙行刺《2期第1课》修复信号②）：
+        # 候选＝上一交易日仍在 A 杀通道里的票（rebuild 逐票日 K 落盘），
+        # 今日用实际报价判「收盘/现价 ≥ 昨收」＝止跌，缺报价的票不计、并标记不完整。
+        acodes = (prev or {}).get('aKillCodes') if prev else None
+        if acodes:
+            ok = True
+            stop = 0
+            still = 0
+            try:
+                pairs = [(c, None) for c in acodes[:200]]
+                q, _ = fetch_quotes_resilient(pairs)
+                for c in acodes[:200]:
+                    row = (q or {}).get(str(c)) if isinstance(q, dict) else None
+                    if not row or row.get('price') is None or row.get('preClose') in (None, 0):
+                        ok = False
+                        continue
+                    if float(row['price']) >= float(row['preClose']):
+                        stop += 1
+                    else:
+                        still += 1
+            except Exception:
+                ok = False
+            if ok:
+                today['aKillStop'] = stop
+                today['aKillPool'] = still
+                today['aKillCodes'] = acodes
     # 收盘后回填前一日 T+1 溢价/晋级率
     if not intraday:
         _backfill_premium(history, today.get('ztCodes') if today else [])
@@ -2655,6 +2843,12 @@ def _build_auction_raw(extra_codes=None):
         s = (x.get('sector') or '').strip()
         if s:
             sector_count[s] = sector_count.get(s, 0) + 1
+    # 昨日板块负反馈：同行业跌停家数（龙行刺 R44，v2.3.64）
+    sector_dt = {}
+    for x in dt_items:
+        s = (x.get('sector') or '').strip()
+        if s:
+            sector_dt[s] = sector_dt.get(s, 0) + 1
 
     codes = list(universe.keys())
     # 昨日成交额补齐（2026-12-03）：涨停池缺 amount 时按代码回补，东财日K精确值优先
@@ -2852,6 +3046,7 @@ def _build_auction_raw(extra_codes=None):
         'breadth': breadth,
         'sectorRank': sorted([{'name': k, 'count': v} for k, v in sector_count.items()],
                              key=lambda x: -x['count'])[:8],
+        'sectorDt': sector_dt,
         'tenDayTop10': _load_ten_day_top10(),
         'items': items,
         'warnings': warnings,

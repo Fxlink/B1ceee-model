@@ -50,7 +50,7 @@ const AUCTION_VERSION = '3.4.0';
 //   理由：现行 T+1 引擎下 A 级开盘卖 -0.20%、B 级 -0.42%，只有 S 级是正期望。
 
 /** 教材细则引擎（庄主 + 周期女王）：只提供「能不能做」的边界与可复用细则 */
-const TB = (typeof window !== 'undefined' && window.TEXTBOOK) ? window.TEXTBOOK
+const TBOOK = (typeof window !== 'undefined' && window.TEXTBOOK) ? window.TEXTBOOK
   : (typeof require === 'function' ? require('./textbook.js') : null);
 /** 板别判定（「我只能买主板」的唯一出处，见 js/board.js） */
 const BOARD = (typeof window !== 'undefined' && window.BOARD) ? window.BOARD
@@ -360,11 +360,11 @@ function scoreContext(it, out, ctx) {
 
   // 庄主：主线板块前20名占5只以上且连续一段时期 + 有连板梯队（高标—中位—低位）
   // 教材细则引擎统一口径：sc>=5 且板块涨幅榜前3 = 主线
-  if (TB && TB.mainSector) {
+  if (TBOOK && TBOOK.mainSector) {
     const sectorRank = (ctx && ctx.sectorRank) || [];
     // 板块连板梯队：取该板块内最高连板数（ctx.sectorMaxLbc 由 build 预先统计）
     const lbcMax = (ctx && ctx.sectorMaxLbc && ctx.sectorMaxLbc[it.sector]) || 0;
-    const ms = TB.mainSector(sc, sectorRank, it.sector, lbcMax);
+    const ms = TBOOK.mainSector(sc, sectorRank, it.sector, lbcMax);
     s += ms.score;
     out.reasons.push(ms.text);
     if (ms.isMain) out.tags.push('主线板块');
@@ -403,8 +403,8 @@ function scoreContext(it, out, ctx) {
  *  从个位数涨到 12 只）。所以共振信息只作为展示与排序参考，不进分数。
  */
 function scoreResonance(it, out) {
-  if (!TB || !TB.resonance) return 0;
-  const r = TB.resonance(it);
+  if (!TBOOK || !TBOOK.resonance) return 0;
+  const r = TBOOK.resonance(it);
   out.resonance = r;
   if (r.score > 0) {
     out.tags.push('承接变强');
@@ -423,7 +423,7 @@ function scoreResonance(it, out) {
  *  领涨是「该盯哪只」的抓手，不是「这只更好」的证据——分数高低仍由回测口径决定。
  */
 function scoreLeadership(it, out, ctx) {
-  if (!TB || !TB.findLeader || !ctx || !ctx.leader) return 0;
+  if (!TBOOK || !TBOOK.findLeader || !ctx || !ctx.leader) return 0;
   const lead = ctx.leader;
   if (!lead || !lead.ok) return 0;
   if (String(lead.code) === String(it.code)) {
@@ -441,8 +441,8 @@ function scoreLeadership(it, out, ctx) {
 
 /** 高度硬上限（庄主《龙首阴战法》：超过 5 个连续涨停不买） */
 function checkHeight(it, out) {
-  if (!TB || !TB.heightLimit) return { blocked: false };
-  const h = TB.heightLimit(it);
+  if (!TBOOK || !TBOOK.heightLimit) return { blocked: false };
+  const h = TBOOK.heightLimit(it);
   if (h.text) {
     if (h.blocked) out.risks.unshift(h.text + '（' + h.cite + '）');
     else out.risks.push(h.text);
@@ -468,8 +468,8 @@ function scoreExpectation(it, out) {
   // 原因：下面按 ystatus 分支的那几段已经把超预期/不及预期算过分了，
   // 教材口径再算一遍就是重复计分，会把整体分布推高、让回测校准的 82 分阈值失效
   // （实测 82 分以上从 5 只涨到 10 只）。此处保留判定结果供页面展示与说明。
-  if (TB && TB.expectation) {
-    const ex = TB.expectation(it);
+  if (TBOOK && TBOOK.expectation) {
+    const ex = TBOOK.expectation(it);
     out.expectation = ex;
     if (ex.key === 'over') {
       out.reasons.push(ex.text + '（庄主：超预期=直接上车，吃肉成功率 80%）');
@@ -600,6 +600,8 @@ function scoreItem(it, ctx) {
   const lxsFunnel = LXS ? LXS.funnel(it) : null;
   const lxsGuard = LXS ? LXS.heightGuard(it) : null;
   const lxsOneWord = LXS ? LXS.oneWordRule(it) : null;
+  // 龙行刺板块类规则（R38 板块合力 / R44 板块负反馈，v2.3.64）：只做提示，不改分数、不否决
+  const lxsSector = (LXS && LXS.sectorRules) ? LXS.sectorRules(it, ctx && ctx.sectorDt) : null;
 
   let score = 50;
   score += scoreIdentity(it, info);
@@ -657,6 +659,12 @@ function scoreItem(it, ctx) {
   // 龙行刺《1期第9课》：5 进 6 是公认压制位（只提示，不否决——一票否决权归庄主《龙首阴战法》）
   if (lxsGuard && lxsGuard.text) {
     info.risks.push(lxsGuard.text);
+  }
+  // 龙行刺板块类规则（v2.3.64）：R44 板块负反馈 / R38 板块合力 —— 只提示，不改分、不否决
+  if (lxsSector && lxsSector.texts && lxsSector.texts.length) {
+    lxsSector.texts.forEach(function (t) {
+      (t.level === 'risk' ? info.risks : info.reasons).push(t.text);
+    });
   }
   // 教材选股漏斗体检：只做提示（本机回测证伪/方向相反），不改分数、不否决
   if (lxsFunnel && lxsFunnel.hit.length) {
@@ -725,6 +733,7 @@ function scoreItem(it, ctx) {
       funnel: lxsFunnel || null,             // 选股漏斗体检（仅提示）
       guard: lxsGuard || null,               // 5 进 6 压制位提示
       oneWord: lxsOneWord || null,           // 昨日一字 → 今日竞价否决
+      sector: lxsSector || null,             // 板块合力 R38 / 板块负反馈 R44（只提示）
       expect: LXS ? LXS.heightExpect(aNum(it.lbc, 0), aNum(it.lbc, 0)) : null,  // 分歧节点→高度
       priority: (aNum(it.lbc, 0) >= 3 && (grade === 'S' || grade === 'A'))
         ? ('首推：' + aNum(it.lbc, 0) + ' 连板，S 级内「连板≥3」是回测里唯一稳定的正期望段'
@@ -793,7 +802,7 @@ function judgeDay(data, scored, cycleRes, tbCtx) {
 
     // ── 庄主《超短择时》空仓红线：任意一条成立就一票否决 ──
     // 教材原文：「先知道什么时候最不该做」；空仓信号 = 连板吹哨 / 情绪背离 / 被动空间板
-    const emptyHits = (TB && TB.emptySignals) ? TB.emptySignals(s, {
+    const emptyHits = (TBOOK && TBOOK.emptySignals) ? TBOOK.emptySignals(s, {
       phase: phase, phaseName: cycleRes.name
     }) : [];
     if (emptyHits.length) {
@@ -845,8 +854,8 @@ function judgeDay(data, scored, cycleRes, tbCtx) {
       level, title, desc, notes, aCount, sCount, watchCount, execCount: exec, breadth, maxPos, phase,
       emptyHits, leader, direction,
       // 教材仓位口径（周期女王《仓随势动》：弱势三分、强势七分、永不满仓）
-      posText: TB && TB.positionLimit ? TB.positionLimit(phase).text : '',
-      posLimit: TB && TB.positionLimit ? TB.positionLimit(phase) : null,
+      posText: TBOOK && TBOOK.positionLimit ? TBOOK.positionLimit(phase).text : '',
+      posLimit: TBOOK && TBOOK.positionLimit ? TBOOK.positionLimit(phase) : null,
     };
   }
 
@@ -887,7 +896,7 @@ function judgeDay(data, scored, cycleRes, tbCtx) {
   else { level = 'empty'; title = '今天空仓'; desc = '情绪退潮，竞价再漂亮也容易冲高回落，不参与'; }
 
   // ── 庄主《超短择时》空仓红线（兜底路径同样适用）────────────────
-  const emptyHits = (TB && TB.emptySignals) ? TB.emptySignals(s, {}) : [];
+  const emptyHits = (TBOOK && TBOOK.emptySignals) ? TBOOK.emptySignals(s, {}) : [];
   if (emptyHits.length) {
     level = 'empty'; title = '空仓红线·今日不参与';
     desc = '庄主《超短择时》：' + emptyHits.map(h => h.name).join(' / ') + ' —— 今日一笔都不做。';
@@ -941,10 +950,10 @@ function buildAuction(data, ctx, cycleRes) {
   });
 
   // ② 前交易日领涨：周期女王《确认攻击》——10日涨幅榜前10中昨日涨停时间最早的
-  const leader = TB && TB.findLeader ? TB.findLeader(rawItems, data.tenDayTop10 || null) : null;
+  const leader = TBOOK && TBOOK.findLeader ? TBOOK.findLeader(rawItems, data.tenDayTop10 || null) : null;
 
   // ③ 进攻方向：庄主《如何推演预判》——一字板定进攻方向
-  const direction = TB && TB.attackDirection ? TB.attackDirection(rawItems) : null;
+  const direction = TBOOK && TBOOK.attackDirection ? TBOOK.attackDirection(rawItems) : null;
 
   // ④ 龙行刺《1期第10课》竞价看盘三步验证：最高板/次高板/昨日断板股开盘 + 有无核按钮
   const verify = LXS ? LXS.auctionVerify(rawItems) : null;
@@ -962,6 +971,7 @@ function buildAuction(data, ctx, cycleRes) {
   const quadrant = LXS ? LXS.quadrant(indexUp, themeHot) : null;
 
   const scoreCtx = { mode, sectorRank: data.sectorRank || [], sectorMaxLbc, leader,
+    sectorDt: data.sectorDt || null,
     // 周期阶段交给边界层：低周期（退潮/切割/余温/冰点）禁用弱转强
     cyclePhase: cycleRes && cycleRes.phase ? cycleRes.phase : null };
   const scored = rawItems.map(x => scoreItem(x, scoreCtx));

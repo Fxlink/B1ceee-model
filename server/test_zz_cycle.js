@@ -101,5 +101,64 @@ function run(T, hist) {
   ok(ZZ.positionCap(null) === 0, '相位为空按 0 成从严', ZZ.positionCap(null));
 }
 
+/* 9) 《超短择时》情绪背离：同身位（≥3 板）极端地板 + 极端涨停同时出现 → 空仓（阶段照给） */
+{
+  const P = day({ maxBoards: 3, multiBoards: 8, nextPremium: 1.0 });
+  const T = day({
+    maxBoards: 4, multiBoards: 11, nextPremium: 1.2, bigLoss: 0, limitDown: 6,
+    boardDist: { '1': 30, '2': 8, '3': 3, '4': 1 },
+    dtBoardDist: { '0': 3, '3': 1 }, dtBoardComplete: true
+  });
+  const r = run(T, [P, T]);
+  ok(r.gated === true, '同身位 3 板同时有涨停与跌停 → 触发情绪背离', r.gated);
+  ok(r.positionPct === 0, '情绪背离 → 当日 0 成', r.positionPct);
+  ok(r.phase !== 'unknown' || r.reasons.join(' ').includes('情绪背离'), '阶段标签仍按五阶段照给，不换成别派叫法', r.phase);
+  ok(r.gates.some(g => g.key === 'emotionDiverge' && g.hit), '输出里带 emotionDiverge 命中明细');
+}
+
+/* 10) 身位不重合（跌停只有首板）→ 不算背离，不空仓 */
+{
+  const P = day({ maxBoards: 3, multiBoards: 8, nextPremium: 1.0 });
+  const T = day({
+    maxBoards: 4, multiBoards: 11, nextPremium: 1.2, bigLoss: 0, limitDown: 6,
+    boardDist: { '1': 30, '2': 8, '3': 3, '4': 1 },
+    dtBoardDist: { '0': 5, '1': 1 }, dtBoardComplete: true
+  });
+  const r = run(T, [P, T]);
+  ok(r.gated !== true, '跌停只有 0/1 板 → 不同身位，不触发背离', r.gated);
+  ok(r.positionPct > 0, '不空仓，仓位按阶段给', r.positionPct);
+}
+
+/* 11) 跌停身位取不全（日K缺）→ 不判定，不臆断成立 */
+{
+  const P = day({ maxBoards: 3, multiBoards: 8, nextPremium: 1.0 });
+  const T = day({
+    maxBoards: 4, multiBoards: 11, nextPremium: 1.2, bigLoss: 0, limitDown: 6,
+    boardDist: { '1': 30, '3': 3, '4': 1 }, dtBoardDist: {}, dtBoardComplete: false
+  });
+  const r = run(T, [P, T]);
+  const g = r.gates.find(x => x.key === 'emotionDiverge');
+  ok(g && g.known === false && g.hit === false, '身位数据不全 → 只报未知，不判背离');
+}
+
+/* 12) 龙头断板当天被动空间板 → 风向标不操作，0 成 */
+{
+  const P = day({ maxBoards: 6, multiBoards: 12, nextPremium: 1.5, leader: { code: '000001', lbc: 6 } });
+  const T = day({ maxBoards: 4, multiBoards: 9, nextPremium: 0.8, leaderAlive: false, bigLoss: 0 });
+  const r = run(T, [P, T]);
+  const g = r.gates.find(x => x.key === 'passiveSpace');
+  ok(g && g.hit === true, '昨领涨断板且高度没打出来 → 被动空间板成立');
+  ok(r.positionPct === 0, '被动空间板 → 当日 0 成（不是操作标的）', r.positionPct);
+}
+
+/* 13) 龙头断板但高度打出来了 → 不算被动空间板 */
+{
+  const P = day({ maxBoards: 4, multiBoards: 10, nextPremium: 1.2, leader: { code: '000002', lbc: 4 } });
+  const T = day({ maxBoards: 6, multiBoards: 13, nextPremium: 2.0, leaderAlive: false, bigLoss: 0 });
+  const r = run(T, [P, T]);
+  const g = r.gates.find(x => x.key === 'passiveSpace');
+  ok(g && g.hit === false, '老龙头死但新高已打出 → 新龙头接管，不算被动空间板');
+}
+
 console.log(fail === 0 ? 'ALL_ZZ_CYCLE_PASSED' : ('ZZ_CYCLE_FAILED=' + fail));
 process.exit(fail === 0 ? 0 : 1);

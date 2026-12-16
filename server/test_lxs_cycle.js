@@ -118,6 +118,46 @@ t('领涨换人但高度也没抬（5→5）→ 过渡窗口，不开新仓', ()
   assert.strictEqual(r.positionPct, 0);
 });
 
+/* ---------- 5.5 修复双信号（《2期第01课》§八） ---------- */
+t('3 进 4 晋级 + A 杀老标集体止跌 → 修复成立，混沌档给到半仓', () => {
+  const prev = day({ date: '20261213', maxBoards: 3, multiBoards: 9, brokenRate: 30,
+                     leader: { code: '600719', lbc: 3 }, aKillStop: 0, aKillPool: 4 });
+  const today = day({ date: '20261214', maxBoards: 4, multiBoards: 10, brokenRate: 28,
+                      leader: { code: '600719', lbc: 4 }, leaderAlive: true,
+                      aKillStop: 3, aKillPool: 1 });
+  const r = LXS.judgeLXSCycle(today, [prev, today]);
+  assert.strictEqual(r.repair.ok, true, '两个信号都命中才算修复成立');
+  assert.strictEqual(r.repair.promote34, true);
+  assert.strictEqual(r.repair.aKillStopped, true);
+  assert.strictEqual(r.positionPct, 50, '教材：右侧确认修复可到半仓');
+  assert(r.position.indexOf('修复') >= 0, '文案要写清是修复档');
+});
+
+t('只有 3 进 4 晋级、A 杀老标还在跌 → 修复不成立，不给半仓', () => {
+  const prev = day({ date: '20261213', maxBoards: 3, multiBoards: 9, brokenRate: 30,
+                     leader: { code: '600719', lbc: 3 } });
+  const today = day({ date: '20261214', maxBoards: 4, multiBoards: 10, brokenRate: 28,
+                      leader: { code: '600719', lbc: 4 }, leaderAlive: true,
+                      aKillStop: 0, aKillPool: 5 });
+  const r = LXS.judgeLXSCycle(today, [prev, today]);
+  assert.strictEqual(r.repair.ok, false);
+  assert.strictEqual(r.repair.promote34, true);
+  assert.strictEqual(r.repair.aKillStopped, false);
+  assert(r.positionPct !== 50, '两个信号不同时成立，不给修复档');
+});
+
+t('A 杀止跌数据未取到 → 修复记「待定」，不冒充成立', () => {
+  const prev = day({ date: '20261213', maxBoards: 3, multiBoards: 9, brokenRate: 30,
+                     leader: { code: '600719', lbc: 3 } });
+  const today = day({ date: '20261214', maxBoards: 4, multiBoards: 10, brokenRate: 28,
+                      leader: { code: '600719', lbc: 4 }, leaderAlive: true,
+                      aKillStop: null, aKillPool: null });
+  const r = LXS.judgeLXSCycle(today, [prev, today]);
+  assert.strictEqual(r.repair.ok, false);
+  assert.strictEqual(r.repair.aKillKnown, false);
+  assert(r.repair.text.indexOf('未取到') >= 0, '文案要说明数据缺失');
+});
+
 /* ---------- 6. 兜底 ---------- */
 t('字段全缺 → unknown 0 成，不乱判', () => {
   const r = LXS.judgeLXSCycle({ date: '20261214' }, []);
@@ -169,6 +209,35 @@ t('地天板不足 3 只不触发修复信号', () => {
   const today = day({ date: '20261214', maxBoards: 4, multiBoards: 7, brokenRate: 32, earthSky: 2 });
   const r = LXS.judgeLXSCycle(today, [prev, today]);
   assert(!/地天板/.test(r.reasons.join('')), '少于 3 只不应出修复理由');
+});
+
+/* ---------- 10. v2.3.62 新补数据接入：R43 指强股弱 + 量能拐点 checklist ---------- */
+t('R43 指强股弱背离：指数涨但下跌家数占多数 → 出 warning', () => {
+  const prev = day({ date: '20261213', maxBoards: 3, multiBoards: 5, limitUp: 28 });
+  const today = day({ date: '20261214', maxBoards: 3, multiBoards: 5, brokenRate: 40, limitUp: 30,
+                      indexPct: 0.6, advCount: 1200, decCount: 3300 });
+  const r = LXS.judgeLXSCycle(today, [prev, today]);
+  assert(r.warnings.some(x => x.indexOf('指强股弱') >= 0), '应给出指强股弱背离 warning');
+});
+t('涨跌家数字段缺 → 不判 R43，不臆断', () => {
+  const prev = day({ date: '20261213', maxBoards: 3, multiBoards: 5, limitUp: 28 });
+  const today = day({ date: '20261214', maxBoards: 3, multiBoards: 5, brokenRate: 40, limitUp: 30 });
+  const r = LXS.judgeLXSCycle(today, [prev, today]);
+  assert(!r.warnings.some(x => x.indexOf('指强股弱') >= 0));
+});
+t('量能拐点 checklist：成交额 ≥1 万亿 + 最高板 5→6 → ok；不到 1 万亿 → 不 ok', () => {
+  const prev = day({ date: '20261213', maxBoards: 5, multiBoards: 12, limitUp: 45, brokenRate: 22,
+                     leader: { code: '000721', lbc: 5, sealFund: 3.2e8 } });
+  const today = day({ date: '20261214', maxBoards: 6, multiBoards: 15, brokenRate: 20,
+                      marketAmount: 1.35e12,
+                      leader: { code: '000721', name: '西安饮食', lbc: 6, breakCount: 1, sealFund: 3.7e8 } });
+  let r = LXS.judgeLXSCycle(today, [prev, today]);
+  let item = r.checklist.find(x => x.text.indexOf('量能拐点') >= 0);
+  assert(item && item.ok === true, '量能拐点应 ok');
+  today.marketAmount = 9.0e11;
+  r = LXS.judgeLXSCycle(today, [prev, today]);
+  item = r.checklist.find(x => x.text.indexOf('量能拐点') >= 0);
+  assert(item && item.ok === false, '成交额不到 1 万亿不应 ok');
 });
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

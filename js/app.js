@@ -584,6 +584,8 @@ function bindEvents() {
       if (state.activeView === 'tailboard' && !state.tail.data) loadTailboard();
       // 小冰实盘也是实时数据，进页面就拉一次
       if (state.activeView === 'papersim' && !state.papersim.data) loadPapersim();
+      // 账户页要按当前本人显示本派周期；周期结果没加载过时先拉一次
+      if (state.activeView === 'papersim' && !state.cycleResult) loadCycle();
     });
   });
 
@@ -1440,12 +1442,24 @@ function renderStrategyTabs() {
 
     // 庄主自己的周期条（五阶段），与女王六阶段各归各，不混用
     const zz = (m.k === 'zhuangzhu') ? (state.zzResult || null) : null;
-    const zzCap = zz && window.ZZ_CYCLE && window.ZZ_CYCLE.positionCap ? window.ZZ_CYCLE.positionCap(zz.phase) : null;
+    const zzCap = zz && zz.positionPct != null ? Number(zz.positionPct)
+      : (zz && window.ZZ_CYCLE && window.ZZ_CYCLE.positionCap ? window.ZZ_CYCLE.positionCap(zz.phase) : null);
+    const zzGate = zz && zz.gated ? (zz.gates || []).filter(g => g.hit).map(g => g.name).join(' + ') : '';
     const zzStrip = zz ? `
       <div class="strat-phase${zzCap === 0 ? ' no' : ''}">
         <b>${zz.emoji} 庄主·${esc(zz.name)}</b>
-        <span>仓位上限 ${zzCap == null ? '—' : zzCap + '%'}${zzCap === 0 ? '（本人不出手）' : ''}</span>
+        <span>仓位上限 ${zzCap == null ? '—' : zzCap + '%'}${zzGate ? '（择时空仓：' + esc(zzGate) + '）' : zzCap === 0 ? '（本人不出手）' : ''}</span>
         <em>${esc(zz.action || '')}</em>
+      </div>` : '';
+
+    // 周期女王自己的六阶段周期条，与庄主/龙行刺各归各，不混用
+    const qn = (m.k === 'zqnvwang') ? (state.cycleResult || null) : null;
+    const qnCap = qn && qn.positionPct != null ? Number(qn.positionPct) : null;
+    const qnStrip = qn ? `
+      <div class="strat-phase${qnCap === 0 ? ' no' : ''}">
+        <b>${qn.emoji} 周期女王·${esc(qn.name)}</b>
+        <span>仓位上限 ${qnCap == null ? '—' : qnCap + '%'}${qnCap === 0 ? '（本人不出手）' : ''}</span>
+        <em>${esc(qn.action || '')}</em>
       </div>` : '';
 
     // 龙行刺自己的「龙头五阶段」周期条，也不借用庄主/女王的名字
@@ -1480,6 +1494,7 @@ function renderStrategyTabs() {
         <div class="strat-rules">${m.rules.map(x => `<span>${esc(x)}</span>`).join('')}</div>
       </div>
       ${zzStrip}
+      ${qnStrip}
       ${lxStrip}
       ${lxHint}
       ${card}${nextTip}${strong}${alts}${rej}
@@ -3195,7 +3210,7 @@ async function loadCycle() {
   } finally {
     state.cycleLoading = false;
     state.lastCycleAt = Date.now();
-    if (state.activeView === 'recommend' || state.activeView === 'dashboard' || state.activeView === 'market') render();
+    if (['recommend', 'dashboard', 'market', 'today', 'papersim'].indexOf(state.activeView) >= 0) render();
   }
 }
 
@@ -3378,6 +3393,12 @@ function cycleCardHtml(c) {
           ${(c.checklist || []).map(x => `<div class="cc-row ${x.ok ? 'ok' : 'no'}">
             <span class="cc-i">${x.ok ? '✓' : '✕'}</span><span>${escHtml(x.text)}</span></div>`).join('')}
         </div>
+        ${(c.tenBoard && c.tenBoard.conds) ? `<h5 class="cyc-next-t">空间板 10 板三条件（周期女王《用状态交易实战篇》）</h5>
+        <div class="cyc-check">
+          ${c.tenBoard.conds.map(x => `<div class="cc-row ${x.ok === null ? 'na' : (x.ok ? 'ok' : 'no')}">
+            <span class="cc-i">${x.ok === null ? '?' : (x.ok ? '✓' : '✕')}</span><span>${escHtml(x.text)}</span></div>`).join('')}
+        </div>
+        <div class="cyc-note">当前空间板 ${c.tenBoard.height} 板，距 10 板还差 ${c.tenBoard.to10} 个身位（三条件：已满足 ${c.tenBoard.met} / 不满足 ${c.tenBoard.unmet} / 待人工确认 ${c.tenBoard.unknown}）</div>` : ''}
         <h5 class="cyc-next-t">怎么升级 / 怎么降档</h5>
         <div class="cyc-next"><b>→</b> ${escHtml(c.nextUpgrade || '')}</div>
         <div class="cyc-next down"><b>←</b> ${escHtml(c.nextDowngrade || '')}</div>
@@ -5813,6 +5834,7 @@ function renderFourAccounts() {
   const a = acc[tab] || { initial: 100000, cash: 100000, closed: 0, wins: 0, winRate: null, realized: 0, fees: 0, positions: [] };
   const p = pnlOf(tab);
   const equity = p.equity;
+
   const rows = (a.positions || []).slice();
   const closed = [];
   (AUTO.history || []).forEach(h => (h.records || []).forEach(r => { if (r.strategy === tab) closed.push(r); }));
@@ -5851,21 +5873,6 @@ function renderFourAccounts() {
           </tr>`;
         }).join('')}</tbody>
       </table>
-    </div>` : '';
-
-  const styleRec = AUTO.rows.filter(r => r.marketStyle).slice(-1)[0] || null;
-  const styleTone = styleRec && styleRec.marketStyle === 'attack' ? 'up'
-    : (styleRec && ['retreat', 'ice', 'switch'].indexOf(styleRec.marketStyle) >= 0 ? 'dn' : '');
-  const styleModeText = !styleRec ? ''
-    : (styleRec.marketStyleMode === 'base' ? '基础档：S + 流通市值 ≥50 亿'
-      : (styleRec.marketStyleMode === 'strict' ? '严格档：S + 流通市值 ≥60 亿' : '不开新仓'));
-  const tempLine = styleRec && styleRec.tempBandPass != null ? `
-      <small class="fa-temp ${styleRec.tempBandPass ? 'ok' : 'no'}">弱市温度：${styleRec.tempBandPass ? '中温中高（≤5板）· 观察项' : '不适配'}${styleRec.tempBandReason ? ' · ' + stratEsc(styleRec.tempBandReason) : ''}${styleRec.tempBandCaveat ? ' · ' + stratEsc(styleRec.tempBandCaveat) : ''}</small>` : '';
-  const styleBox = styleRec ? `
-    <div class="fa-style ${styleTone}">
-      <div class="fa-style-top"><b>市场风格 · ${stratEsc(styleRec.marketStyleLabel || styleRec.marketStyle)}</b>
-        <em>${stratEsc(styleModeText)} · 仓位上限 ${styleRec.marketStyleCap == null ? '—' : styleRec.marketStyleCap + '%'}${styleRec.marketStyleChange ? ' · 切换信号' : ''}</em></div>
-      <small>庄主思维：${stratEsc(styleRec.marketStyleNote || '先定方向，再看温度；没有方向的强市也不给基础档。')}</small>${tempLine}
     </div>` : '';
 
   const holdings = rows.length ? `
@@ -5914,7 +5921,6 @@ function renderFourAccounts() {
       ${ledMissing ? '<div class="fa-warn">资金账本还没建立：下个交易日 9:24 起自动建账（每人 10 万起、买卖滚动）。想把 12/03 以来的账按新口径重算，在服务器运行「工具\\资金账本重算.bat」。</div>' : ''}
       <div class="fa-tabs">${tabs}</div>
       <div class="fa-body">
-        ${styleBox}
         <div class="fa-stats">
           <div class="fa-stat"><span>起始本金</span><b>${p.initial.toLocaleString('zh-CN')}</b></div>
           <div class="fa-stat"><span>可用现金</span><b>${p.cash.toLocaleString('zh-CN')}</b></div>

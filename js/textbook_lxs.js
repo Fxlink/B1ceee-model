@@ -374,6 +374,93 @@
   }
 
   /* ================================================================
+   * 十一、板块类规则（R38 板块合力 / R44 板块负反馈 / R39 预期基准）—— v2.3.64 / v2.3.65
+   * ------------------------------------------------------------------
+   * 教材原文：
+   *   R38《3期0816》加速两前提：自身带动板块跟风 + 板块有合力；缺一必被砸
+   *   R44《2期07》 板块负反馈否决：同板块核心跌停/大跌当日，不参与该板块任何接力
+   *   R39《3期0816》无板块带动的龙头，正常预期是平开或低开（不按高开算超预期）
+   * 数据（全部实际数据，缺则 null 不判）：
+   *   it.sector       —— 昨日涨停池的东财行业二级名
+   *   it.sectorCount  —— 同行业昨日涨停家数（服务器按涨停池实算）
+   *   sectorDt        —— 昨日跌停按行业二级分布（服务器按跌停池实算）
+   * 工程化口径：sectorCount ≥3 记「板块有合力」，1~2 家记缺合力；
+   *   sectorDt[sector] ≥1 记「同板块有跌停」。
+   * 处理：尚未做本机 T+1 回测 → 按项目铁律只做提示（进 reasons/risks），
+   *   **不改分数、不改 buyable / 不否决**；回测成立后才升级。
+   * ================================================================ */
+  function sectorRules(it, sectorDt) {
+    const sector = it && it.sector ? String(it.sector) : '';
+    const sc = it ? num(it.sectorCount, null) : null;
+    const dt = sectorDt && typeof sectorDt === 'object' ? sectorDt : null;
+    const nDt = (sector && dt) ? num(dt[sector], null) : null;
+    const out = { sector: sector || null, sectorCount: sc, sectorDt: nDt, r38: null, r44: null, r39: null, texts: [] };
+    if (!sector) { out.note = '缺板块归属，不判'; return out; }
+    if (nDt != null) {
+      out.r44 = { hit: nDt >= 1, count: nDt };
+      if (nDt >= 1) {
+        out.texts.push({
+          level: 'risk',
+          text: '【板块负反馈 R44】同板块「' + sector + '」昨日 ' + nDt + ' 家跌停 → 龙行刺《2期07》'
+            + '「同板块核心跌停/大跌当日，不参与该板块任何接力」（提示，未回测不改可否买）',
+        });
+      }
+    }
+    if (sc != null && sc > 0) {
+      const he = sc >= 3;
+      out.r38 = { hit: he, count: sc };
+      if (he) {
+        out.texts.push({
+          level: 'reason',
+          text: '【板块合力 R38】同板块「' + sector + '」昨日涨停 ' + sc + ' 家 → 板块有合力'
+            + '（龙行刺《3期0816》加速两前提之一）',
+        });
+      } else if (num(it.lbc, 0) >= 2) {
+        out.texts.push({
+          level: 'risk',
+          text: '【板块合力 R38】同板块「' + sector + '」昨日涨停仅 ' + sc + ' 家 → 缺板块合力，'
+            + '教材《3期0816》「加速两前提缺一必被砸」（提示，未回测不改可否买）',
+        });
+      }
+    }
+    // R39 无板块带动 → 预期基准改为「平开/低开」，高开不按超预期算（v2.3.65）
+    //   教材原文《3期0816》：「无板块带动的龙头，正常预期是平开或低开：竞价先洗掉浮筹，
+    //   再用真金白银买上去，而非高开秒板」「给错了预期，就会把『正常低开』误判成
+    //   『不及预期』而提前下车」。
+    //   工程化口径：板块无带动 = 同行业昨日涨停 1~2 家（与 R38「≥3 有合力」同一分界）；
+    //   正常预期区间取 -2% ~ +3%（教材只写「平开或低开」，-2% 为小幅低开的工程分界）；
+    //   只对连板股（lbc≥2，接力/龙头）生效。同样只做提示，不改分、不否决。
+    const gap = it ? num(it.gap, null) : null;
+    const lbc39 = num(it && it.lbc, 0);
+    if (sc != null && sc >= 1 && sc < 3 && lbc39 >= 2 && gap != null) {
+      const tag = '【预期基准 R39】同板块「' + sector + '」昨日涨停仅 ' + sc + ' 家（无板块带动）→ '
+        + '龙行刺《3期0816》：无板块带动的龙头正常预期是平开或低开';
+      if (gap >= 3) {
+        out.r39 = { hit: true, mode: 'not_over', gap: gap };
+        out.texts.push({
+          level: 'risk',
+          text: tag + '，今日高开 +' + gap.toFixed(1) + '% 不按超预期算、不追加速'
+            + '（提示，未回测不改分）',
+        });
+      } else if (gap >= -2) {
+        out.r39 = { hit: true, mode: 'normal', gap: gap };
+        out.texts.push({
+          level: 'reason',
+          text: tag + '，今日 ' + (gap >= 0 ? '+' : '') + gap.toFixed(1) + '% 属正常预期'
+            + '（不能当「不及预期」提前下车）',
+        });
+      } else {
+        out.r39 = { hit: true, mode: 'below', gap: gap };
+        out.texts.push({
+          level: 'risk',
+          text: tag + '，今日低开 ' + gap.toFixed(1) + '% 低于正常预期（正常为平开/小幅低开）',
+        });
+      }
+    }
+    return out;
+  }
+
+  /* ================================================================
    * 汇总导出
    * ================================================================ */
   return {
@@ -387,6 +474,7 @@
     turnSignal: turnSignal,
     auctionVerify: auctionVerify,
     oneWordRule: oneWordRule,
+    sectorRules: sectorRules,
     HEIGHT_W: HEIGHT_W,
     DRAGON_PHASE: DRAGON_PHASE,
     QUAD: QUAD,

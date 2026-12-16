@@ -102,6 +102,58 @@ r = withPrev(confirmPrev, day({ date: '20260110', limitUp: 132, maxBoards: 7, mu
 check('确认攻击', r.phase === 'confirm', r.phase);
 check('确认攻击仓位 70%', r.positionPct === 70, String(r.positionPct));
 
+// 切割 · 硬 A 杀：昨领涨断板 + 今日跌幅 ≤ −7% → 文案走「领涨直接 A 杀」（v2.3.62 修 normDay 透传 leaderPct）
+r = withPrev(day({ date: '20260109', limitUp: 90, maxBoards: 5, multiBoards: 14 }),
+  day({ date: '20260110', limitUp: 40, maxBoards: 3, multiBoards: 6, brokenRate: 30, leaderAlive: false, leaderPct: -8.5 }));
+check('领涨 A 杀（硬）：leaderPct 透传进判定', r.phase === 'cut' && r.reasons.some(x => x.includes('领涨直接 A 杀') && x.includes('-8.5')), r.reasons.join(' | ').slice(0, 160));
+check('normDay 带 leaderPct', CYCLE.normDay({ date: '20260110', leaderPct: -8.5 }).leaderPct === -8.5, '');
+// 同一形态但没有 leaderPct 时退回「温和版」——缺数据不臆断为硬 A 杀
+r = withPrev(day({ date: '20260109', limitUp: 90, maxBoards: 5, multiBoards: 14 }),
+  day({ date: '20260110', limitUp: 40, maxBoards: 3, multiBoards: 6, brokenRate: 30, leaderAlive: false }));
+check('缺 leaderPct 不进硬 A 杀分支', r.phase === 'cut' && r.reasons.some(x => x.includes('温和版')), r.reasons.join(' | ').slice(0, 120));
+
+/* ---------- 1b. 空间板 10 板三条件体检（v2.3.65） ---------- */
+console.log('\n=== 1b. 空间板 10 板三条件体检 ===');
+{
+  const mk = (top, leaders, prevMaxList) => {
+    const today = day({ date: '20260201', maxBoards: top, leaders: leaders });
+    const hist = prevMaxList.map((m, i) => day({ date: '2026010' + (i + 1), maxBoards: m }));
+    return { today: today, hist: hist.concat([today]) };
+  };
+  // 护法在：5 板空间板 + 4 板次空间
+  let x = mk(5, [{ code: 'A', name: '甲', lbc: 5 }, { code: 'B', name: '乙', lbc: 4 }], [4, 4, 3]);
+  let tb = CYCLE.tenBoardCheck(CYCLE.normDay(x.today), x.hist.map(CYCLE.normDay));
+  check('10 板三条件固定三条', tb && tb.conds.length === 3, JSON.stringify(tb && tb.conds.length));
+  check('① 无阳极高潮：无数据 → null 需人工确认', tb.conds[0].ok === null && tb.conds[0].text.includes('人工确认'), tb.conds[0].text.slice(0, 40));
+  check('② 有次空间票 → 护法协同成立', tb.conds[1].ok === true && tb.conds[1].text.includes('乙 4板'), tb.conds[1].text);
+  check('③ 最高板 5 > 前高 4 → 升维成立', tb.conds[2].ok === true, tb.conds[2].text);
+  check('距 10 板差 5 个身位', tb.to10 === 5, String(tb.to10));
+  // 护法无：5 板 + 3 板（差两个身位）
+  x = mk(5, [{ code: 'A', name: '甲', lbc: 5 }, { code: 'C', name: '丙', lbc: 3 }], [6, 5]);
+  tb = CYCLE.tenBoardCheck(CYCLE.normDay(x.today), x.hist.map(CYCLE.normDay));
+  check('② 没有次空间票 → 护法不成立', tb.conds[1].ok === false, tb.conds[1].text);
+  check('③ 5 板未过前高 6 板 → 升维不成立', tb.conds[2].ok === false, tb.conds[2].text);
+  check('有明确不满足项 → meetsAll=false', tb.meetsAll === false, String(tb.meetsAll));
+  // 护法判定不了：前 8 名全是最高板
+  x = mk(4, Array.from({ length: 8 }, (_, i) => ({ code: 'S' + i, name: 'S' + i, lbc: 4 })), [4]);
+  tb = CYCLE.tenBoardCheck(CYCLE.normDay(x.today), x.hist.map(CYCLE.normDay));
+  check('② 前 8 全是最高板 → 次空间被挤出 → null 不猜', tb.conds[1].ok === null, tb.conds[1].text);
+  // 缺 leaders → 护法 null；历史不足 → 升维 null
+  tb = CYCLE.tenBoardCheck(CYCLE.normDay({ date: '20260202', maxBoards: 3 }), []);
+  check('缺 leaders → 护法 null', tb.conds[1].ok === null, tb.conds[1].text);
+  check('历史不足 → 升维 null', tb.conds[2].ok === null, tb.conds[2].text);
+  check('全为 null → meetsAll=null', tb.meetsAll === null, String(tb.meetsAll));
+  // 前交易日领涨命中护法 → 文案注明
+  x = mk(5, [{ code: 'A', name: '甲', lbc: 5 }, { code: 'B', name: '乙', lbc: 4 }], [4]);
+  x.today.leaderCodePrev = 'B';
+  tb = CYCLE.tenBoardCheck(CYCLE.normDay(x.today), x.hist.map(CYCLE.normDay));
+  check('护法＝前交易日领涨 → 文案注明', tb.conds[1].text.includes('前交易日领涨'), tb.conds[1].text);
+  // judgeCycle 输出带 tenBoard
+  const jj = withPrev(day({ date: '20260109', limitUp: 60 }), day({ date: '20260110', limitUp: 60, maxBoards: 4, leaders: [{ code: 'A', name: '甲', lbc: 4 }, { code: 'B', name: '乙', lbc: 3 }] }));
+  check('judgeCycle 结果带 tenBoard', !!(jj.tenBoard && jj.tenBoard.conds), String(!!jj.tenBoard));
+  check('normDay 透传 leaders', Array.isArray(CYCLE.normDay({ date: '20260201', leaders: [{ code: 'A', lbc: 4 }] }).leaders), '');
+}
+
 /* ---------- 2. 今日真实数据 ---------- */
 console.log('\n=== 2. 今日真实数据（7 连冰 → 涨停 146） ===');
 const live = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/_cycle_sample.json'), 'utf8'));
@@ -135,6 +187,7 @@ check('结论条显示仓位数字', /\d+<small>%<\/small>/.test(out.dv), '');
 check('阶段卡有内容', out.cyc.length > 300, String(out.cyc.length));
 check('阶段卡含三项指标', out.cyc.includes('持续度') && out.cyc.includes('包容度') && out.cyc.includes('强硬度'), '');
 check('阶段卡含升级/降档', out.cyc.includes('怎么升级') && out.cyc.includes('怎么降档'), '');
+check('阶段卡含 10 板三条件体检', out.cyc.includes('空间板 10 板三条件') && out.cyc.includes('距 10 板还差'), '');
 check('无 undefined', !/undefined/.test(out.dv + out.cyc + out.stat), '');
 check('无 NaN', !/NaN/.test(out.dv + out.cyc + out.stat), '');
 check('柱子数量 = 12', (out.cyc.match(/<div class="cyc-bar[\s"]/g) || []).length === 12,

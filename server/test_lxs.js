@@ -174,6 +174,59 @@ console.log('\n12b. 量能/昨日一字字段的数据有效性（v2.3.41）');
   ok('昨日一字写明封板时间证据', /09:25/.test(LXS.oneWordRule({ prevOneWord: true, prevSealTime: '09:25:00' }).text));
 }
 
+console.log('\n12c. 板块类规则 R38 / R44（v2.3.64，只提示不改可否买）');
+{
+  const it2 = { sector: '电力', sectorCount: 5, lbc: 2 };
+  const r38ok = LXS.sectorRules(it2, {});
+  ok('板块合力：同板块涨停 5 家 → hit', r38ok.r38 && r38ok.r38.hit === true);
+  ok('板块合力文案', r38ok.texts.some(t => /板块合力 R38/.test(t.text)));
+  const r38bad = LXS.sectorRules({ sector: '电力', sectorCount: 1, lbc: 2 }, {});
+  ok('接力票+同板块仅 1 家 → 缺合力提示', r38bad.texts.some(t => /缺板块合力/.test(t.text) && t.level === 'risk'));
+  const r44 = LXS.sectorRules({ sector: '电力', sectorCount: 2, lbc: 1 }, { '电力': 3 });
+  ok('板块负反馈：同板块 3 家跌停 → hit', r44.r44 && r44.r44.hit === true);
+  ok('R44 文案', r44.texts.some(t => /板块负反馈 R44/.test(t.text) && t.level === 'risk'));
+  const noData = LXS.sectorRules({ sector: '电力', sectorCount: 2, lbc: 1 }, null);
+  ok('缺 sectorDt → 不判 R44', noData.r44 === null);
+  const noSec = LXS.sectorRules({ sector: null, sectorCount: 0 }, { '电力': 1 });
+  ok('缺板块归属 → 不判', noSec.r38 === null && noSec.r44 === null && noSec.texts.length === 0);
+  // 端到端：scoreItem 收到 ctx.sectorDt，提示进 risks，但 buyable 不变
+  const base = {
+    code: '600519', name: '测试', aucPrice: 10.5, preClose: 10, gap: 4, limitUp: 11,
+    amRatio: 10, ystatus: 'limit_up', lbc: 2, amount: 6e8, floatMv: 30e8, sealedAuction: false,
+    sector: '电力', sectorCount: 4,
+  };
+  const a = AUCTION.scoreItem(base, { mode: 'replay', sectorDt: {} });
+  const b = AUCTION.scoreItem(base, { mode: 'replay', sectorDt: { '电力': 2 } });
+  ok('R44 进风险列表', (b.risks || []).some(x => /R44/.test(x)));
+  ok('R44 不改变分数与可否买', a.score === b.score && a.buyable === b.buyable);
+}
+
+console.log('\n12d. 预期基准 R39 无板块带动 → 平开/低开（v2.3.65，只提示不改分）');
+{
+  const hi = LXS.sectorRules({ sector: '电力', sectorCount: 1, lbc: 2, gap: 5 }, {});
+  ok('R39 无板块带动 + 高开 5% → 不按超预期算',
+    hi.r39 && hi.r39.mode === 'not_over' && hi.texts.some(t => /不按超预期算/.test(t.text) && t.level === 'risk'));
+  const norm = LXS.sectorRules({ sector: '电力', sectorCount: 1, lbc: 2, gap: -1 }, {});
+  ok('R39 无板块带动 + 小幅低开 1% → 属正常预期',
+    norm.r39 && norm.r39.mode === 'normal' && norm.texts.some(t => /属正常预期/.test(t.text)));
+  const low = LXS.sectorRules({ sector: '电力', sectorCount: 2, lbc: 3, gap: -4 }, {});
+  ok('R39 无板块带动 + 深低开 4% → 低于正常预期', low.r39 && low.r39.mode === 'below');
+  const none = LXS.sectorRules({ sector: '电力', sectorCount: 3, lbc: 2, gap: 5 }, {});
+  ok('R39 有板块合力（≥3 家）→ 不触发', none.r39 === null);
+  const fb = LXS.sectorRules({ sector: '电力', sectorCount: 1, lbc: 1, gap: 5 }, {});
+  ok('R39 首板（lbc=1）→ 不触发', fb.r39 === null);
+  const miss = LXS.sectorRules({ sector: '电力', lbc: 2, gap: 5 }, {});
+  ok('R39 缺 sectorCount → 不判', miss.r39 === null && !miss.texts.some(t => /R39/.test(t.text)));
+  const base = {
+    code: '600519', name: '测试', aucPrice: 10.5, preClose: 10, gap: 4, limitUp: 11,
+    amRatio: 10, ystatus: 'limit_up', lbc: 2, amount: 6e8, floatMv: 30e8, sealedAuction: false,
+    sector: '电力', sectorCount: 1,
+  };
+  const a = AUCTION.scoreItem(base, { mode: 'replay', sectorDt: {} });
+  ok('R39 提示进 risks（端到端）', (a.risks || []).some(x => /R39/.test(x)));
+  ok('R39 只提示：lxs.sector.r39 落盘', !!(a.lxs && a.lxs.sector && a.lxs.sector.r39));
+}
+
 console.log('\n13. 买一高开上限 7%（教材没写上界，按回测调）—— 见 test_strategies.js');
 
 console.log('\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');

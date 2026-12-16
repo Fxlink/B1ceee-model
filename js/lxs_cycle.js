@@ -22,7 +22,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSION = '1.0.0';
+  const VERSION = '1.0.1';
 
   const n = (v, d) => {
     const x = typeof v === 'number' ? v : parseFloat(v);
@@ -104,7 +104,13 @@
       nextPromote: d.nextPromote != null ? n(d.nextPromote) : null,
       leaderAlive: d.leaderAlive == null ? null : !!d.leaderAlive,
       leaderOverlap: d.leaderOverlap != null ? n(d.leaderOverlap) : null,
-      marketAmount: d.marketAmount != null ? n(d.marketAmount) : null
+      marketAmount: d.marketAmount != null ? n(d.marketAmount) : null,
+      aKillStop: d.aKillStop != null ? n(d.aKillStop) : null,
+      aKillPool: d.aKillPool != null ? n(d.aKillPool) : null,
+      // v2.3.61 起历史字段：指数涨跌幅 + 全市场涨跌家数（R43 指强股弱背离用）
+      indexPct: d.indexPct != null ? n(d.indexPct) : null,
+      advCount: d.advCount != null ? n(d.advCount) : null,
+      decCount: d.decCount != null ? n(d.decCount) : null
     };
   }
 
@@ -159,12 +165,54 @@
     const prevTrusted = !!(P && P.limitUp <= 300 && P.multiBoards <= 60);
     const leaderOk = !!(leader && n(leader.lbc) >= T.maxBoards);
 
+    /* ===== 修复确认的两个信号（《2期第01课》§八）=====
+       教材原话：「修复确认的两个信号：① 3 进 4 连板成功晋级；② 前期 A 杀下来的高位老标集体止跌。
+                 两者同时出现才算修复成立。」
+       ① 3 进 4 晋级：今日最高板 ≥4 且比昨日前进一步（3 板里有人进了 4 板）
+       ② 集体止跌：昨日仍在 A 杀通道里的高位老标，今日收盘不低于前收的过半（≥2 只）
+       两者只命中一个时记「修复未成立」，不给修复档仓位。 */
+    const promote34 = !!(T.maxBoards >= 4 && P && T.maxBoards > n(P.maxBoards));
+    const aKillKnown = T.aKillStop != null && T.aKillPool != null;
+    const aKillStopped = !!(aKillKnown && T.aKillStop >= 2
+      && T.aKillStop >= (T.aKillStop + T.aKillPool) / 2);
+    const repairOk = promote34 && aKillStopped;
+    let repairText;
+    if (repairOk) {
+      repairText = `修复成立：3 进 4 晋级（最高 ${P.maxBoards}→${T.maxBoards} 板）+ A 杀老标集体止跌（止跌 ${T.aKillStop} 只 / 在途 ${T.aKillPool} 只）`;
+    } else if (!aKillKnown) {
+      repairText = `修复信号待定：A 杀老标止跌数据未取到（${promote34 ? '3 进 4 已晋级' : '3 进 4 未晋级'}）`;
+    } else {
+      repairText = `修复未成立：${promote34 ? '3 进 4 已晋级' : '3 进 4 未晋级'}、A 杀老标止跌 ${T.aKillStop} 只 / 在途 ${T.aKillPool} 只（需两者同时成立）`;
+    }
+    lastRepair = { promote34, aKillStopped, aKillKnown, ok: repairOk, text: repairText,
+      stop: T.aKillStop, pool: T.aKillPool };
+
     checklist.push(
       { ok: T.maxBoards >= 5, text: `高度：最高 ${T.maxBoards} 板${P ? `（昨 ${P.maxBoards} 板，${dMax >= 0 ? '+' : ''}${dMax}）` : ''}` },
       { ok: T.multiBoards >= 10, text: `阵型：连板 ${T.multiBoards} 家${P ? `（昨 ${P.multiBoards} 家，${dMulti >= 0 ? '+' : ''}${dMulti}）` : ''}` },
       { ok: T.brokenRate != null && T.brokenRate <= 25, text: `承接：炸板率 ${T.brokenRate != null ? T.brokenRate.toFixed(1) + '%' : '—'}` },
-      { ok: sameLeader || leaderAlive === null, text: `龙头：${leader ? (leader.name || leader.code) + ' ' + (leader.lbc || '?') + ' 板' : '—'}${leaderAlive === true ? '（昨龙头今日仍在涨停池/未换人）' : leaderAlive === false ? '（昨龙头已断板/换人）' : '（存活数据缺）'}` }
+      { ok: sameLeader || leaderAlive === null, text: `龙头：${leader ? (leader.name || leader.code) + ' ' + (leader.lbc || '?') + ' 板' : '—'}${leaderAlive === true ? '（昨龙头今日仍在涨停池/未换人）' : leaderAlive === false ? '（昨龙头已断板/换人）' : '（存活数据缺）'}` },
+      { ok: repairOk, text: `修复：${repairText}` }
     );
+
+    /* ---- 教材《1期第03课》第四节「拐点信号与辅助指标」----
+       亏钱→赚钱的转折：连板高度逐步抬升（5 进 6、6 进 7、7 进 8 依次突破）
+       ＋ 两市成交额回到 1 万亿以上。
+       只做 checklist 展示（教材也说「综合盘感判断，没有绝对量化」），不直接改阶段判定。 */
+    const amtYi = T.marketAmount != null ? T.marketAmount / 1e8 : null;
+    const amtOk = T.marketAmount != null ? T.marketAmount >= 1e12 : null;
+    const heightLift = !!(P && T.maxBoards >= 6 && T.maxBoards > P.maxBoards);
+    checklist.push({
+      ok: !!(amtOk && heightLift),
+      text: `量能拐点：两市成交额 ${amtYi != null ? amtYi.toFixed(0) + ' 亿' : '—'}（教材：回到 1 万亿以上）· 最高板 ${T.maxBoards} 板${P ? '（昨 ' + P.maxBoards + ' 板）' : ''}${heightLift ? '，5 进 6 以上依次突破' : '，高度未抬升到 6 板以上'}`
+    });
+
+    /* ---- R43 指强股弱＝背离（《2期07》）：指数上涨但下跌家数占多数 → 次日分歧预期 ----
+       需要 indexPct + 全市场涨跌家数（v2.3.61 起有历史）；缺任一字段不判，不臆断。 */
+    const breadthKnown = T.indexPct != null && T.advCount != null && T.decCount != null;
+    if (breadthKnown && T.indexPct > 0 && T.decCount > T.advCount) {
+      warnings.push(`指强股弱（R43）：指数涨 ${T.indexPct.toFixed(2)}%，但下跌 ${T.decCount} 家 > 上涨 ${T.advCount} 家 → 教材：次日按分歧预期，不追高`);
+    }
 
     /* ===== 1) 批量天地板：情绪由好转坏，立刻停止高位接力（《2期第1课》） ===== */
     if ((T.skyGround != null && T.skyGround >= 3) || (T.bigLoss != null && T.bigLoss >= 5)) {
@@ -180,6 +228,11 @@
       const lowTrial = T.maxBoards <= 4;
       const out = pack('chaos', T, P, { dZt, dZtPct, dMax, dMulti }, reasons, warnings, checklist, hist);
       if (lowTrial) { out.positionPct = 10; out.position = '≤1 成（低位试错，分 2~3 只）'; }
+      if (repairOk) {
+        out.positionPct = 50;
+        out.position = '≤5 成（修复成立：教材「右侧确认修复可到半仓」）';
+        out.reasons.push(repairText);
+      }
       return out;
     }
     /* ===== 2) 轮动过渡期：上一龙头分歧断板＝周期结束 =====
@@ -242,6 +295,12 @@
         out.positionPct = 10;
         out.position = '≤1 成（低位试错，分 2~3 只）';
       }
+      // 修复成立（3 进 4 晋级 + A 杀老标集体止跌）：教材给到半仓，高于混沌期默认档
+      if (repairOk) {
+        out.positionPct = 50;
+        out.position = '≤5 成（修复成立：教材「右侧确认修复可到半仓」）';
+        out.reasons.push(repairText);
+      }
       return out;
     }
 
@@ -285,6 +344,7 @@
       }),
       history: hist.slice(-12),
       dataGap: lastGap,
+      repair: lastRepair,
       nextUpgrade: NEXT[code], nextDowngrade: BACK[code],
       citation: '龙行刺《1期第03课·短线情绪周期的讲解》龙头五阶段与对应操作、《2期第01课·体系的总结》批量天地板/地天板与仓位三档（转写稿见 data/教材提取/视频转写/）'
     };
@@ -301,6 +361,7 @@
   }
 
   let lastGap = null;
+  let lastRepair = null;
 
   const api = { VERSION, PHASES, CAP, positionCap, allowNew, judgeLXSCycle, normDay };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

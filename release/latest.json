@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "2.3.52",
-  "package": "xiaobing-v2.3.52.zip",
-  "package_sha256": "47db939d7dba010fcb5ad01573ebfd646e043f637b94c5904459c799fa58ff75",
-  "published_at": "2026-12-15T12:17:36",
-  "note": ""
+  "version": "2.3.69",
+  "package": "xiaobing-v2.3.69.zip",
+  "package_sha256": "a9cfb25935f9ff16b473dc7b90acf89954f7d777528d080367869bd93d6d8be9",
+  "published_at": "2026-12-16T17:07:06",
+  "note": "修复 auction.js 顶层 const TB 全局词法绑定遮蔽尾盘模块 window.TB，消除 TB.phase is not a function"
 }
