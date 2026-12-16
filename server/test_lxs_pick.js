@@ -1,7 +1,8 @@
 /**
  * test_lxs_pick.js —— 龙行刺主模块（js/lxs.js）pick 层回归
- * 重点：v2.3.45 新增的「教材建议位」——确认/加速期提示上核心龙头、高潮期提示只做首阴反包，
- *       但不改主轨（主轨仍只打昨日首板 1 进 2）。
+ * 重点：v2.3.72 按教材 option① 龙头优先——确认/加速期核心龙头底座合格且买得到，
+ *       即作为主买；1 进 2 小弟降为备选（龙头一字买不到时才退它们）。
+ *       高潮期维持「首阴反包」只提示，不新开龙头仓。
  */
 'use strict';
 const assert = require('assert');
@@ -24,50 +25,57 @@ const leader = p({ code: '000721', name: '西安饮食', lbc: 6, gap: 2, amountY
 const first = p({});
 const pool = [leader, first];
 
-t('主轨仍只打昨日首板 1 进 2（6 板龙头不进主轨）', () => {
+t('确认期核心龙头合格 → 龙头作主买（leaderMain）', () => {
   const r = LXS.pick(pool, { lxsCycle: { phase: 'confirm' } });
-  assert(r.main, '应选出首板');
-  assert.strictEqual(String(r.main.code), '600111');
+  assert(r.main, '应选出主买');
+  assert.strictEqual(String(r.main.code), '000721');
+  assert.strictEqual(r.main.leaderMain, true);
+  assert(r.conclusion.text.includes('核心龙头'), '结论应表述龙头主买');
 });
 
-t('确认期出「教材建议：上核心龙头」提示', () => {
-  const r = LXS.pick(pool, { lxsCycle: { phase: 'confirm' } });
-  assert(r.leaderHint, '缺 leaderHint');
-  assert.strictEqual(String(r.leaderHint.code), '000721');
-  assert.strictEqual(r.leaderHint.lbc, 6);
-  assert(/核心龙头/.test(r.leaderHint.text), '文案应引教材原话');
-});
-
-t('加速期同样提示核心龙头', () => {
+t('加速期同样龙头优先作主买', () => {
   const r = LXS.pick(pool, { lxsCycle: { phase: 'accelerate' } });
+  assert.strictEqual(String(r.main.code), '000721');
+  assert.strictEqual(r.main.leaderMain, true);
   assert(r.leaderHint && r.leaderHint.phase === 'accelerate');
 });
 
-t('高潮期提示改成「先清后排、只做首阴反包」', () => {
+t('龙头一字买不到 → 回退主轨 1 进 2，龙头标 buyable=false', () => {
+  const yz = p({ code: '000721', name: '西安饮食', lbc: 6, gap: 10, amountYi: 12, floatMvYi: 60, buyable: false });
+  const r = LXS.pick([yz, first], { lxsCycle: { phase: 'confirm' } });
+  assert(r.leaderHint && r.leaderHint.buyable === false, '应标 buyable=false');
+  assert.strictEqual(String(r.main.code), '600111', '龙头买不到应回退首板');
+  assert(!r.main.leaderMain, '回退主轨不该标龙头主买');
+});
+
+t('龙头底座卡住 → 回退 1 进 2，提示卡给出卡点', () => {
+  const bad = p({ code: '000721', name: '西安饮食', lbc: 6, gap: 2, amountYi: 3, floatMvYi: 20 });
+  const r = LXS.pick([bad, first], { lxsCycle: { phase: 'confirm' } });
+  assert(r.leaderHint && r.leaderHint.safe === false, '应判 safe=false');
+  assert(r.leaderHint.veto.length >= 1, '应列出卡住的理由');
+  assert.strictEqual(String(r.main.code), '600111', '底座卡住应回退首板');
+});
+
+t('高潮期龙头只做首阴反包提示，不进主买', () => {
   const r = LXS.pick(pool, { lxsCycle: { phase: 'climax' } });
   assert(r.leaderHint, '缺 leaderHint');
   assert(/首阴反包/.test(r.leaderHint.text), '高潮期应讲首阴反包两个条件');
   assert(/清掉非龙头后排/.test(r.leaderHint.text));
+  assert(!(r.main && r.main.leaderMain), '高潮期龙头不该作主买');
 });
 
-t('混沌期/过渡期不出龙头建议（教材这两段不做核心龙头）', () => {
+t('混沌期/过渡期/阶段不明不出龙头建议', () => {
   ['chaos', 'transition', 'unknown', null].forEach(ph => {
     const r = LXS.pick(pool, ph ? { lxsCycle: { phase: ph } } : {});
     assert.strictEqual(r.leaderHint, null, ph + ' 不该出龙头建议');
   });
 });
 
-t('龙头一字买不到要标出来（教材：买不到才退到首板/二板）', () => {
-  const yz = p({ code: '000721', name: '西安饮食', lbc: 6, gap: 10, amountYi: 12, floatMvYi: 60, buyable: false });
-  const r = LXS.pick([yz, first], { lxsCycle: { phase: 'confirm' } });
-  assert(r.leaderHint && r.leaderHint.buyable === false, '应标 buyable=false');
-});
-
-t('龙头底座卡住时给出卡了几条', () => {
-  const bad = p({ code: '000721', name: '西安饮食', lbc: 6, gap: 2, amountYi: 3, floatMvYi: 20 });
-  const r = LXS.pick([bad, first], { lxsCycle: { phase: 'confirm' } });
-  assert(r.leaderHint && r.leaderHint.safe === false, '应判 safe=false');
-  assert(r.leaderHint.veto.length >= 1, '应列出卡住的理由');
+t('龙头定位优先采用周期判定的领涨代码', () => {
+  const other = p({ code: '600999', name: '高标乙', lbc: 7, gap: 3, amountYi: 12, floatMvYi: 60 });
+  const ref = { code: '000721', name: '西安饮食', lbc: 6 };
+  const r = LXS.pick([other, leader, first], { lxsCycle: { phase: 'confirm' }, leader: ref });
+  assert.strictEqual(String(r.main.code), '000721', '应选周期领涨而非池内最高板');
 });
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
