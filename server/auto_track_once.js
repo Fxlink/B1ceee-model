@@ -937,12 +937,17 @@ async function main() {
       // 「龙行刺」页签照常展示他看到的票与阶段，只是不下单。
     } else {
       const r = LXS_ENG.pick(pool, ctx);
-      if (r.main) cands.push({
-        strategy: 'lxs', code: r.main.code, name: r.main.name, stopPct: 4,
-        planBuy: (r.main.plan && r.main.plan.buy) || null,
-        pct: lxsPct, basePct: lxsPct,
-        mode: 'lxs', planText: '龙行刺三买点：买一竞价弱转强 / 买三回封（首封不买）；固定 4% 止损，次日开盘走（' + lxsTag + '）'
-      });
+      if (r.main) {
+        const lm = !!r.main.leaderMain;
+        cands.push({
+          strategy: 'lxs', code: r.main.code, name: r.main.name, stopPct: 4,
+          planBuy: (r.main.plan && r.main.plan.buy) || null,
+          pct: lxsPct, basePct: lxsPct,
+          leaderMain: lm,
+          mode: 'lxs', planText: (lm ? '确认/加速期龙头主买：' : '')
+            + '龙行刺三买点：买一竞价弱转强 / 买三回封（首封不买）；固定 4% 止损，次日开盘走（' + lxsTag + '）'
+        });
+      }
     }
   } catch (e) { }
 
