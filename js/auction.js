@@ -144,6 +144,13 @@ function aNum(v, fb = null) {
 }
 function aRound(v, n = 2) { return v == null ? null : +Number(v).toFixed(n); }
 function aYi(v) { return aNum(v, 0) / 1e8; }
+// 概念标签降噪：东财 c 字段混入资金通道、指数成分、市值估值、地域、财报公司行为等
+// 非题材标签，上屏前剔除；剔除后为空则留 null，不臆造空数组。
+const CONCEPT_NOISE_RE = /(融资融券|股通|机构重仓|重仓|私募|基金|QFII|北向|富时|罗素|标准普尔|MSCI|HS300|深成|深证|中证|上证380|上证|创业板综|转债|AH股|增发|定增|盘股|成长$|价值$|价值股|风格|市盈率|市净率|破净|破发|股权分散|超跌|股东户数|回购|减持|增持|股权激励|受限|连续亏损|分红|中报|年报|三季报|海外业务|参股银行|专精特新|风险提示|板块$|特区|三角|京津冀|雄安|西部大开发|自贸区|振兴|昨日|今日|近期|最近|热股|振幅|连板|涨停|跌停|龙虎榜|质押|复盘|题材股|反转股|低价股|百元股|ST股|外资背景|控制权变更|养老金|解禁|贬值受益|社保|保险新进|百日新高|重组|并购|新进$|次新股)/;
+function cleanConcept(list) {
+  const out = (list || []).filter(t => t && typeof t === 'string' && !CONCEPT_NOISE_RE.test(t));
+  return out.length ? out.slice(0, 6) : null;
+}
 function aClamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 /* ── 评级闸门（唯一真源，2026-12-07 用户口径）──────────────────────
  * 只有 S 级进推荐、可挂单、可建仓；A 级只进观察（不给挂单价、不给仓位）；
@@ -717,6 +724,7 @@ function scoreItem(it, ctx) {
     amountYi: +amtYi.toFixed(2),
     ystatus: it.ystatus, lbc: aNum(it.lbc, 0),
     sector: it.sector, sectorCount: aNum(it.sectorCount, 0),
+    concept: cleanConcept(it.concept),
     sealFund: aYi(it.sealFund),
     firstTime: it.firstTime, breakCount: aNum(it.breakCount, 0),
     tags: info.tags, reasons: info.reasons, risks: info.risks,

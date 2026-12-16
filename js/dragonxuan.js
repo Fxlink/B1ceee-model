@@ -69,12 +69,13 @@ function fmtPct(v, digits = 1) {
  */
 function judgeState(pool, marketCtx) {
   const s = (pool && pool.sentiment) || {};
-  const zt = num(s.limitUp);
-  const zb = num(s.broken);
-  const dt = num(s.limitDown);
-  const br = s.brokenRate != null ? num(s.brokenRate) : (zt + zb ? zb / (zt + zb) * 100 : null);
-  const maxB = num(s.maxBoards);
-  const multi = num(s.multiBoards);
+  // 口径铁律：缺字段留 null，不默认填 0；下方比较遇 null 自然不触发，展示层标「—」。
+  const zt = s.limitUp == null ? null : num(s.limitUp);
+  const zb = s.broken == null ? null : num(s.broken);
+  const dt = s.limitDown == null ? null : num(s.limitDown);
+  const br = s.brokenRate != null ? num(s.brokenRate) : (zt != null && zb != null && (zt + zb) ? zb / (zt + zb) * 100 : null);
+  const maxB = s.maxBoards == null ? null : num(s.maxBoards);
+  const multi = s.multiBoards == null ? null : num(s.multiBoards);
   const idx = marketCtx ? num(marketCtx.avgIndexChange) : null;
   const hot = marketCtx ? num(marketCtx.hotAvgChange) : null;
 
@@ -101,7 +102,7 @@ function judgeState(pool, marketCtx) {
   const attackHit = [];
   if (zt >= 80) attackHit.push(`涨停 ${zt} 家，赚钱效应扩散`);
   if (br != null && br <= 20) attackHit.push(`炸板率仅 ${br.toFixed(1)}%，封板质量好`);
-  if (dt <= 5) attackHit.push(`跌停仅 ${dt} 家，亏钱效应轻微`);
+  if (dt != null && dt <= 5) attackHit.push(`跌停仅 ${dt} 家，亏钱效应轻微`);
   if (maxB >= 4) attackHit.push(`最高 ${maxB} 板，有高度有标杆`);
   if (multi >= 8) attackHit.push(`连板 ${multi} 家，梯队完整`);
 
@@ -115,7 +116,7 @@ function judgeState(pool, marketCtx) {
     code = 'select';
     if (attackHit.length) reasons.push(...attackHit);
     if (defendHit.length) reasons.push(...defendHit);
-    if (!reasons.length) reasons.push(`涨停 ${zt} 家、炸板率 ${br != null ? br.toFixed(1) + '%' : '—'}，情绪中性`);
+    if (!reasons.length) reasons.push(`涨停 ${zt == null ? '—' : zt} 家、炸板率 ${br != null ? br.toFixed(1) + '%' : '—'}，情绪中性`);
   }
 
   // 指数与广度分化提示（广度优先原则）
