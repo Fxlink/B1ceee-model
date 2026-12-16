@@ -102,8 +102,61 @@
       nextPromote: d.nextPromote != null ? n(d.nextPromote) : null,
       leaderAlive: d.leaderAlive == null ? null : !!d.leaderAlive,
       leaderOverlap: d.leaderOverlap != null ? n(d.leaderOverlap) : null,
-      marketAmount: d.marketAmount != null ? n(d.marketAmount) : null
+      marketAmount: d.marketAmount != null ? n(d.marketAmount) : null,
+      boardDist: d.boardDist || null,
+      dtBoardDist: d.dtBoardDist || null,
+      dtBoardComplete: d.dtBoardComplete === false ? false : true,
+      dtMaxBoard: d.dtMaxBoard != null ? n(d.dtMaxBoard) : null
     };
+  }
+
+  /**
+   * 庄主《超短择时》的两条「择时空仓」信号（与五阶段并行，不替换阶段标签）：
+   *   ① 情绪背离：极端地板 + 极端涨停板同一身位 → 教材「此时不操作最好」
+   *   ② 龙头断板当天的被动空间板 → 教材「是检测情绪用的风向标，不是操作标的」
+   * 两者都只吃实际数据：身位分布来自涨停池 lbc 与跌停票逐票日 K 数出的板数；
+   * 缺数据时 known=false，不触发（不臆断成立）。
+   */
+  function judgeGates(T, P) {
+    const out = [];
+
+    /* ① 情绪背离：同一身位（≥3 板）在涨停侧与跌停侧同时存在 */
+    const zt = T.boardDist || null;
+    const dt = T.dtBoardDist || null;
+    const dtOk = !!(zt && dt && T.dtBoardComplete !== false);
+    let diverge = null;
+    if (dtOk) {
+      const shared = Object.keys(dt)
+        .map(Number)
+        .filter(b => b >= 3 && (zt[String(b)] || 0) > 0)
+        .sort((a, b) => b - a);
+      if (shared.length) {
+        const b = shared[0];
+        diverge = { board: b, ztN: zt[String(b)] || 0, dtN: dt[String(b)] || 0 };
+      }
+    }
+    out.push({
+      key: 'emotionDiverge', name: '情绪背离',
+      hit: !!diverge, known: dtOk,
+      detail: diverge
+        ? `${diverge.board} 板身位同时出现涨停 ${diverge.ztN} 只、跌停 ${diverge.dtN} 只，极端地板与极端涨停同一身位`
+        : (dtOk ? '涨停/跌停两侧没有同身位的 ≥3 板分歧' : '身位分布缺数据（跌停票日 K 没取全），不判定'),
+      quote: '情绪背离：极端地板+极端涨停板同一身位＝严重情绪背离，会修正（向上/向下看运气），此时不操作最好'
+    });
+
+    /* ② 龙头断板当天的被动空间板：昨领涨断板，今日最高板没打出新高 */
+    const prevBoard = P ? n(P.maxBoards) : null;
+    const leaderDead = T.leaderAlive === false;
+    const passive = !!(leaderDead && prevBoard != null && T.maxBoards <= prevBoard);
+    out.push({
+      key: 'passiveSpace', name: '被动空间板',
+      hit: passive, known: T.leaderAlive != null,
+      detail: passive
+        ? `昨领涨已断板，今日最高 ${T.maxBoards} 板没有超过昨高 ${prevBoard} 板 → 空间板是被动顶上去的`
+        : (T.leaderAlive == null ? '昨领涨存活数据缺，不判定' : '昨领涨未断板 / 高度已打出新高，不成立'),
+      quote: '龙头断板当天的被动空间板：赚钱效应后的情绪转折点，被动空间板是检测情绪用的风向标，不是操作标的（可上可下，纯赌大小）'
+    });
+    return out;
   }
 
   /**
@@ -118,6 +171,7 @@
     const T = normDay(today) || normDay({});
     const hist = (history || []).map(normDay).filter(Boolean);
     const P = hist.length >= 2 ? hist[hist.length - 2] : null;
+    lastGates = judgeGates(T, P);
 
     const reasons = [];
     const warnings = [];
@@ -216,6 +270,14 @@
   /* ---------------- 打包输出 ---------------- */
   function pack(code, T, P, d, reasons, warnings, checklist, hist) {
     const m = PHASES[code];
+    /* 择时空仓信号命中：阶段标签照给，仓位一律 0（教材：这两种情形「不操作最好」「不是操作标的」） */
+    const gates = lastGates || [];
+    const hitGates = gates.filter(g => g.hit);
+    if (hitGates.length) {
+      hitGates.forEach(g => reasons.unshift(`${g.name}：${g.detail}`));
+      reasons.push('庄主《超短择时》：' + hitGates.map(g => g.name).join(' + ') + ' 命中 → 当日空仓，不做任何接力');
+      warnings.push('这两种情形是「择时空仓」，不是「阶段仓位」：阶段再好看也不出手。');
+    }
     const NEXT = {
       start: '升级条件：空间龙头晋级、连板增多、无天地板 → 进入发酵期，上仓位',
       ferment: '升级条件：连板 15+、龙头筑顶、补涨龙成梯队 → 转入高潮期，后半段减仓',
@@ -236,8 +298,11 @@
     return {
       school: 'zhuangzhu',
       phase: code, name: m.name, emoji: m.emoji, season: m.season,
-      position: m.position, positionPct: m.positionPct,
-      action: m.action, desc: m.desc, color: m.color,
+      position: hitGates.length ? ('0 成（择时空仓：' + hitGates.map(g => g.name).join(' + ') + '）') : m.position,
+      positionPct: hitGates.length ? 0 : m.positionPct,
+      gated: hitGates.length > 0,
+      gates,
+      action: m.action, desc: m.desc, color: hitGates.length ? 'cash' : m.color,
       reasons, warnings, checklist,
       metrics: Object.assign({}, T, {
         prev: P, dLimitUp: d.dZt, dLimitUpPct: d.dZtPct,
@@ -251,6 +316,7 @@
   }
 
   let lastGap = null;
+  let lastGates = [];
 
   /* 各阶段的仓位上限（庄主《龙头战法之短线情绪周期》+《建立属于你的交易系统》单票 3 成）：
      退潮/冰点/阶段不明 = 0（本人不出手）；启动 3 成试盘；发酵 7 成（关键上仓段）；高潮 4 成（风险出现，不加仓）。
@@ -264,7 +330,7 @@
     return positionCap(phase) > 0;
   }
 
-  const api = { VERSION, PHASES, CAP, positionCap, allowNew, judgeZZCycle, normDay };
+  const api = { VERSION, PHASES, CAP, positionCap, allowNew, judgeZZCycle, judgeGates, normDay };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof self !== 'undefined') self.ZZ_CYCLE = api;
   return api;

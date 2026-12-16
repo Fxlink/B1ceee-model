@@ -31,7 +31,7 @@
 (function (global) {
   'use strict';
 
-  const CYCLE_VERSION = '1.1.1';
+  const CYCLE_VERSION = '1.1.3';
 
   /* judgeCycle 计算出的缺口信息，交给 pack 带进结果（pack 在闭包外层，读不到局部变量） */
   let lastGap = null;
@@ -138,6 +138,11 @@
       nextPromote: d.nextPromote != null ? n(d.nextPromote) : null, // 昨涨停票次日晋级率 %（T+1 回填）
       leaderAlive: d.leaderAlive == null ? null : !!d.leaderAlive, // 昨领涨今是否仍在涨停/未跌停
       leaderOverlap: d.leaderOverlap != null ? n(d.leaderOverlap) : null, // 昨今领涨代码重合数
+      // v2.3.62 补透传：v2.3.60 把 leaderPct 写进判定（aKillHard ≤ −7%），但 normDay 没带进来，
+      // 导致「领涨直接 A 杀（硬）」分支永远不成立，文案一直落到「温和版」。
+      leaderPct: d.leaderPct != null ? n(d.leaderPct) : null,   // 昨领涨今日涨跌幅 %
+      leaderCodePrev: d.leaderCodePrev || null,
+      leaders: Array.isArray(d.leaders) ? d.leaders : null,   // 涨停池前 8 名（含 lbc）——10 板三条件「护法协同」原料
       marketAmount: d.marketAmount != null ? n(d.marketAmount) : null // 两市成交额（元）
     };
   }
@@ -215,19 +220,21 @@
 
     /* ===== 3) 切割期：上一轮的高度断了 =====
        教材：切割条件只有两种——① 上一轮领涨直接 A 杀；② 每天换一个空间板、无人能持续。
-       两者在数据上的共同表现都是「最高板掉档」：昨日 5 板今天死了，换了个 4 板的上来。
-       切割的过程需要 2–3 天确认，期间不出手。 */
+       两者的共同前提是「**高度断了**」：空间板还在创新高就不是切割，是新周期在长。
+       v2.3.60 修正：旧版只要领涨断板就判切割（哪怕今天有更高的板顶上），
+       把「换人继续涨」也算成切割，导致全年一半以上天数被判切割、女王几乎不给出手机
+       会。现在要求 maxBoards 真掉档，A 杀另看昨日领涨今日跌幅（leaderPct ≤ −7%）。 */
     const heightBroken = P && T.maxBoards < P.maxBoards;
     const fading = P && T.limitUp < P.limitUp;
-    // ① 领涨直接 A 杀：昨领涨今天已不在涨停池（或进了跌停池）。
+    // ① 领涨直接 A 杀：昨领涨今天不在涨停池（或进了跌停池），且当日跌幅够狠。
     //    数据缺失（leaderAlive=null）时不臆断 A 杀，交给后续规则。
     const aKill = T.leaderAlive === false;
+    const aKillHard = aKill && T.leaderPct != null && T.leaderPct <= -7;
     // ② 换空间板：高度掉档 + 跟风收缩。
     const spaceSwap = heightBroken && fading;
-    if (aKill || spaceSwap) {
-      if (aKill) {
-        reasons.push('上一轮领涨今天已掉队（无法新高/触及跌停）→ 教材路径①：领涨直接 A 杀');
-      }
+    if (heightBroken && (aKill || spaceSwap)) {
+      if (aKillHard) reasons.push(`上一轮领涨今天已掉队，当日 ${T.leaderPct.toFixed(1)}% → 教材路径①：领涨直接 A 杀`);
+      else if (aKill) reasons.push('上一轮领涨今天已断板，且高度掉档 → 教材路径①：领涨直接 A 杀（温和版，跌幅未到 −7%）');
       if (spaceSwap) {
         reasons.push(`最高板 ${P.maxBoards} → ${T.maxBoards}，上一轮的高度断了；涨停 ${P.limitUp} → ${T.limitUp} 家，跟风同步收缩`);
         if (T.maxBoards >= 2) {
@@ -270,7 +277,10 @@
     }
 
     /* ===== 6) 运化攻击（孕育期） ===== */
-    const rebounding = (dZtPct != null && dZtPct >= 30) || (prevIce >= 3 && T.limitUp >= 80);
+    // 教材：孕育＝「新标的有、阵型没成型」，判据是**高度在长**（新空间板打出来了）
+    // 或赚钱效应快速修复（涨停 +30% / 冰点后第一根长阳），二者有其一即可 3 成试错。
+    const heightRising = !!(P && T.maxBoards > P.maxBoards) && (dZt == null || dZt >= 0);
+    const rebounding = (dZtPct != null && dZtPct >= 30) || (prevIce >= 3 && T.limitUp >= 80) || heightRising;
     const newLeader = T.maxBoards >= 3;
     if (rebounding && newLeader) {
       const missing = [];
@@ -295,6 +305,68 @@
     reasons.push('退潮/切割/余温/运化/确认的教材信号都未明确命中 → 按「阶段不明」处理，仓位给 0，等信号清晰');
     warnings.push('看不懂的阶段不做，本身就是一种能力。');
     return pack('unknown', T, P, { dZt, dZtPct, dMax, dMulti, dRate }, reasons, warnings, checklist, hist);
+  }
+
+  /* ---------------- 空间板 10 板三条件体检（周期女王《用状态交易实战篇》五） ----------------
+   * 教材原文：空间板走到 10 板以上需要同时满足三条——
+   *   ① 确认攻击状态后，整个攻击周期一直在分歧中前行（没有经历阳极高潮，做多情绪没极致释放）；
+   *   ② 有一个护法协同攻击（护法身位比空间板低一个身位＝次空间；护法大多符合前交易日领涨最早涨停时间标准）；
+   *   ③ 升维空间（千锤百炼打不死，日日新高可持续）。
+   * 口径（只用实际数据，判不了就 null，不臆想）：
+   *   ① 本系统没有「阳极高潮 / 分歧转一致过程」的量化字段 → ok=null，写明需人工确认；
+   *   ② 涨停池前 8 名（leaders）里找身位 = 最高板 − 1 的票；
+   *      前 8 名全是最高板时次空间可能被挤出名单 → ok=null（不猜）；
+   *   ③ 高度口径：最高板 vs 近 20 个交易日（不含今日）的最高板，严格大于 = 升维在走；
+   *      教材原意是龙头个股「日日新高」，日线级只拿得到连板高度 → 文案写明是「高度口径」。
+   */
+  function tenBoardCheck(T, hist) {
+    if (!T) return null;
+    const top = n(T.maxBoards);
+    if (top <= 0) return null;
+    const conds = [];
+    conds.push({
+      key: 'noClimax', ok: null,
+      text: '① 确认攻击后无阳极高潮：本系统无「阳极高潮」量化字段，需人工确认（教材：整个攻击周期一直在分歧中前行、做多情绪没极致释放）'
+    });
+    const leaders = Array.isArray(T.leaders) ? T.leaders : null;
+    if (!leaders || !leaders.length) {
+      conds.push({ key: 'guard', ok: null, text: '② 护法协同（次空间）：涨停池名单缺数据，不判' });
+    } else {
+      const sec = leaders.filter(x => x && n(x.lbc, -1) === top - 1);
+      const allTop = leaders.length >= 8 && leaders.every(x => x && n(x.lbc) >= top);
+      if (sec.length) {
+        const nm = sec.slice(0, 3).map(x => (x.name || x.code) + ' ' + n(x.lbc) + '板').join('、');
+        const isPrev = T.leaderCodePrev && sec.some(x => String(x.code) === String(T.leaderCodePrev));
+        conds.push({
+          key: 'guard', ok: true,
+          text: '② 护法协同：有 —— ' + nm + '（次空间，比空间板 ' + top + ' 板低一个身位）'
+            + (isPrev ? '，且正是前交易日领涨（教材：护法大多符合前交易日领涨最早涨停时间标准）' : '')
+        });
+      } else if (allTop) {
+        conds.push({ key: 'guard', ok: null, text: '② 护法协同（次空间）：前 8 名全是 ' + top + ' 板，次空间可能被挤出名单，不判' });
+      } else {
+        conds.push({ key: 'guard', ok: false, text: '② 护法协同：无 —— 涨停池前 8 名里没有 ' + (top - 1) + ' 板（次空间）的票' });
+      }
+    }
+    const prev20 = (hist || []).filter(h => h && h.date !== T.date).slice(-20);
+    const prevMax = prev20.length ? Math.max.apply(null, prev20.map(h => n(h.maxBoards))) : null;
+    if (prevMax == null) {
+      conds.push({ key: 'upgrade', ok: null, text: '③ 升维空间（高度口径）：历史序列不足，不判' });
+    } else if (top > prevMax) {
+      conds.push({ key: 'upgrade', ok: true, text: '③ 升维空间（高度口径）：最高 ' + top + ' 板，创近 ' + prev20.length + ' 日新高（前高 ' + prevMax + ' 板）' });
+    } else {
+      conds.push({ key: 'upgrade', ok: false, text: '③ 升维空间（高度口径）：最高 ' + top + ' 板，未超过近 ' + prev20.length + ' 日前高 ' + prevMax + ' 板' });
+    }
+    const yes = conds.filter(c => c.ok === true).length;
+    const no = conds.filter(c => c.ok === false).length;
+    const unk = conds.filter(c => c.ok === null).length;
+    return {
+      height: top,
+      to10: Math.max(0, 10 - top),
+      conds: conds,
+      met: yes, unmet: no, unknown: unk,
+      meetsAll: no > 0 ? false : (unk === 0 ? true : null)
+    };
   }
 
   /* ---------------- 打包输出 ---------------- */
@@ -336,6 +408,7 @@
       }),
       iceStreak: T.iceStreak || 0,
       history: hist.slice(-12),
+      tenBoard: tenBoardCheck(T, hist),
       dataGap: lastGap,
       nextUpgrade: NEXT[code], nextDowngrade: BACK[code],
       citation: '《周期女王（完）》万法归一 · 余温与孕化 / 用势交易 / 用状态交易 / 翻倍个股表现形式 / 应对思维 / 完结篇 / 道法术器 / 缘起心法 / 女王复盘日常；周期自然之力 · 仓随势动 / 实战应对 / 九死一生 / 以一多元（转写稿见 data/教材提取/视频转写/）'
@@ -378,7 +451,7 @@
     };
   }
 
-  const api = { CYCLE_VERSION, PHASES, judgeCycle, leaderHealth, normDay };
+  const api = { CYCLE_VERSION, PHASES, judgeCycle, leaderHealth, normDay, tenBoardCheck };
   global.CYCLE = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
