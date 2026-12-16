@@ -2847,7 +2847,7 @@ function watchRow(a) {
   const pqTag = pq ? `<span class="wl-pq pq-${pq.verdict}">${pq.verdict === 'ok' ? '✅ 四条已核对' : pq.verdict === 'no' ? '⛔ 前提不满足' : '⏳ ' + pq.items.filter(i => i.state === 'unknown').length + ' 条待盘中确认'}</span>` : '';
   const rankBadges = rankLxsBadges(a);
   return `<div class="wl-row" data-code="${a.code}">
-    <div class="wl-id"><b>${a.name}</b><small>${a.code} · ${a.sector || '—'}</small>${rankBadges}</div>
+    <div class="wl-id"><b>${a.name}</b><small>${a.code} · ${a.sector || '—'}${(a.concept || []).length ? '　' + a.concept.slice(0, 3).map(c => '#' + esc(c)).join(' ') : ''}</small>${rankBadges}</div>
     <div class="wl-diag t-${d.tone}"><span class="wl-can ${canCls}">${esc(badgeText)}</span>${esc(d.text)}${d.basis ? `<details class="wl-src"><summary>教材原文依据 · ${esc(d.basis.source)}</summary><div>${esc(d.basis.quote)}<br><small>出处：${esc(d.basis.file)}</small>${d.basis.limit ? `<br><small>边界：${esc(d.basis.limit)}</small>` : ''}</div></details>` : ''}${pqTag}</div>
     <div class="wl-sc">
       <span class="wl-bar"><i class="b-${band.key}" style="width:${Math.max(4, Math.min(100, a.score))}%"></i></span>
@@ -3147,6 +3147,7 @@ async function fillWatchlistData() {
       const q = s.quote || {};
       state.snapshot.stocks.push({
         code: s.code, name: s.name, setcode: s.setcode, sector: s.sector || '未分类',
+        concept: s.concept || [],
         quote: {
           price: q.price, changePct: q.changePct, preClose: q.preClose, open: q.open,
           high: q.high, low: q.low, volume: q.volume, amount: q.amount,

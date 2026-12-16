@@ -108,6 +108,7 @@ function analyzeStock(stock, marketCtx) {
 
   return {
     code: stock.code, name: stock.name, sector: stock.sector || '—',
+    concept: stock.concept || [],
     price, changePct: num(q.changePct),
     dimensions: { trend: trendScore, tech: techScore, fund: fundScore, fundamental: fundamentalScore, style: styleScore, risk },
     score: clamp(total, 0, 100),

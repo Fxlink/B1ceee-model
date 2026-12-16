@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "2.3.70",
-  "package": "xiaobing-v2.3.70.zip",
-  "package_sha256": "2442deb31bfbc7f7707ac20d86f0971762e9c6631776458c7daf52e16788ca53",
-  "published_at": "2026-12-16T19:38:02",
-  "note": "概念标签上屏今日推荐；情绪面板补涨跌家数与跌停，缺失留 — 不填 0；窄屏页签标签换行打磨；十日追龙空态说明；一字买不到标签测试对齐"
+  "version": "2.3.71",
+  "package": "xiaobing-v2.3.71.zip",
+  "package_sha256": "3edf88c528fb21028259e273065f5daf56cd477ea624764f34e1e193ca7aaa4a",
+  "published_at": "2026-12-16T20:12:47",
+  "note": "日K兜底新浪源；十日榜补行业/概念标签并随分析对象透传"
 }

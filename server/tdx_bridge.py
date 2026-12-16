@@ -313,7 +313,9 @@ def fetch_quotes_resilient(codes):
 
 def fetch_kline(code, setcode=None, n=120):
     """前复权日K。主域名 web.ifzq 在批量请求下会 501/断连，优先 ifzq.gtimg.cn
-    （2026-12-01 实测：web.ifzq 全空，ifzq 正常 —— 快照日更因此一直没生效）。"""
+    （2026-12-01 实测：web.ifzq 全空，ifzq 正常 —— 快照日更因此一直没生效）。
+    2026-12-16 实测：腾讯两路均 501、东财 push2his 断连，仅新浪日K可用；
+    故新浪作为兜底源返回。新浪为不复权、无成交额字段，amount 一律留 None，不估算、不填 0。"""
     sym = tencent_symbol(code, setcode)
     for host in ('ifzq.gtimg.cn', 'web.ifzq.gtimg.cn'):
         url = f'https://{host}/appstock/app/fqkline/get?param={sym},day,,,{n},qfq'
@@ -335,7 +337,24 @@ def fetch_kline(code, setcode=None, n=120):
             return out
         except Exception:
             continue
-    return []
+    # 兜底：新浪日K（不复权；无成交额，amount=None）
+    try:
+        sina_sym = ('sh' if sym.startswith('sh') else 'sz') + sym[2:]
+        surl = ('https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData'
+                '?symbol=%s&scale=240&ma=no&datalen=%d' % (sina_sym, n))
+        req = Request(surl, headers={'User-Agent': 'Mozilla/5.0'})
+        rows = json.loads(urlopen(req, timeout=10).read().decode('utf-8')) or []
+        out = []
+        for r in rows:
+            if not r.get('day'): continue
+            out.append({
+                'date': r['day'], 'open': float(r['open']), 'close': float(r['close']),
+                'high': float(r['high']), 'low': float(r['low']), 'volume': float(r['volume']),
+                'amount': None
+            })
+        return out
+    except Exception:
+        return []
 
 
 # ---------- 昨日成交额补齐（2026-12-03） ----------
@@ -3317,11 +3336,13 @@ def fetch_watchdata(codes):
     out = []
     for c in codes:
         q = quotes.get(c) or {}
+        l2, concepts = _boards_of(c)
         out.append({
             'code': c,
             'name': q.get('name') or c,
             'setcode': '1' if c.startswith('6') else '0',
-            'sector': '未分类',
+            'sector': l2 or '未分类',
+            'concept': concepts,
             'quote': q,
             'kline': klines.get(c) or [],
         })
