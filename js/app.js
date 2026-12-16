@@ -1158,6 +1158,22 @@ function stratMarketState(res) {
       tiers: tiers, full: tiers.low && tiers.mid && tiers.high
     };
   }).sort((a, b) => b.topN - a.topN || b.poolN - a.poolN);
+  // 概念标签聚合（与行业板块同口径，取全池概念出现次数；一只票可挂多个概念）
+  const cBy = {};
+  all.forEach(x => {
+    (x.concept || []).forEach(c => {
+      (cBy[c] = cBy[c] || { poolN: 0, topN: 0 }).poolN++;
+    });
+  });
+  top20.forEach(x => {
+    (x.concept || []).forEach(c => {
+      if (cBy[c]) cBy[c].topN++;
+    });
+  });
+  const conceptRows = Object.keys(cBy).map(c => ({
+    concept: c, poolN: cBy[c].poolN, topN: cBy[c].topN,
+  })).sort((a, b) => b.poolN - a.poolN || b.topN - a.topN).slice(0, 6);
+
   const ok = rows.filter(r => r.topN >= 5 && r.full && r.sector !== '其他' && r.sector !== '未归类')[0] || null;
   const weak = rows.filter(r => r.topN >= 5 && r.sector !== '其他' && r.sector !== '未归类')[0] || null;
   const max = all.length ? Math.max.apply(null, all.map(lbcOf)) : 0;
@@ -1166,7 +1182,7 @@ function stratMarketState(res) {
   const ladder = [];
   for (let b = 1; b <= max; b++) ladder.push({ b: b, n: all.filter(x => lbcOf(x) === b).length });
   const tiersLabel = r => ((r.tiers.high ? '高' : '') + (r.tiers.mid ? '中' : '') + (r.tiers.low ? '低' : '')) || '断档';
-  return { all: all, top20: top20, rows: rows.slice(0, 6), mainline: ok, weak: weak, max: max, gap: gap, ladder: ladder, tiersLabel: tiersLabel };
+  return { all: all, top20: top20, rows: rows.slice(0, 6), conceptRows: conceptRows, mainline: ok, weak: weak, max: max, gap: gap, ladder: ladder, tiersLabel: tiersLabel };
 }
 
 /**
@@ -1255,6 +1271,8 @@ function renderStrategyTabs() {
       <div class="sm-item"><span>最高板</span><b>${mk.max} 板</b></div>
       <div class="sm-item"><span>梯队空档</span><b>${mk.max < 2 ? '—' : (mk.gap === 0 ? '无空档' : '空 ' + mk.gap + ' 档')}</b></div>
       <div class="sm-item"><span>连板数</span><b>${stratInt(senti.multiBoards, ' 只')}</b></div>
+      <div class="sm-item"><span>跌停</span><b>${stratInt(senti.limitDown, ' 只')}</b></div>
+      <div class="sm-item"><span>上涨/下跌</span><b>${(stratNum(senti.advCount) == null || stratNum(senti.decCount) == null) ? '—' : stratInt(senti.advCount, ' ↑') + ' / ' + stratInt(senti.decCount, ' ↓')}</b></div>
       <div class="sm-item"><span>周期</span><b>${cycleTxt}</b></div>
       <div class="sm-item"><span>上证</span><b>${meta.index && stratNum(meta.index.changePct) != null ? stratPct(meta.index.changePct) : '—'}</b></div>
     </div>`;
@@ -1285,6 +1303,7 @@ function renderStrategyTabs() {
             : `<span class="ss-none">无板块在前20 占到 5 只 → 今日无主线</span>`))}
       ${off ? `<div class="ss-rank">同花顺板块热度（涨停/连板）：${(off.heat || []).slice(0, 5).map(b => esc(b.name) + ' ' + b.lu + '/' + b.ccb).join(' · ') || '—'}</div>` : ''}
       ${off ? '' : `<div class="ss-rank">板块热度（前 20 / 全池）：${selfHeat || '—'}</div>`}
+      ${mk.conceptRows.length ? `<div class="ss-rank">概念热度（全池）：${mk.conceptRows.map(c => esc(c.concept) + ' ' + c.poolN).join(' · ')}</div>` : ''}
     </div>
     <div class="strat-ladder">
       <span class="sl-label">连板梯队（全市场昨日）</span>
@@ -1359,6 +1378,7 @@ function renderStrategyTabs() {
         <div class="strat-name">${esc(main.name)} <em>${esc(main.code)}</em>
           ${raw && raw.grade ? `<span class="strat-grade g-${esc(raw.grade)}">${esc(raw.grade)}</span>` : ''}
           ${sector ? `<span class="strat-sector-tag">${esc(sector)}${inMain ? ' · 主线' : ''}</span>` : ''}
+          ${(raw && raw.concept && raw.concept.length) ? `<span class="strat-concept">${raw.concept.slice(0, 3).map(c => '#' + esc(c)).join(' ')}</span>` : ''}
           ${raw && stratNum(raw.score) != null ? `<span class="strat-score">评分 ${stratNum(raw.score)}</span>` : ''}
         </div>
         <div class="strat-metrics">
@@ -2890,7 +2910,12 @@ function renderWatchGroups() {
   if (!el) return;
   const list = getFilteredStocks();
   if (!list.length) {
-    el.innerHTML = `<div class="wl-empty">这一页没有标的可显示。<br><small>点右上「+ 添加自选股」加标的；如果你刚才设了风险等级或信号筛选，先把上面两个下拉框改成「全部」。</small></div>`;
+    const total = (state.watchlist || []).length;
+    const analyzed = (state.watchlist || []).filter(c => state.analyses.some(a => a.code === c)).length;
+    const msg = (total > analyzed)
+      ? `榜单 ${total} 只的行情分析还没补齐（已出分析 ${analyzed} 只）；点上方「补齐未显示的自选股行情」，或稍后刷新十日榜。`
+      : '这一页没有标的可显示。<br><small>点右上「+ 添加自选股」加标的；如果你刚才设了风险等级或信号筛选，先把上面两个下拉框改成「全部」。</small>';
+    el.innerHTML = `<div class="wl-empty">${msg}</div>`;
     return;
   }
   const buckets = { focus: [], mid: [], weak: [] };
@@ -3507,12 +3532,18 @@ function renderDragonSentiment(r) {
       <div class="dsi-note">${note}</div>
     </div>`;
   const br = m.brokenRate;
+  const fmtN = v => (v == null || isNaN(v)) ? '—' : v;
+  const ztTone = m.limitUp == null ? '' : (m.limitUp >= 80 ? 'good' : m.limitUp >= 50 ? '' : 'warn');
+  const dtTone = m.limitDown == null ? '' : (m.limitDown <= 5 ? 'good' : m.limitDown < 15 ? 'warn' : 'danger');
+  const mbTone = m.maxBoards == null ? '' : (m.maxBoards >= 4 ? 'good' : m.maxBoards >= 3 ? '' : 'warn');
+  const mbNote = m.maxBoards == null ? '无数据' : (m.maxBoards >= 4 ? '有高度有标杆' : m.maxBoards >= 3 ? '高度一般' : '缺乏标杆');
+  const multiTone = m.multiBoards == null ? '' : (m.multiBoards >= 8 ? 'good' : 'warn');
   host.innerHTML = `<div class="dragon-senti">
-    ${cell('涨停家数', m.limitUp, m.limitUp >= 80 ? '赚钱效应扩散' : m.limitUp >= 50 ? '中等' : '偏弱', m.limitUp >= 80 ? 'good' : m.limitUp >= 50 ? '' : 'warn')}
+    ${cell('涨停家数', fmtN(m.limitUp), m.limitUp == null ? '无数据' : (m.limitUp >= 80 ? '赚钱效应扩散' : m.limitUp >= 50 ? '中等' : '偏弱'), ztTone)}
     ${cell('炸板率', br != null ? br.toFixed(1) + '%' : '—', br == null ? '无数据' : br <= 20 ? '封板质量好' : br <= 28 ? '分歧加大' : '打板易被埋', br != null && br <= 20 ? 'good' : br != null && br <= 28 ? 'warn' : 'danger')}
-    ${cell('跌停家数', m.limitDown, m.limitDown <= 5 ? '亏钱效应轻微' : m.limitDown < 15 ? '亏钱效应抬头' : '亏钱效应扩散', m.limitDown <= 5 ? 'good' : m.limitDown < 15 ? 'warn' : 'danger')}
-    ${cell('最高连板', m.maxBoards + ' 板', m.maxBoards >= 4 ? '有高度有标杆' : m.maxBoards >= 3 ? '高度一般' : '缺乏标杆', m.maxBoards >= 4 ? 'good' : 'warn')}
-    ${cell('连板家数', m.multiBoards, m.multiBoards >= 8 ? '梯队完整' : '梯队偏薄', m.multiBoards >= 8 ? 'good' : 'warn')}
+    ${cell('跌停家数', fmtN(m.limitDown), m.limitDown == null ? '无数据' : (m.limitDown <= 5 ? '亏钱效应轻微' : m.limitDown < 15 ? '亏钱效应抬头' : '亏钱效应扩散'), dtTone)}
+    ${cell('最高连板', m.maxBoards == null ? '—' : m.maxBoards + ' 板', mbNote, mbTone)}
+    ${cell('连板家数', fmtN(m.multiBoards), m.multiBoards == null ? '无数据' : (m.multiBoards >= 8 ? '梯队完整' : '梯队偏薄'), multiTone)}
     ${cell('指数均值', m.avgIndex != null ? (m.avgIndex >= 0 ? '+' : '') + m.avgIndex.toFixed(2) + '%' : '—', m.avgIndex != null && m.avgIndex > 0 ? '大盘配合' : '大盘拖累', m.avgIndex != null && m.avgIndex > 0 ? 'good' : 'warn')}
   </div>`;
 }
@@ -4783,6 +4814,8 @@ function renderAuction() {
         <span><i>炸板率</i><b>${s.brokenRate != null ? s.brokenRate + '%' : '—'}</b></span>
         <span><i>最高连板</i><b>${s.maxBoards != null ? s.maxBoards + ' 板' : '—'}</b></span>
         <span><i>连板家数</i><b>${s.multiBoards != null ? s.multiBoards : '—'}</b></span>
+        <span><i>跌停</i><b>${s.limitDown != null ? s.limitDown : '—'}</b></span>
+        <span><i>上涨/下跌</i><b>${(s.advCount == null || s.decCount == null) ? '—' : s.advCount + ' ↑ / ' + s.decCount + ' ↓'}</b></span>
         <span><i>竞价高开占比</i><b>${m.breadth != null ? m.breadth + '%' : '—'}</b></span>
         <span><i>S 级可挂单</i><b>${v.sCount != null ? v.sCount : '—'} / ${v.execCount != null ? v.execCount : '—'}</b></span>
         <span><i>A 级只观察</i><b>${v.watchCount != null ? v.watchCount : '—'}</b></span>

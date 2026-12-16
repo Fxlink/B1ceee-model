@@ -1157,6 +1157,20 @@ def _boards_of(code):
     return l2, concepts
 
 
+def _hist_record(date):
+    """按日期取落盘情绪记录（含涨跌家数）；缺文件/缺记录返回 None，不反推。"""
+    if not date or not os.path.exists(SENTI_HIST):
+        return None
+    try:
+        data = json.load(open(SENTI_HIST, encoding='utf-8')) or {}
+        for h in (data.get('history') or []):
+            if h.get('date') == date:
+                return h
+    except Exception:
+        return None
+    return None
+
+
 def _attach_sector_concept(rec):
     """把行业二级分布、概念标签挂到当日情绪记录。sector-map 缺失则不写（留空，不填 0/不反推）。"""
     if not rec or not _sector_map():
@@ -2949,6 +2963,9 @@ def _build_auction_raw(extra_codes=None):
         if lbc_val in (None, '') and str(y.get('ystatus') or '') == 'limit_up':
             lbc_val = 1
 
+        # 概念标签（sector-map 映射；映射缺失则空数组，留空不臆造）
+        _, concepts = _boards_of(code)
+
         qtime = str(q.get('time') or '')
         stale = bool(mode == 'live' and qtime and qtime[:8] and qtime[:8] != auc_date)
 
@@ -3001,6 +3018,7 @@ def _build_auction_raw(extra_codes=None):
             'firstTime': y.get('firstTime'),
             'sector': y.get('sector'),
             'sectorCount': sector_count.get((y.get('sector') or '').strip(), 0),
+            'concept': concepts,
             'quoteTime': qtime, 'stale': stale,
             'auctionValid': bool(auction_valid),
         })
@@ -3024,6 +3042,8 @@ def _build_auction_raw(extra_codes=None):
     except Exception as e:
         warnings.append('指数获取失败：%s' % e)
 
+    # 涨跌家数只在落盘历史记录里（离线回填）；竞价槽位现算拿不到，缺则留 None，前端标「—」不填 0。
+    _hist = _hist_record(base)
     return {
         'phase': phase, 'phaseDesc': phase_desc,
         'mode': mode,
@@ -3042,6 +3062,8 @@ def _build_auction_raw(extra_codes=None):
                                 max(1, (zt.get('total') or len(zt_items)) + (zb.get('total') or len(zb_items))) * 100, 1),
             'maxBoards': max(lbcs) if lbcs else 0,
             'multiBoards': len([x for x in lbcs if x >= 2]),
+            'advCount': (_hist.get('advCount') if _hist else None),
+            'decCount': (_hist.get('decCount') if _hist else None),
         },
         'breadth': breadth,
         'sectorRank': sorted([{'name': k, 'count': v} for k, v in sector_count.items()],
@@ -3106,6 +3128,17 @@ def _build_auction_frozen(extra_codes=None):
         frozen['tradeDay'] = bool(is_trade_day())
         frozen['auctionDayType'] = ('trading' if frozen['tradeDay'] else
                                     ('weekend' if time.localtime().tm_wday >= 5 else 'holiday'))
+        # 旧冻结快照可能缺概念标签 / 涨跌家数：服务时按 sector-map 与基准日历史记录补齐，
+        # 映射或记录缺失则留 None，前端标「—」，不填 0、不反推。
+        for _it in frozen['items']:
+            if 'concept' not in _it:
+                _, _c = _boards_of(_it.get('code'))
+                _it['concept'] = _c
+        _fh = _hist_record(base)
+        _fs = frozen.setdefault('sentiment', {})
+        if _fh:
+            _fs.setdefault('advCount', _fh.get('advCount'))
+            _fs.setdefault('decCount', _fh.get('decCount'))
         ws = list(frozen.get('warnings') or [])
         msg = '名单已锁定：沿用 %s 的竞价快照（当日固定版），盘中不再重算；现价请看实时报价' % frozen['frozenAt']
         if msg not in ws:

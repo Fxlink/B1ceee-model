@@ -1,8 +1,8 @@
 {
   "product": "小冰模型",
-  "version": "2.3.69",
-  "package": "xiaobing-v2.3.69.zip",
-  "package_sha256": "a9cfb25935f9ff16b473dc7b90acf89954f7d777528d080367869bd93d6d8be9",
-  "published_at": "2026-12-16T17:07:06",
-  "note": "修复 auction.js 顶层 const TB 全局词法绑定遮蔽尾盘模块 window.TB，消除 TB.phase is not a function"
+  "version": "2.3.70",
+  "package": "xiaobing-v2.3.70.zip",
+  "package_sha256": "2442deb31bfbc7f7707ac20d86f0971762e9c6631776458c7daf52e16788ca53",
+  "published_at": "2026-12-16T19:38:02",
+  "note": "概念标签上屏今日推荐；情绪面板补涨跌家数与跌停，缺失留 — 不填 0；窄屏页签标签换行打磨；十日追龙空态说明；一字买不到标签测试对齐"
 }

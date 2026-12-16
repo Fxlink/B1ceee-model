@@ -75,6 +75,16 @@ const weakItem = pick({ code: '000002', sector: '杂毛板块', sectorCount: 1 }
 const weakScored = sandbox.AUCTION.build({ items: [weakItem], sectorRank: [] }, {}).all[0];
 ok(weakScored.risks.some(r => /跟风/.test(r)), 'sectorCount<=1 → 杂毛风险提示', weakScored.risks);
 
+const conceptItem = pick({ code: '000003', concept: ['机器人', '减速器', '人工智能'] });
+const conceptScored = sandbox.AUCTION.build({ items: [conceptItem] }, {}).all[0];
+ok(JSON.stringify(conceptScored.concept) === JSON.stringify(['机器人', '减速器', '人工智能']), '概念标签透传到打分结果', conceptScored.concept);
+const noiseItem = pick({ code: '000005', concept: ['融资融券', '机器人概念', '北京板块', '昨日连板_含一字'] });
+const noiseScored = sandbox.AUCTION.build({ items: [noiseItem] }, {}).all[0];
+ok(JSON.stringify(noiseScored.concept) === JSON.stringify(['机器人概念']), '资金/地域/行情噪声标签被剔除，只留题材概念', noiseScored.concept);
+const noConceptItem = pick({ code: '000004' });
+const noConceptScored = sandbox.AUCTION.build({ items: [noConceptItem] }, {}).all[0];
+ok(noConceptScored.concept === null, '无概念标签时留 null，不臆造空数组', noConceptScored.concept);
+
 console.log('\n[5] 超预期判断（庄主预期差）');
 // 昨日炸板今日高开 = 超预期
 const weakStrong = pick({ ystatus: 'broken', gap: 4, lbc: 1 });

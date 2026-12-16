@@ -81,12 +81,21 @@ const holdHtml = getEl('auctionHoldings').innerHTML;
 
 check('阶段条', alertHtml.length > 40 && /竞价|收盘|复盘/.test(alertHtml), alertHtml.replace(/<[^>]+>/g, '').slice(0, 40));
 check('总判断', verdictHtml.includes('情绪分') && verdictHtml.includes('炸板率'), verdictHtml.length);
+check('情绪指标含跌停与涨跌家数', verdictHtml.includes('跌停') && verdictHtml.includes('上涨/下跌'), verdictHtml.replace(/<[^>]+>/g, ' ').slice(0, 90));
+
+vm.runInContext(`
+state.auctionData.sentiment.advCount = null;
+state.auctionData.sentiment.decCount = null;
+renderAuction();
+`, sandbox);
+const nullHtml = getEl('auctionVerdict').innerHTML;
+check('涨跌家数缺失标 — 不填 0', /上涨\/下跌<\/i><b>—/.test(nullHtml), nullHtml.replace(/<[^>]+>/g, ' ').slice(0, 80));
 check('淘汰表', dropsHtml.includes('为什么不碰'), dropsHtml.length);
 check('持仓处置', holdHtml.includes('龙江交通') && holdHtml.includes('竞价'), holdHtml.length);
 check('三段式结论条', getEl('auctionTriage').innerHTML.includes('可挂单') &&
   getEl('auctionTriage').innerHTML.includes('只看不做'), getEl('auctionTriage').innerHTML.length);
 // v2.3.21 口径：一字/封板票不再压级，可按真实评级进候选区；
-// 但 buyable=false 的一字票必须挂「实盘不买」标签，实盘照拦。
+// 但 buyable=false 的一字票必须挂「9:25 买不到」标签，实盘照拦。
 const sCards = vm.runInContext(`(function(){
   return state.auctionResult.picks.filter(c => c.grade === 'S')
     .map(c => ({ name: c.name, buy: c.buyable, ow: c.oneWord }));
@@ -94,7 +103,7 @@ const sCards = vm.runInContext(`(function(){
 check('一字 S 级挂不可买标签 / 无 S 级时空仓',
   sCards.length === 0
     ? (picksHtml.includes('没有 S 级') || picksHtml.includes('空仓'))
-    : sCards.every(c => c.buy || !c.ow || picksHtml.includes('一字/封板·实盘不买')),
+    : sCards.every(c => c.buy || !c.ow || picksHtml.includes('9:25 买不到')),
   sCards.map(c => c.name + ':buy=' + c.buy + '/ow=' + c.ow).join(' | '));
 
 // 用真实样本里的一只改代码成主板，验证「S 级卡 + A 级观察行」两段都真的渲染出来
@@ -148,7 +157,7 @@ vm.runInContext(`
 `, sandbox);
 const owHtml = getEl('auctionOneWord').innerHTML;
 const dropsHtml3 = getEl('auctionDrops').innerHTML;
-check('一字独立展示位', owHtml.includes('一字测试股') && owHtml.includes('实盘不买'), owHtml.length);
+check('一字独立展示位', owHtml.includes('一字测试股') && owHtml.includes('9:25 买不到'), owHtml.length);
 check('一字不进淘汰表', !dropsHtml3.includes('一字测试股'), dropsHtml3.length);
 check('结论条带一字符', /一字/.test(getEl('auctionTriage').innerHTML), '');
 check('一字行有开板提示', /开板/.test(owHtml) && !/undefined|NaN/.test(owHtml), '');
