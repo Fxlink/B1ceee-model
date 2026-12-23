@@ -3197,10 +3197,14 @@ def archive_pool_snapshot(date=None):
             dt_rows = [pool_snapshot_row(x) for x in dt_rows]
         except Exception:
             dt_rows = []
+        # 复盘读的是 pool_archive，写不进去就等于「当日归档进不了复盘」。
+        # 这里失败要报出来（EOD 会重试），不能只 print 完事——12-22 之前就是这么静默断的。
         try:
-            _write_pool_archive(date, rows, zb_rows, dt_rows)
+            apath = _write_pool_archive(date, rows, zb_rows, dt_rows)
         except Exception as e:
-            print('复盘归档池写入失败：%s' % e)
+            return False, '复盘归档池写入失败（复盘 watch 会为空）：%s' % e
+        if not (os.path.exists(apath) and os.path.getsize(apath) > 100):
+            return False, '复盘归档池写入异常（%s 缺失或为空）' % os.path.basename(apath)
         # 字段缺失程度如实回传，健康芯片能看见「今天池不完整」，不再静默
         defects, n = _pool_rows_defects(rows)
         bad_keys = [k for k, v in defects.items() if v >= 0.5]
