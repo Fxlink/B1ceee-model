@@ -21,7 +21,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'server'))
 
 OUT_FILE = os.path.join(ROOT, 'data', 'sentiment-history.json')
-KEEP_DAYS = 40
+# v2.3.88：原来写 40，回补一天会把一年历史裁到只剩 40 条（2026-12-22 实测踩过，
+# 246 条被裁成 40 条，靠 .bak1222 才救回）。与 daily-recap 的 MAX_KEEP 对齐。
+KEEP_DAYS = 250
 
 
 def _load():
@@ -101,7 +103,9 @@ def main(dry=False):
         return 1
 
     hist.sort(key=lambda x: x['date'])
-    hist = hist[-KEEP_DAYS:]
+    # 上限保护：只有超出 KEEP_DAYS 才裁，避免「补一天、裁掉一年」
+    if len(hist) > KEEP_DAYS:
+        hist = hist[-KEEP_DAYS:]
     ice = _recount_ice(hist)
     shutil.copyfile(OUT_FILE, OUT_FILE + '.bak')
     doc['history'] = hist

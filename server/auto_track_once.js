@@ -22,6 +22,8 @@ const DIR = path.join(ROOT, 'data', 'live', 'auto-track');
 const LED = require(path.join(__dirname, 'live_ledger.js'));
 // v2.3.0 教材边界层：回封买点判定（纯函数，可单测）
 const POLICY = require(path.join(ROOT, 'js', 'policy230.js'));
+// 小冰取长补短：模式×周期 胜率/期望择优层（纯函数，可单测）
+const MODE_SELECT = require(path.join(ROOT, 'js', 'mode_select.js'));
 
 /** 教材统一时间闸门：10:30 后不再开新仓（庄主/龙行刺多篇一致） */
 const CUTOFF_HM = 1030;
@@ -1121,6 +1123,12 @@ async function main() {
         openBreak: !!c.openBreak, openBreakMode: plan.openBreakMode || null,
         whyBuy: whyText.why, whyEntry: whyText.whyEntry, whyNot: whyText.whyNot, whyBoard: whyText.whyBoard,
         status: 'planned', source: 'auto', buyMode: c.mode,
+        mode: MODE_SELECT.classifyMode(c),
+        phaseAtBuy: {
+          zhuangzhu: (zzRes && zzRes.phase) || null,
+          zqnvwang: (cycleRes && cycleRes.phase) || null,
+          lxs: (lxsRes && lxsRes.phase) || null
+        },
         lbc: c.lbc != null ? Number(c.lbc) : null,
         lbc3Pass: c.lbc != null ? Number(c.lbc) >= 3 : null,
         skipReason: null,
@@ -1153,6 +1161,8 @@ async function main() {
       if (!r.whyBuy) { r.whyBuy = whyText.why; r.whyEntry = whyText.whyEntry; r.whyNot = whyText.whyNot; r.whyBoard = whyText.whyBoard; }
       if (r.basePct == null) r.basePct = c.basePct || c.pct || 30;
       if (r.buyMode == null) r.buyMode = c.mode;
+      if (r.mode == null) r.mode = MODE_SELECT.classifyMode(c);
+      // 历史记录的买入阶段不回填（拿今天的阶段会误标）；缺失即 unknown，由统计层兜底
       // 并集标注补齐（同日重跑时不丢来源信息）
       if (!r.teach && c.teach) r.teach = c.teach;
       if (!r.fromTeach && c.fromTeach) r.fromTeach = c.fromTeach;
@@ -1476,12 +1486,35 @@ async function main() {
   store.updatedAt = new Date().toISOString();
   fs.writeFileSync(file, JSON.stringify(store, null, 1), 'utf8');
   LED.save(ROOT, led);
+  rebuildModeStats();
   // 回填午后观察样本次日表现（幂等；取不到次日价标 missing 下次重试，不编价）
   try {
     const nLate = await backfillLateSamples(date);
     if (nLate) console.log('  午后样本回填次日表现 ' + nLate + ' 笔');
   } catch (e) { console.error('午后样本回填失败：' + e.message); }
   console.log('auto-track ' + date + ' records=' + store.records.length + ' active=' + store.records.filter(r => r.status !== 'closed').length);
+}
+
+/** 重建「模式×周期」统计：扫描全部日账本，聚合已结算记录，落盘 mode-stats.json */
+function rebuildModeStats() {
+  try {
+    const files = fs.existsSync(DIR) ? fs.readdirSync(DIR).filter(f => /^\d{8}\.json$/.test(f)) : [];
+    const records = [];
+    files.forEach(f => {
+      try {
+        const doc = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'));
+        (doc.records || []).forEach(r => records.push(r));
+      } catch (e) { /* 单文件损坏不影响其余 */ }
+    });
+    const stats = MODE_SELECT.buildStats(records);
+    const out = path.join(ROOT, 'data', 'live', 'mode-stats.json');
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, JSON.stringify(stats, null, 1), 'utf8');
+    return stats;
+  } catch (e) {
+    console.error('模式统计重建失败：' + e.message);
+    return null;
+  }
 }
 
 /**
@@ -1528,6 +1561,7 @@ async function settleOnly() {
       ' 净' + (s.netPnl >= 0 ? '+' : '') + s.netPnl + ' · ' + s.reason);
   });
   LED.save(ROOT, led);
+  rebuildModeStats();
   const n = out.filter(x => x.closePrice).length;
   const left = Object.keys(led.accounts).reduce((s, k) => s + (led.accounts[k].positions || []).length, 0);
   const pending = out.filter(x => x.pendingClose).length;
@@ -1724,4 +1758,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { settleLedger, settleOnly, backfillOnly, ensureClosePrices, overduePairs, applyOpenAlerts, pushBuyable, pushLateObservation, planFor, pullbackOk, inPlanRange, buildXiaobingUnion, XB_UNION, TEACH_LABEL, normalizeAlerts, normalizeAlert, backfillLateSamples, klineNextRows };
+module.exports = { settleLedger, settleOnly, backfillOnly, ensureClosePrices, overduePairs, applyOpenAlerts, pushBuyable, pushLateObservation, planFor, pullbackOk, inPlanRange, buildXiaobingUnion, XB_UNION, TEACH_LABEL, normalizeAlerts, normalizeAlert, backfillLateSamples, klineNextRows, rebuildModeStats, MODE_SELECT };

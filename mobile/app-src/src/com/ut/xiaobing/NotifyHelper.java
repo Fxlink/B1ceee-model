@@ -12,7 +12,6 @@ import android.os.Build;
 final class NotifyHelper {
 
     static final String CH_TRADE = "xiaobing_trade";   // 成交通知：响铃、抬头
-    static final String CH_ALERT = "xiaobing_alert";   // 盘口提醒：一字/封板开板、回封
     static final String CH_WATCH = "xiaobing_watch";   // 前台服务常驻通知：静音
     static final int SERVICE_NID = 1001;
 
@@ -29,13 +28,6 @@ final class NotifyHelper {
         trade.enableVibration(true);
         trade.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         nm.createNotificationChannel(trade);
-
-        NotificationChannel alert = new NotificationChannel(
-                CH_ALERT, "开板 / 回封提醒", NotificationManager.IMPORTANCE_HIGH);
-        alert.setDescription("一字/封板盘中开板、回封，以及四人买点成立的「可买」参考各推一条");
-        alert.enableVibration(true);
-        alert.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-        nm.createNotificationChannel(alert);
 
         NotificationChannel watch = new NotificationChannel(
                 CH_WATCH, "盯盘服务", NotificationManager.IMPORTANCE_MIN);
@@ -104,40 +96,6 @@ final class NotifyHelper {
         if (nid == 0) nid = 1;
         nid = Math.abs(nid);
         if (nid == SERVICE_NID) nid = SERVICE_NID + 1;
-        nm.notify(nid, b.build());
-    }
-
-    /** 一条盘口提醒：一字/封板票开板、回封（不是成交） */
-    static void alert(Context ctx, String key, String title, String summary, String bigText) {
-        alertFor(ctx, key, null, title, summary, bigText);
-    }
-
-    /** 带账户标记的提醒：点它直接跳到对应人的页签 */
-    static void alertFor(Context ctx, String key, String account, String title, String summary, String bigText) {
-        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm == null) return;
-
-        int reqCode = (key == null ? 0 : Math.abs(key.hashCode()));
-        Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                ? new Notification.Builder(ctx, CH_ALERT)
-                : new Notification.Builder(ctx);
-        b.setSmallIcon(android.R.drawable.stat_notify_more)
-                .setContentTitle(title)
-                .setContentText(summary)
-                .setStyle(new Notification.BigTextStyle().bigText(bigText))
-                .setAutoCancel(true)
-                .setShowWhen(true)
-                .setPriority(Notification.PRIORITY_HIGH)
-                .setDefaults(Notification.DEFAULT_ALL)
-                .setContentIntent(openApp(ctx, account, reqCode));
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            b.setVisibility(Notification.VISIBILITY_PUBLIC);
-        }
-
-        int nid = (key == null ? 0 : key.hashCode());
-        if (nid == 0) nid = 2;
-        nid = Math.abs(nid);
-        if (nid == SERVICE_NID) nid = SERVICE_NID + 2;
         nm.notify(nid, b.build());
     }
 

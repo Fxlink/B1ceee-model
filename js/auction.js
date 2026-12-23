@@ -152,6 +152,21 @@ function cleanConcept(list) {
   return out.length ? out.slice(0, 6) : null;
 }
 function aClamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+/* ── 晋级率环境闸（C2 宽口径，回测 240 日 1211 笔）────────────────
+ * 回测分档（开盘卖主口径，成本 0.15%）：
+ *   晋级率 <10%  n=42  开 -4.11% / 收 -3.89%；10–20% n=516 开 -1.45% / 收 -0.96%；
+ *   20–30% n=524 开 -0.27% / 收 +0.08%；≥30% n=129 开 +1.77% / 收 +1.03%，胜率 53.5%。
+ * 单调梯度；≥30% 组 open t=3.93、close t=2.22 双显著。<10% 样本偏薄（n<100），
+ * 只作谨慎提示、不硬否决。晋级率来自前一交易日记录 T+1 回填的 nextPromote；缺则 unknown。
+ * 本闸只调热度/给标签，不改阶段闸门与空仓红线（否决层仍由周期机 + emptySignals 负责）。 */
+function promoEnv(promo) {
+  const p = aNum(promo, null);
+  if (p == null) return { key: 'unknown', label: '晋级率未知', heat: 0, note: null };
+  if (p >= 30) return { key: 'hot', label: '强势接力', heat: 8, note: '昨涨停票今日晋级率 ' + p.toFixed(1) + '%，接力环境强' };
+  if (p < 10) return { key: 'freeze', label: '冰点接力', heat: -8, note: '昨涨停票今日晋级率仅 ' + p.toFixed(1) + '%，晋级极弱，追高易被套' };
+  return { key: 'neutral', label: '中性接力', heat: 0, note: null };
+}
 /* ── 评级闸门（唯一真源，2026-12-07 用户口径）──────────────────────
  * 只有 S 级进推荐、可挂单、可建仓；A 级只进观察（不给挂单价、不给仓位）；
  * B/C/D 不进列表，只计数、折叠。
@@ -716,6 +731,7 @@ function scoreItem(it, ctx) {
     stop: plan.stopPrice,
     lu: aNum(it.limitUp, 0),
     preClose: aNum(it.preClose, 0),
+    aucVol: aNum(it.aucVol, null),
     aucAmt: aNum(it.aucAmt, null),
     amRatio: aNum(it.amRatio, null),
     aucTurn: aNum(it.aucTurn, null),
@@ -764,6 +780,7 @@ function judgeDay(data, scored, cycleRes, tbCtx) {
   const breadth = aNum(data.breadth, null);
   const notes = [];
   tbCtx = tbCtx || {};
+  const promo = promoEnv(aNum(s.nextPromote, null));
 
   // 优先用周期女王六阶段判定（如果传入了 cycleResult）
   if (cycleRes && cycleRes.phase) {
@@ -857,10 +874,11 @@ function judgeDay(data, scored, cycleRes, tbCtx) {
           + ' → ' + quadrant.act + '。教材原文：指数跌 + 题材萎靡时龙头低位轮动，亏钱效应最强。';
       }
     }
+    if (promo.note) notes.push('【晋级率环境】' + promo.note);
 
     return {
       level, title, desc, notes, aCount, sCount, watchCount, execCount: exec, breadth, maxPos, phase,
-      emptyHits, leader, direction,
+      emptyHits, leader, direction, promo,
       // 教材仓位口径（周期女王《仓随势动》：弱势三分、强势七分、永不满仓）
       posText: TBOOK && TBOOK.positionLimit ? TBOOK.positionLimit(phase).text : '',
       posLimit: TBOOK && TBOOK.positionLimit ? TBOOK.positionLimit(phase) : null,
@@ -890,6 +908,9 @@ function judgeDay(data, scored, cycleRes, tbCtx) {
     else if (breadth < 35) { heat -= 10; notes.push('昨日涨停股今日竞价高开占比仅 ' + breadth + '%，普遍被砸'); }
     else notes.push('昨日涨停股今日竞价高开占比 ' + breadth + '%');
   }
+
+  heat += promo.heat;
+  if (promo.note) notes.push('【晋级率环境】' + promo.note);
 
   heat = Math.round(aClamp(heat, 0, 100));
   const aCount = scored.filter(x => isExecGrade(x.grade)).length;
@@ -932,7 +953,7 @@ function judgeDay(data, scored, cycleRes, tbCtx) {
   }
 
   return { heat, level, title, desc, notes, aCount, sCount, watchCount, execCount: exec, breadth,
-    emptyHits, leader, direction, posText: '阶段未接入周期机，按回测档位执行' };
+    emptyHits, leader, direction, promo, posText: '阶段未接入周期机，按回测档位执行' };
 }
 
 /**

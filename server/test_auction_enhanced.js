@@ -103,5 +103,22 @@ const normal = pick({ ystatus: 'limit_up', gap: 4, lbc: 2 });
 const nScored = sandbox.AUCTION.build({ items: [normal] }, {}).all[0];
 ok(nScored.reasons.some(r => /符合预期/.test(r)), '昨日涨停今日高开4% → 符合预期', nScored.reasons);
 
+console.log('\n[6] 晋级率环境闸（C2 宽口径）');
+const baseSent = { limitUp: 100, brokenRate: 15, maxBoards: 6 };
+const hotV = sandbox.AUCTION.judgeDay({ sentiment: Object.assign({}, baseSent, { nextPromote: 35 }), breadth: 70 }, scored);
+const neuV = sandbox.AUCTION.judgeDay({ sentiment: Object.assign({}, baseSent, { nextPromote: 20 }), breadth: 70 }, scored);
+const frzV = sandbox.AUCTION.judgeDay({ sentiment: Object.assign({}, baseSent, { nextPromote: 5 }), breadth: 70 }, scored);
+const unkV = sandbox.AUCTION.judgeDay({ sentiment: Object.assign({}, baseSent, { nextPromote: null }), breadth: 70 }, scored);
+ok(hotV.promo.key === 'hot', '晋级率 35% → 强势接力 hot', hotV.promo);
+ok(neuV.promo.key === 'neutral', '晋级率 20% → 中性接力 neutral', neuV.promo);
+ok(frzV.promo.key === 'freeze', '晋级率 5% → 冰点接力 freeze', frzV.promo);
+ok(unkV.promo.key === 'unknown', '晋级率缺失 → unknown 不臆造', unkV.promo);
+ok(hotV.heat > frzV.heat, '强势接力热度高于冰点接力（heat 闸向）', { hot: hotV.heat, freeze: frzV.heat });
+ok(hotV.heat >= neuV.heat && neuV.heat >= frzV.heat, '热度按 hot≥neutral≥freeze 排序', { hot: hotV.heat, neu: neuV.heat, frz: frzV.heat });
+ok(hotV.notes.some(r => /晋级率环境/.test(r)), 'hot 推送晋级率环境备注', hotV.notes);
+// 主路径（周期机）同样带出 promo 标签，不改阶段闸门
+const vPromoCycle = sandbox.AUCTION.judgeDay({ sentiment: Object.assign({}, baseSent, { nextPromote: 35 }) }, scored, confirmCycle);
+ok(vPromoCycle.promo.key === 'hot' && vPromoCycle.phase === 'confirm', '主路径带 promo 标签且阶段不变', vPromoCycle);
+
 console.log('\n===== ' + pass + ' 通过 / ' + fail + ' 失败 =====');
 if (fail) process.exitCode = 1;

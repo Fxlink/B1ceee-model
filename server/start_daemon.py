@@ -38,6 +38,28 @@ CREATE_BREAKAWAY_FROM_JOB = 0x01000000
 # 统一加 CREATE_NO_WINDOW，保证后台服务/采集器完全静默。
 CREATE_NO_WINDOW = 0x08000000
 
+# 单份日志超过 2MB，下次启动时滚存成 <log>.1；运行中子进程持有句柄，不能中途改名。
+MAX_LOG_BYTES = 2 * 1024 * 1024
+
+
+def _rollover_log(path):
+    """启动前把过大的旧日志滚存成 `<path>.1`（覆盖上一份 .1）。
+
+    只在启动时做：运行期间子进程持有 stdout 句柄，中途改名会让新写入落错位置。
+    滚存失败不阻断启动——保留旧日志继续追加即可。
+    """
+    try:
+        if not os.path.exists(path):
+            return
+        if os.path.getsize(path) <= MAX_LOG_BYTES:
+            return
+        bak = path + '.1'
+        if os.path.exists(bak):
+            os.remove(bak)
+        os.rename(path, bak)
+    except Exception:
+        pass
+
 
 def no_window_startupinfo():
     """下级电脑验证过的双保险：SW_HIDE + CREATE_NO_WINDOW，连一闪都不出现。"""
@@ -101,6 +123,7 @@ def find_pythonw():
 
 def launch(cmd, log_path):
     """脱离当前会话启动，stdout/stderr 追加到 log_path。"""
+    _rollover_log(log_path)
     log = open(log_path, 'a', encoding='utf-8', errors='replace')
     log.write('\n===== %s 启动 =====\n' % time.strftime('%Y-%m-%d %H:%M:%S'))
     log.write('cmd: %s\n' % ' '.join(cmd))

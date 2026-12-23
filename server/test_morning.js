@@ -148,11 +148,11 @@ ok(MR.watchStatus(watches[0], null, at(9, 26, 0)).key === 'pending', '9:26 等�
 ok(MR.watchStatus(watches[0], q2(9.0), at(9, 35, 0)).key === 'broken', '观察票破位 → 失效');
 let html2 = '';
 const host2 = { set innerHTML(v) { html2 = v; }, get innerHTML() { return html2; } };
-MR.renderTable(host2, { recs: merged2, watches, quotes: {}, now: at(9, 35, 0), toggled: {} });
+MR.renderTable(host2, { recs: merged2, watches, quotes: {}, now: at(9, 35, 0), toggled: { [merged2[0].code]: true } });
 ok(/仅观察/.test(html2), '页面出现仅观察分区（v1.14.23）');
-ok(/开盘怎样走可以买/.test(html2), '页面出现触发条件标题');
+ok(/开盘怎样走可以买/.test(html2), '页面出现触发条件标题（展开后可见）');
 
-console.log('\n[8] 置顶「今日建议买入」表格：S 级优先且默认展开、A 级折叠可点开、操作按钮');
+console.log('\n[8] 置顶「今日建议买入」表格：默认全部收起、点开行看明细、操作按钮');
 let tbl = '';
 const host3 = { set innerHTML(v) { tbl = v; }, get innerHTML() { return tbl; } };
 // merged2: recs[0] 已买(bought, tradePrice 10.02)，recs[1] 已放弃，其余未标记
@@ -163,7 +163,7 @@ ok(/data-bt-toggle/.test(tbl), '行可点击展开');
 ok(/主板 S 级/.test(tbl), '口径写明只做主板 S 级');
 ok(/T\+1/.test(tbl), 'T+1 提示在表格内');
 ok(/bt-g-S/.test(tbl), 'S 级行有优先标记');
-ok((tbl.match(/bt-detail-row/g) || []).length === merged2.length, 'S 级行默认全部展开（' + merged2.length + ' 行明细）');
+ok((tbl.match(/bt-detail-row/g) || []).length === 0, '默认全部收起，点开行才渲染明细行');
 
 // toggled 明确展开已买票（验证明细内容：为什么是它/触发条件/实际成交）
 const boughtCode = merged2[0].code;

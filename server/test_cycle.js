@@ -71,6 +71,33 @@ function withPrev(prev, today) {
   return CYCLE.judgeCycle(today, hist, {});
 }
 
+/* ---------- 1a. 竞价场景：history 不含今日（v2.3.88 修） ---------- */
+console.log('=== 1a. 「昨日基准」日期对齐 ===');
+{
+  // 复现 2026-12-21 真实事故：历史停在 1218，前一条是 1217
+  //   1217：涨停 48、最高 4 板      1218：涨停 50、最高 3 板（领涨断板）
+  // 12-21 竞价时 T=当日残缺（涨停 5、最高 3 板），旧代码把 1217 当「昨」→ 4→3 掉档 → 误判切割
+  const histNoToday = [
+    day({ date: '20261217', limitUp: 48, maxBoards: 4, multiBoards: 8, brokenRate: 36.0, limitDown: 8 }),
+    day({ date: '20261218', limitUp: 50, maxBoards: 3, multiBoards: 10, brokenRate: 25.4, limitDown: 12, leaderAlive: false })
+  ];
+  const Tbid = day({ date: '20261221', limitUp: 5, maxBoards: 3, multiBoards: 2, brokenRate: null, limitDown: 0 });
+  let rb = CYCLE.judgeCycle(Tbid, histNoToday, {});
+  check('竞价(history 不含今日)：昨日取 1218，不得出现「4 → 3」把 1217 当昨日',
+    !rb.reasons.join(' ').includes('4 → 3'), rb.phase + ' | ' + rb.reasons.join(' ').slice(0, 120));
+
+  // 反向：T 就是 1218 且 history 末条也是 1218（收盘后复盘）→ P 必须回到 1217，高度 4→3 才是真掉档
+  const Trecap = day({ date: '20261218', limitUp: 50, maxBoards: 3, multiBoards: 10, brokenRate: 25.4, limitDown: 12, leaderAlive: false });
+  const rr = CYCLE.judgeCycle(Trecap, histNoToday, {});
+  check('复盘(history 含今日)：P 取 1217，4→3 掉档 + 领涨断板判切割',
+    rr.phase === 'cut' && rr.reasons.join(' ').includes('高度掉档'), rr.phase + ' | ' + rr.reasons.join(' ').slice(0, 120));
+
+  // 冰点后第一根放量长阳：涨停 50→86、高度 3→4、领涨 4 板存活 → 必须给运化 3 成，不能判切割
+  const hist1221 = histNoToday.concat([day({ date: '20261221', limitUp: 86, broken: 31, limitDown: 10, brokenRate: 26.5, maxBoards: 4, multiBoards: 9, leaderAlive: true })]);
+  const rv = CYCLE.judgeCycle(day({ date: '20261221', limitUp: 86, broken: 31, limitDown: 10, brokenRate: 26.5, maxBoards: 4, multiBoards: 9, leaderAlive: true }), hist1221, {});
+  check('12-21 真实盘面（50→86、3→4 板）判运化 3 成', rv.phase === 'yunhua' && rv.positionPct === 30, rv.phase + ' ' + rv.positionPct + '成');
+}
+
 console.log('=== 1. 阶段触发 ===');
 
 // 冰点：连续亏钱效应枯竭

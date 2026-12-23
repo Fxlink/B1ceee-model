@@ -56,6 +56,8 @@ const state = {
   lxsResult: null,
   cycleLoading: false,
   cycleError: null,
+  // 盘后复盘（落盘快照，可翻看历史交易日）
+  recap: { dates: [], current: null, recap: null, loading: false, error: null, selected: null },
   // 9:25 竞价博弈
   auctionData: null,
   auctionResult: null,
@@ -461,6 +463,52 @@ function renderRefreshStatus() {
       + (s.quoteMeta.latencyMs != null ? ' · ' + s.quoteMeta.latencyMs + 'ms' : '')
       + (s.quoteMeta.stale ? '（缓存旧值，非实时）' : '');
   }
+
+  renderHealthChip();
+}
+
+const EOD_STEP_LABELS = { klineRaw: '日K', tenDayRank: '十日榜', minute5: '5分钟K', poolSnapshot: '池快照' };
+
+// 采集器 + EOD 四步健康上屏：默认只给一个紧凑芯片，悬停看每步明细
+function renderHealthChip() {
+  const chip = document.getElementById('healthChip');
+  if (!chip) return;
+  const dh = (REALTIME.status && REALTIME.status.dataHealth) || null;
+  if (!dh) { chip.style.display = 'none'; return; }
+  chip.style.display = 'inline-flex';
+  const dot = document.getElementById('hcDot');
+  const text = document.getElementById('hcText');
+
+  const col = dh.collector || {};
+  const collectorOk = !!(col.running && col.status === 'ok');
+  const eod = dh.eod || {};
+  const stepKeys = Object.keys(eod);
+  const eodOk = stepKeys.length ? stepKeys.every(k => eod[k] && eod[k].ok) : null;
+
+  let cls, label;
+  if (!collectorOk) { cls = 'bad'; label = '采集器异常'; }
+  else if (eodOk === false) { cls = 'bad'; label = 'EOD 异常'; }
+  else if (eodOk === null) { cls = 'ok'; label = '采集正常'; }
+  else { cls = 'ok'; label = '数据正常'; }
+  dot.className = 'hc-dot ' + cls;
+  text.textContent = label;
+
+  const lines = [];
+  lines.push('采集器：' + (collectorOk
+    ? '正常（PID ' + (col.pid || '—') + ' · 心跳 ' + (col.lastHeartbeat || '—') + '）'
+    : '异常/离线'));
+  if (stepKeys.length) {
+    lines.push('EOD（' + (eod[stepKeys[0]].date || '') + '）：');
+    stepKeys.forEach(k => {
+      const e = eod[k] || {};
+      lines.push('  ' + (EOD_STEP_LABELS[k] || k) + '：' + (e.ok ? '✓' : '✕') + (e.msg ? ' ' + e.msg : ''));
+    });
+  } else {
+    lines.push('EOD：今日批量任务尚未运行');
+  }
+  const wd = dh.watchdog || {};
+  if (wd.checks != null) lines.push('看门狗：检查 ' + wd.checks + ' · 拉起 ' + (wd.spawns || 0));
+  chip.title = lines.join('\n');
 }
 
 function saveWatchlist() {
@@ -586,6 +634,8 @@ function bindEvents() {
       if (state.activeView === 'papersim' && !state.papersim.data) loadPapersim();
       // 账户页要按当前本人显示本派周期；周期结果没加载过时先拉一次
       if (state.activeView === 'papersim' && !state.cycleResult) loadCycle();
+      // 盘后复盘：进页面就拉当日落盘快照（无数据时给空态提示）
+      if (state.activeView === 'recap' && !state.recap.loading && !state.recap.recap) loadRecap();
     });
   });
 
@@ -602,6 +652,21 @@ function bindEvents() {
     ensurePubContent(true);
     renderPublish();
     showToast(state.auctionResult ? '已按最新数据重新生成' : '还没取到竞价数据，请先去竞价页取数据');
+  });
+
+  // ---- 盘后复盘：历史交易日切换 + 手动重新生成 ----
+  document.getElementById('recapDate')?.addEventListener('change', e => {
+    const v = e.target.value;
+    state.recap.selected = v || null;
+    loadRecap(v || null);
+  });
+  document.getElementById('recapRefresh')?.addEventListener('click', async () => {
+    showToast('正在重新生成当日复盘…');
+    try {
+      await fetch('api/recap/run', { method: 'POST' });
+    } catch (e) { /* 网络异常交给 loadRecap 报错 */ }
+    await loadRecap(state.recap.selected || null);
+    showToast(state.recap.recap ? '复盘已更新' : '今日尚无复盘数据（收盘后自动生成）');
   });
   [['group', 'pubGroupText'], ['article', 'pubArticleText']].forEach(([kind, id]) => {
     const ta = document.getElementById(id);
@@ -735,6 +800,7 @@ function render() {
   else if (state.activeView === 'portfolio') { renderPortfolio(); startHoldingTick(); }
   else if (state.activeView === 'watchlist') renderWatchlist();
   else if (state.activeView === 'recommend') renderRecommend();
+  else if (state.activeView === 'recap') renderRecap();
   else if (state.activeView === 'publish') renderPublish();
   else if (state.activeView === 'market') renderMarket();
   // 战法学习：案例库是静态文件，进页面才拉一次，不占首屏
@@ -1401,9 +1467,11 @@ function renderStrategyTabs() {
         </div>
         ${stopNote ? `<div class="strat-plan-note">止损细则：${esc(stopNote)}</div>` : ''}
         ${bonus.length ? `<div class="strat-tags">${bonus.map(x => `<span class="strat-tag">+ ${esc(x.text)}</span>`).join('')}</div>` : ''}
-        ${reasons.length ? `<ul class="strat-why">${reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-        ${risks.length ? `<ul class="strat-risk">${risks.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-        ${peers.length ? `<div class="strat-peers">同板块其他涨停（${esc(sector)}）：${peers.map(p => esc(p.name) + '(' + (Number(p.lbc) || 1) + '板)').join('、')}</div>` : ''}
+        ${(reasons.length || risks.length || peers.length) ? `<details class="strat-detail-fold"><summary>依据 / 风险 / 同板块</summary><div class="strat-detail-body">
+          ${reasons.length ? `<ul class="strat-why">${reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+          ${risks.length ? `<ul class="strat-risk">${risks.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+          ${peers.length ? `<div class="strat-peers">同板块其他涨停（${esc(sector)}）：${peers.map(p => esc(p.name) + '(' + (Number(p.lbc) || 1) + '板)').join('、')}</div>` : ''}
+        </div></details>` : ''}
         ${(main.manual && main.manual.length) ? `<div class="strat-manual">人工复核：${esc(main.manual[0].text)}</div>` : ''}
       </div>`;
     }
@@ -1440,7 +1508,7 @@ function renderStrategyTabs() {
       </div>` : '';
 
     const rej = (r.rejected && r.rejected.length) ? `
-      <details class="strat-fold" open>
+      <details class="strat-fold">
         <summary>未过门槛 ${r.rejected.length} 只（逐条列出卡在哪）</summary>
         <table class="strat-table rej"><thead><tr><th>名称</th><th>卡在哪</th><th>具体数值</th></tr></thead><tbody>
         ${r.rejected.slice(0, 15).map(x => {
@@ -1454,7 +1522,7 @@ function renderStrategyTabs() {
 
     const spec = SPECS[m.k] || [];
     const specBox = spec.length ? `
-      <details class="strat-spec" open>
+      <details class="strat-spec">
         <summary>${esc(m.name)} · 选股逻辑与口径</summary>
         <div class="spec-body">
           ${spec.map(s => `<div class="spec-sec"><b>${esc(s.h)}</b><p>${esc(s.p)}</p></div>`).join('')}
@@ -1757,6 +1825,23 @@ const AUTO = {
   }
 };
 
+/** 模式×周期 择优统计（小冰取长补短）：数据从服务端 mode-stats.json 读取，小样本不择优 */
+const MODESTAT = {
+  stats: null, at: 0, loading: false,
+  async load(force) {
+    if (this.loading) return;
+    if (!force && this.at && Date.now() - this.at < 60000) return;
+    this.loading = true;
+    try {
+      const r = await fetch('data/live/mode-stats.json?t=' + Date.now());
+      const j = await r.json();
+      if (j && j.cells) this.stats = j;
+      this.at = Date.now();
+    } catch (e) { this.stats = null; }
+    finally { this.loading = false; }
+  }
+};
+
 const STRAT_NAME = { xiaobing: '小冰同学', zhuangzhu: '庄主', zqnvwang: '周期女王', lxs: '龙行刺', manual: '实盘' };
 
 /** 四本账的固定顺序与各人买点（口径要能一眼看懂，别再统一写成一回事） */
@@ -2049,13 +2134,13 @@ function personHoldBox(k) {
     <table class="track-table">
       <thead><tr><th>日期</th><th>名称</th><th>买价</th><th>股数</th><th>卖价</th><th>盈亏</th><th>原因</th></tr></thead>
       <tbody>${hist.slice(0, 12).map(x => `<tr>
-        <td>${stratEsc(ymdToMmdd(String(x.date || '')))}</td>
-        <td><b>${stratEsc(x.r.name)}</b> <em>${stratEsc(x.r.code)}</em></td>
-        <td>${x.r.buyPrice == null ? '—' : Number(x.r.buyPrice).toFixed(2)}</td>
-        <td>${x.r.qty == null ? '—' : Number(x.r.qty)}</td>
-        <td>${Number(x.r.closePrice).toFixed(2)}</td>
-        <td class="${x.r.pnlPct == null ? '' : (Number(x.r.pnlPct) > 0 ? 'up' : 'dn')}">${x.r.pnlPct == null ? '—' : (Number(x.r.pnlPct) > 0 ? '+' : '') + Number(x.r.pnlPct).toFixed(1) + '%'}</td>
-        <td class="track-adv">${stratEsc(x.r.closeReason || '—')}</td>
+        <td data-label="日期">${stratEsc(ymdToMmdd(String(x.date || '')))}</td>
+        <td data-label="名称"><b>${stratEsc(x.r.name)}</b> <em>${stratEsc(x.r.code)}</em></td>
+        <td data-label="买价">${x.r.buyPrice == null ? '—' : Number(x.r.buyPrice).toFixed(2)}</td>
+        <td data-label="股数">${x.r.qty == null ? '—' : Number(x.r.qty)}</td>
+        <td data-label="卖价">${Number(x.r.closePrice).toFixed(2)}</td>
+        <td data-label="盈亏" class="${x.r.pnlPct == null ? '' : (Number(x.r.pnlPct) > 0 ? 'up' : 'dn')}">${x.r.pnlPct == null ? '—' : (Number(x.r.pnlPct) > 0 ? '+' : '') + Number(x.r.pnlPct).toFixed(1) + '%'}</td>
+        <td data-label="原因" class="track-adv">${stratEsc(x.r.closeReason || '—')}</td>
       </tr>`).join('')}</tbody>
     </table></details>` : '';
   return `<div class="tp-card">
@@ -3240,6 +3325,260 @@ async function loadCycle() {
     state.lastCycleAt = Date.now();
     if (['recommend', 'dashboard', 'market', 'today', 'papersim'].indexOf(state.activeView) >= 0) render();
   }
+}
+
+/* ================= 盘后复盘（落盘快照，可翻看历史交易日） ================= */
+
+function recapEsc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+function recapFmtDate(d) {
+  if (!d) return '—';
+  const s = String(d);
+  return s.length === 8 ? s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8) : s;
+}
+
+function recapFmtAmount(v) {
+  if (v == null || isNaN(v)) return '—';
+  return (Number(v) / 1e8).toFixed(1) + ' 亿';
+}
+
+async function loadRecap(date) {
+  if (state.recap.loading) return;
+  state.recap.loading = true;
+  state.recap.selected = date || state.recap.selected || null;
+  try {
+    const params = [];
+    if (state.recap.selected) params.push('date=' + encodeURIComponent(state.recap.selected));
+    params.push('t=' + Date.now());
+    const r = await fetch('api/recap?' + params.join('&'));
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || '接口返回失败');
+    state.recap.dates = j.data.dates || [];
+    state.recap.current = j.data.current;
+    state.recap.recap = j.data.recap;
+    state.recap.error = null;
+  } catch (e) {
+    state.recap.error = '复盘数据获取失败：' + e.message;
+    state.recap.recap = null;
+  } finally {
+    state.recap.loading = false;
+    render();
+  }
+}
+
+function recapMetric(label, value, cls) {
+  return `<div class="rc-metric"><span class="rc-m-label">${label}</span>`
+    + `<span class="rc-m-value ${cls || ''}">${value == null ? '—' : value}</span></div>`;
+}
+
+function renderRecapSchool(title, s) {
+  const esc = recapEsc;
+  if (!s) {
+    return `<div class="rc-school"><div class="rc-school-head"><span class="rc-school-emoji">—</span>`
+      + `<div><h3>${esc(title)}</h3><p class="rc-school-phase">阶段不明</p></div></div>`
+      + `<div class="rc-empty">本派判定数据不足，不臆测阶段</div></div>`;
+  }
+  const reasons = (s.reasons || []).map(r => `<li>${esc(r)}</li>`).join('');
+  const warnings = (s.warnings || []).map(w => `<li class="rc-risk">${esc(w)}</li>`).join('');
+  const gates = (s.gates || []).map(g => `<span class="rc-gate">${esc(g.name || g)}</span>`).join('');
+  let plan = '';
+  if (s.nextUpgrade) plan += `<div class="rc-plan-row"><b>转好条件</b>：${esc(s.nextUpgrade)}</div>`;
+  if (s.nextDowngrade) plan += `<div class="rc-plan-row"><b>转差信号</b>：${esc(s.nextDowngrade)}</div>`;
+  const detailParts = [];
+  if (s.desc) detailParts.push(`<p class="rc-desc">${esc(s.desc)}</p>`);
+  if (gates) detailParts.push(`<div class="rc-gates">${gates}</div>`);
+  if (reasons) detailParts.push(`<ul class="rc-reasons">${reasons}</ul>`);
+  if (warnings) detailParts.push(`<ul class="rc-warnings">${warnings}</ul>`);
+  if (plan) detailParts.push(`<div class="rc-plan">${plan}</div>`);
+  const fold = detailParts.length
+    ? `<details class="rc-fold"><summary>依据 / 明细</summary><div class="rc-fold-body">${detailParts.join('')}</div></details>` : '';
+  return `<div class="rc-school">
+    <div class="rc-school-head">
+      <span class="rc-school-emoji">${esc(s.emoji || '•')}</span>
+      <div><h3>${esc(title)}</h3><p class="rc-school-phase">${esc(s.name)}${s.season ? ' · ' + esc(s.season) : ''}</p></div>
+      <span class="rc-position">${esc(s.position)}</span>
+    </div>
+    ${s.action ? `<div class="rc-action">${esc(s.action)}</div>` : ''}
+    ${fold}
+  </div>`;
+}
+
+function renderRecapItem(x, kind) {
+  const esc = recapEsc;
+  if (!x) return '';
+  const plan = x.plan || {};
+  const px = x.changePct == null ? '' : (x.changePct >= 0 ? '+' : '') + Number(x.changePct).toFixed(2) + '%';
+  const pxCls = x.changePct >= 0 ? 'up' : 'down';
+  const meta = [x.sector, x.lbc ? x.lbc + '板' : '', x.boardType || '', x.grade ? '等级 ' + x.grade : '']
+    .filter(Boolean).join(' · ');
+  const score = x.score == null ? '' : `<span class="rc-item-score">评分 ${x.score}</span>`;
+  const reasons = (x.reasons || []).map(r => `<li>${esc(r)}</li>`).join('');
+  const risks = (x.risks || []).map(r => `<li class="rc-risk">${esc(r)}</li>`).join('');
+  let planHtml = '';
+  if (plan) {
+    const rows = [];
+    if (plan.type) rows.push(`<div class="rc-plan-row"><b>计划</b>：${esc(plan.type)}</div>`);
+    if (plan.trigger) rows.push(`<div class="rc-plan-row"><b>触发</b>：${esc(plan.trigger)}</div>`);
+    if (plan.entry) rows.push(`<div class="rc-plan-row"><b>买点</b>：${esc(plan.entry)}</div>`);
+    if (plan.target) rows.push(`<div class="rc-plan-row"><b>目标</b>：${esc(plan.target)}</div>`);
+    if (plan.stop) rows.push(`<div class="rc-plan-row"><b>止损</b>：${esc(plan.stop)}</div>`);
+    if (plan.breakDown) rows.push(`<div class="rc-plan-row"><b>破位</b>：${esc(plan.breakDown)}</div>`);
+    if (plan.position) rows.push(`<div class="rc-plan-row"><b>仓位</b>：${esc(plan.position)}</div>`);
+    if (Array.isArray(plan.abandon) && plan.abandon.length) {
+      rows.push(`<div class="rc-plan-row"><b>放弃</b>：<ul class="rc-abandon">`
+        + plan.abandon.map(a => `<li>${esc(a)}</li>`).join('') + `</ul></div>`);
+    }
+    planHtml = rows.join('');
+  }
+  const itemDetail = [];
+  if (reasons) itemDetail.push(`<ul class="rc-reasons">${reasons}</ul>`);
+  if (risks) itemDetail.push(`<ul class="rc-warnings">${risks}</ul>`);
+  if (planHtml) itemDetail.push(`<div class="rc-plan">${planHtml}</div>`);
+  const itemFold = itemDetail.length
+    ? `<details class="rc-fold"><summary>买点 / 风险明细</summary><div class="rc-fold-body">${itemDetail.join('')}</div></details>` : '';
+  return `<div class="rc-item ${kind === 'watch' ? 'rc-item-watch' : ''}">
+    <div class="rc-item-head">
+      <span class="rc-item-name">${esc(x.name)}</span>
+      <span class="rc-item-code">${esc(x.code)}</span>
+      <span class="rc-item-px ${pxCls}">${px}</span>
+      ${score}
+    </div>
+    <div class="rc-item-meta">${esc(meta)}</div>
+    ${itemFold}
+  </div>`;
+}
+
+function rcFmtActual(c) {
+  if (c.actual == null) return '—';
+  return c.pct ? Number(c.actual).toFixed(1) + '%' : String(c.actual);
+}
+
+function renderRecapVerdict(v) {
+  if (!v) return '';
+  const cls = v.action === 'no-trade' ? 'defend' : (v.action === 'trial' ? 'trial' : 'attack');
+  const crit = (v.criteria || []).map(c => {
+    const tag = c.actual == null
+      ? '<i class="rc-v-tag miss">缺数据</i>'
+      : `<i class="rc-v-tag ${c.hit ? 'hit' : 'miss'}">${c.hit ? '命中' : '未命中'}</i>`;
+    return `<li class="rc-v-crit ${c.hit ? 'is-hit' : ''}">
+      <span class="rc-v-label">${recapEsc(c.label)}</span>
+      <b class="rc-v-actual">${rcFmtActual(c)}</b>
+      <span class="rc-v-thr">阈值 ${recapEsc(c.threshold)}</span>
+      ${tag}
+    </li>`;
+  }).join('');
+  const notes = (v.notes || []).map(n => `<li>${recapEsc(n)}</li>`).join('');
+  const vDetail = [`<ul class="rc-v-crits">${crit}</ul>`];
+  if (notes) vDetail.push(`<ul class="rc-v-notes">${notes}</ul>`);
+  if (v.caliberNote) vDetail.push(`<div class="rc-v-caliber">${recapEsc(v.caliberNote)}</div>`);
+  const vFold = `<details class="rc-fold"><summary>判据核对与备注</summary><div class="rc-fold-body">${vDetail.join('')}</div></details>`;
+  return `<section class="rc-verdict rc-v-${cls}">
+    <div class="rc-v-head">
+      <span class="rc-v-action">${recapEsc(v.actionText)}</span>
+      <span class="rc-v-phase">${v.phaseEmoji} ${recapEsc(v.phaseName)}</span>
+    </div>
+    <div class="rc-v-summary">${recapEsc(v.retreat.text)}；${recapEsc(v.ice.text)}</div>
+    <div class="rc-v-playbook">${recapEsc(v.playbook)}</div>
+    ${vFold}
+  </section>`;
+}
+
+function renderRecap() {
+  const body = document.getElementById('recapBody');
+  const disclaimer = document.getElementById('recapDisclaimer');
+  const sel = document.getElementById('recapDate');
+  if (!body) return;
+
+  // 日期下拉：填入可翻看的历史交易日
+  if (sel) {
+    sel.innerHTML = state.recap.dates.map(d =>
+      `<option value="${recapEsc(d)}" ${d === state.recap.current ? 'selected' : ''}>${recapFmtDate(d)}</option>`
+    ).join('');
+  }
+
+  if (state.recap.error) {
+    body.innerHTML = `<div class="rc-empty rc-error">${recapEsc(state.recap.error)}</div>`;
+    if (disclaimer) disclaimer.textContent = '';
+    return;
+  }
+  if (!state.recap.recap) {
+    body.innerHTML = `<div class="rc-empty">收盘后 15:32 自动生成当日盘后复盘；当前暂无记录，也可点「重新生成」手动拉取。</div>`;
+    if (disclaimer) disclaimer.textContent = '';
+    return;
+  }
+
+  const r = state.recap.recap;
+  const m = r.market || {};
+  const w = r.watch || null;
+  const leader = m.leader || null;
+  const leaderText = leader ? `${recapEsc(leader.name)}（${recapEsc(leader.code)}，${leader.lbc || '—'}板）` : '—';
+
+  const metrics = [
+    recapMetric('涨停', m.limitUp, 'up'),
+    recapMetric('跌停', m.limitDown, 'down'),
+    recapMetric('炸板率', m.brokenRate == null ? '—' : Number(m.brokenRate).toFixed(1) + '%'),
+    recapMetric('最高板', m.maxBoards),
+    recapMetric('连板', m.multiBoards),
+    recapMetric('首板', m.firstBoard),
+    recapMetric('一字板', m.oneWord),
+    recapMetric('天地板', m.skyGround),
+    recapMetric('地天板', m.earthSky),
+    recapMetric('上涨', m.advCount, 'up'),
+    recapMetric('下跌', m.decCount, 'down'),
+    recapMetric('广度', m.breadthTotal),
+    recapMetric('成交额', recapFmtAmount(m.marketAmount)),
+    recapMetric('领涨', leaderText)
+  ].join('');
+
+  const schools = [
+    renderRecapSchool('周期女王', r.schools && r.schools.qn),
+    renderRecapSchool('庄主', r.schools && r.schools.zz),
+    renderRecapSchool('龙行刺', r.schools && r.schools.lxs)
+  ].join('');
+
+  const verdictHtml = renderRecapVerdict(r.verdict);
+
+  let watchHtml = '';
+  if (!w) {
+    watchHtml = `<div class="rc-empty">当日短线池快照缺失，未生成接力 / 狙击观察名单。</div>`;
+  } else {
+    const cash = w.cash || null;
+    const stateLab = (w.state && (w.state.name || w.state.code)) || '';
+    let banner = '';
+    if (cash && cash.active) {
+      const reasons = (cash.reasons || []).map(x => `<li>${esc(x)}</li>`).join('');
+      banner = `<div class="rc-cash">
+        <div class="rc-cash-title">${esc(cash.title || stateLab || '空仓观望')}</div>
+        ${reasons ? `<ul class="rc-reasons">${reasons}</ul>` : ''}
+      </div>`;
+    } else if (stateLab) {
+      banner = `<div class="rc-cash rc-cash-info">情绪档位：${esc(stateLab)}</div>`;
+    }
+
+    const relay = (w.relay || []).map(x => renderRecapItem(x, 'relay')).join('');
+    const sniper = (w.sniper || []).map(x => renderRecapItem(x, 'sniper')).join('');
+    const watchList = (w.relayWatch || []).map(x => renderRecapItem(x, 'watch')).join('');
+
+    watchHtml = banner
+      + `<div class="rc-group"><h3>接力候选（明日竞价接力）</h3>${relay || '<div class="rc-empty">本档无合格接力标的</div>'}</div>`
+      + `<div class="rc-group"><h3>狙击候选（盘中低位首板）</h3>${sniper || '<div class="rc-empty">本档无合格狙击标的</div>'}</div>`
+      + `<div class="rc-group"><h3>只看不做（观察名单）</h3>${watchList || '<div class="rc-empty">无观察标的</div>'}</div>`;
+  }
+
+  const genAt = r.generatedAt ? recapFmtDate(r.generatedAt.slice(0, 10)) : '—';
+  body.innerHTML = `
+    <div class="rc-meta">
+      <span class="rc-meta-date">复盘交易日：<b>${recapFmtDate(r.date)}</b></span>
+      <span class="rc-meta-time">生成于 ${genAt}</span>
+    </div>
+    ${verdictHtml}
+    <div class="rc-metrics">${metrics}</div>
+    <div class="rc-schools">${schools}</div>
+    <div class="rc-watch">${watchHtml}</div>`;
+
+  if (disclaimer) disclaimer.textContent = r.disclaimer || '';
 }
 
 function renderRecommend() {
@@ -4784,6 +5123,12 @@ function renderAuction() {
     </div>` : '';
   // ④ 教材仓位口径（周期女王《仓随势动》）
   const posHtml = v.posText ? `<span class="av-poslimit">📊 教材仓位：${esc(v.posText)}</span>` : '';
+  // ⑥ 晋级率环境闸（C2 宽口径：≥30% 强势接力 / <10% 冰点接力，缺则不显示）
+  const promoHtml = v.promo && v.promo.key !== 'unknown'
+    ? `<span class="av-promo promo-${v.promo.key}">🔁 ${esc(v.promo.label)}${s.nextPromote != null ? '（' + Number(s.nextPromote).toFixed(1) + '%）' : ''}</span>`
+    : '';
+  // 徽章行：仓位口径 + 晋级率闸共用同一行，统一 gap，避免左右间距不对称
+  const badgesHtml = (posHtml || promoHtml) ? `<div class="av-badges">${posHtml}${promoHtml}</div>` : '';
   // ⑤ 龙行刺上下文（2026-12-01 新增）：竞价三步验证 / 指数×题材四象限 / 情绪转折
   const lxsVerify = m.verify || v.verify;
   const lxsQuad = m.quadrant || v.quadrant;
@@ -4823,7 +5168,7 @@ function renderAuction() {
         <span><i>S 级可挂单</i><b>${v.sCount != null ? v.sCount : '—'} / ${v.execCount != null ? v.execCount : '—'}</b></span>
         <span><i>A 级只观察</i><b>${v.watchCount != null ? v.watchCount : '—'}</b></span>
       </div>
-      ${posHtml}
+      ${badgesHtml}
       ${emptyHtml}
       ${leadHtml}
       ${dirHtml}
@@ -5297,16 +5642,19 @@ function renderPortfolio() {
       </div>
       <div class="hc-advice">
         <div class="advice-badge ${rec.level}">${rec.action}<small>风险 ${x.riskLevel}/4</small></div>
+      </div>
+      <details class="hc-fold">
+        <summary>建议依据 / 复盘 / 龙虎榜</summary>
         <div class="advice-body">
           <h5>建议依据</h5>
           <ul>${rec.reasons.map(t => `<li>${t}</li>`).join('')}</ul>
           ${rec.riskNotes.length ? `<h5 class="risk-title">风险提示</h5><ul class="risk">${rec.riskNotes.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}
           <div class="advice-time">依据行情更新时间：${rec.updatedAt}｜持仓占比 ${x.positionPct != null ? x.positionPct + '%' : '—'}｜${rec.disclaimer}</div>
         </div>
-      </div>
-      ${renderHoldingReview(x)}
+        ${renderHoldingReview(x)}
+        ${renderTobBlock(x)}
+      </details>
       ${renderExecutionPlan(x.executionPlan, x.code)}
-      ${renderTobBlock(x)}
     </div>`;
   }).join('') : '<div class="empty-portfolio">暂无记录，点击右上角「+ 录入昨天买入」开始</div>';
 
@@ -5818,6 +6166,7 @@ function renderFourAccounts() {
   if (!host) return;
   if (typeof AUTO === 'undefined') { host.innerHTML = ''; return; }
   if (!AUTO.at && !AUTO.loading) AUTO.load();
+  if (typeof MODESTAT !== 'undefined') MODESTAT.load();
   const acc = (AUTO.accounts || {});
   let quotes = Object.assign({}, state.faQuotes || {}, state.today.quotes || {}, state.realtimeQuotes || {});
   const posCodes = [];
@@ -5874,8 +6223,40 @@ function renderFourAccounts() {
   const rows = (a.positions || []).slice();
   const closed = [];
   (AUTO.history || []).forEach(h => (h.records || []).forEach(r => { if (r.strategy === tab) closed.push(r); }));
-  const plans = AUTO.rows.filter(r => r.strategy === tab && r.status !== 'closed'
+  const rawPlans = AUTO.rows.filter(r => r.strategy === tab && r.status !== 'closed'
     && (r.status === 'planned' || r.planLow != null || r.planPrice != null));
+  let plans = rawPlans;
+  if (typeof MODE_SELECT !== 'undefined' && MODESTAT.stats) {
+    plans = MODE_SELECT.rank(rawPlans, MODESTAT.stats);
+  }
+
+  // 小冰同学并集账户：模式择优汇总（按模式跨阶段汇总样本/胜率/期望，样本不足不择优）
+  let modePanel = '';
+  if (tab === 'xiaobing' && typeof MODE_SELECT !== 'undefined' && MODESTAT.stats && MODESTAT.stats.cells) {
+    const byMode = {};
+    Object.keys(MODESTAT.stats.cells).forEach(k => {
+      const c = MODESTAT.stats.cells[k];
+      if (!byMode[c.mode]) byMode[c.mode] = { mode: c.mode, n: 0, wins: 0, pnlSum: 0, phases: [] };
+      const b = byMode[c.mode];
+      b.n += c.n; b.wins += c.wins; b.pnlSum += (c.meanPnl || 0) * c.n;
+      const ph = c.phase || 'unknown';
+      if (b.phases.indexOf(ph) < 0) b.phases.push(ph);
+    });
+    const rows = Object.keys(byMode).map(m => {
+      const b = byMode[m];
+      const md = MODE_SELECT.MODES[m] || {};
+      const wr = b.n ? (b.wins / b.n * 100).toFixed(1) + '%' : '—';
+      const mp = b.n ? (b.pnlSum / b.n).toFixed(2) + '%' : '—';
+      const enough = b.n >= MODE_SELECT.MIN_SAMPLE;
+      return `<div class="fa-mode-row ${enough ? 'is-enough' : ''}"><span><b>${stratEsc(md.label || m)}</b><em>${stratEsc(b.phases.join('/'))}</em></span><span>样本 ${b.n} · 胜率 ${wr} · 均盈 ${mp}${enough ? '' : ' · 样本不足'}</span></div>`;
+    }).join('');
+    const base = MODESTAT.stats.baseline || {};
+    const baseTxt = base.n ? ` · 全局 ${base.n} 笔 · 胜率 ${(base.winRate * 100).toFixed(1)}% · 均盈 ${(base.meanPnl || 0).toFixed(2)}%` : '';
+    modePanel = `<details class="fa-mode-fold" open>
+      <summary><b>模式择优（取长补短）</b><em>按三家各自阶段统计 · 每格≥${MODE_SELECT.MIN_SAMPLE}笔才覆盖教材默认 · 随实盘积累调优${baseTxt}</em></summary>
+      <div class="fa-mode-rows">${rows || '<div class="fa-mode-row">暂无可统计的已结算记录，保持教材默认顺序。</div>'}</div>
+    </details>`;
+  }
 
   const planPx = r => {
     const lo = r.planLow == null ? null : Number(r.planLow);
@@ -5898,11 +6279,14 @@ function renderFourAccounts() {
           const srcTag = r.teach
             ? `<div class="fa-src">买点来自 ${stratEsc(FOUR.name[kd] || kd)} 教材${(r.alsoBy && r.alsoBy.length) ? ' · 另 ' + r.alsoBy.map(x => stratEsc(FOUR.name[x] && FOUR.name[x].replace('同学', '') || x)).join('/') + ' 也认可' : ''}</div>`
             : '';
+          const modeBadge = r.modeLabel
+            ? `<div class="fa-mode">${stratEsc(r.modeLabel)}${r.favored ? ' · <b class="up">优选</b>' : ''}</div>`
+            : '';
           return `<tr>
-            <td data-label="名称" class="pl-name"><b>${stratEsc(r.name)}</b> <em>${stratEsc(r.code)}</em>${srcTag}</td>
+            <td data-label="名称" class="pl-name"><b>${stratEsc(r.name)}</b> <em>${stratEsc(r.code)}</em>${srcTag}${modeBadge}</td>
             <td data-label="计划买点"><b>${planPx(r)}</b></td>
             <td data-label="计划时间"><b>${stratEsc(r.planTime || '09:30')}</b></td>
-            <td data-label="触发条件" class="pl-long">${stratEsc(r.planNote || r.planText || '—')}${r.whyBuy ? `<div class="fa-why">为什么买：${stratEsc(r.whyBuy)}</div>` : ''}${r.whyBoard && kd !== 'zqnvwang' && kd !== 'xiaobing' ? `<div class="fa-why">为什么敢追板：${stratEsc(r.whyBoard)}</div>` : ''}</td>
+            <td data-label="触发条件" class="pl-long">${stratEsc(r.planNote || r.planText || '—')}${r.whyBuy ? `<div class="fa-why">为什么买：${stratEsc(r.whyBuy)}</div>` : ''}${r.whyBoard && kd !== 'zqnvwang' && kd !== 'xiaobing' ? `<div class="fa-why">为什么敢追板：${stratEsc(r.whyBoard)}</div>` : ''}${r.rankReason ? `<div class="fa-why">模式择优：${stratEsc(r.rankReason)}</div>` : ''}</td>
             <td data-label="状态" class="${filled ? 'up' : (skipped ? 'dn' : '')}">${filled
               ? '已成交 ' + Number(r.buyPrice).toFixed(2) + ' @ ' + stratEsc(r.buyTs || r.recTime || r.recSec || '—')
               : (skipped ? '已跳过 · ' + stratEsc(r.skipReason || '不跟') : '等触发')}</td>
@@ -5935,18 +6319,18 @@ function renderFourAccounts() {
     </table>` : '<div class="track-empty">这套战法现在空仓（没有持仓）。</div>';
 
   const closedBox = closed.length ? `
-    <details class="track-hist" open>
+    <details class="track-hist">
       <summary>已结算（${closed.length} 笔）</summary>
       <table class="track-table">
         <thead><tr><th>日期</th><th>名称</th><th>推荐时间</th><th>买价</th><th>卖价</th><th>盈亏</th><th>卖出原因</th></tr></thead>
         <tbody>${closed.map(r => `<tr>
-          <td>${String(r.date || '').slice(4, 6)}-${String(r.date || '').slice(6, 8)}</td>
-          <td><b>${stratEsc(r.name)}</b> <em>${stratEsc(r.code)}</em></td>
-          <td><b>${stratEsc(r.recTime || '—')}</b></td>
-          <td>${r.buyPrice == null ? '—' : Number(r.buyPrice).toFixed(2)}</td>
-          <td>${r.closePrice == null ? '—' : Number(r.closePrice).toFixed(2)}</td>
-          <td class="${(r.pnlPct || 0) > 0 ? 'up' : 'dn'}">${r.pnlPct == null ? '—' : (r.pnlPct > 0 ? '+' : '') + Number(r.pnlPct).toFixed(1) + '%'}</td>
-          <td class="track-adv">${stratEsc(r.closeReason || '—')}</td>
+          <td data-label="日期">${String(r.date || '').slice(4, 6)}-${String(r.date || '').slice(6, 8)}</td>
+          <td data-label="名称"><b>${stratEsc(r.name)}</b> <em>${stratEsc(r.code)}</em></td>
+          <td data-label="推荐时间"><b>${stratEsc(r.recTime || '—')}</b></td>
+          <td data-label="买价">${r.buyPrice == null ? '—' : Number(r.buyPrice).toFixed(2)}</td>
+          <td data-label="卖价">${r.closePrice == null ? '—' : Number(r.closePrice).toFixed(2)}</td>
+          <td data-label="盈亏" class="${(r.pnlPct || 0) > 0 ? 'up' : 'dn'}">${r.pnlPct == null ? '—' : (r.pnlPct > 0 ? '+' : '') + Number(r.pnlPct).toFixed(1) + '%'}</td>
+          <td data-label="卖出原因" class="track-adv">${stratEsc(r.closeReason || '—')}</td>
         </tr>`).join('')}</tbody>
       </table>
     </details>` : '';
@@ -5971,10 +6355,11 @@ function renderFourAccounts() {
           <div class="fa-stat"><span>持仓</span><b>${rows.length} 只（${FOUR.rules[tab]}）</b></div>
           <div class="fa-stat"><span>待触发计划</span><b>${plans.filter(r => r.status === 'planned').length} 只</b></div>
         </div>
+        ${modePanel}
         ${planBox}
         ${holdings}
         ${closedBox}
-        <div class="track-note">口径：9:25 出计划买点与区间，<b>盘中现价进入本人区间才确认成交</b>，成交价取确认那一刻的现价快照、时间记到秒（例如 10:07:33），不再统一按 9:30 开盘价。买入从现金扣（成交额 + 佣金万 2.5 最低 5 元 + 过户费 0.001%），卖出回款扣（佣金 + 印花税 0.05% + 过户费），结算的盈亏是扣完双边费用的净额。每人起始 10 万、跨日滚动：亏了本金变少，第二天只能拿剩下的钱下单，买不起 1 手就不做。四人统一不买一字板、不在涨停价买入。<b>T+1 硬门槛（散户实情）：今天买的票今天一律不卖</b>，任何卖点当日触发都只提示、次日才执行。各人卖点按教材：小冰同学 D2 收盘、庄主破买入日低点次日开盘走、周期女王跌破买入日最低价次日走、龙行刺 4% 止损一破次日开盘走。</div>
+        <details class="fa-note-fold"><summary>口径与费用说明（点开看）</summary><div class="track-note">口径：9:25 出计划买点与区间，<b>盘中现价进入本人区间才确认成交</b>，成交价取确认那一刻的现价快照、时间记到秒（例如 10:07:33），不再统一按 9:30 开盘价。买入从现金扣（成交额 + 佣金万 2.5 最低 5 元 + 过户费 0.001%），卖出回款扣（佣金 + 印花税 0.05% + 过户费），结算的盈亏是扣完双边费用的净额。每人起始 10 万、跨日滚动：亏了本金变少，第二天只能拿剩下的钱下单，买不起 1 手就不做。四人统一不买一字板、不在涨停价买入。<b>T+1 硬门槛（散户实情）：今天买的票今天一律不卖</b>，任何卖点当日触发都只提示、次日才执行。各人卖点按教材：小冰同学 D2 收盘、庄主破买入日低点次日开盘走、周期女王跌破买入日最低价次日走、龙行刺 4% 止损一破次日开盘走。</div></details>
       </div>
     </div>`;
   host.querySelectorAll('.fa-tab').forEach(b => b.onclick = () => {
@@ -5984,6 +6369,7 @@ function renderFourAccounts() {
 }
 
 function renderPapersim() {
+  renderTrackPanel();
   renderFourAccounts();
   const host = document.getElementById('papersimBody');
   if (!host) return;

@@ -144,24 +144,18 @@ public class TradeWatchService extends Service {
         Set<String> seen = new HashSet<String>(sp.getStringSet("seen", new HashSet<String>()));
         String baseDate = sp.getString("base_date", "");
 
-        // 一字/封板票的开板、回封提醒（服务端已经判好，这里只负责推）
-        List<JSONObject> alerts = new ArrayList<JSONObject>();
-        collect(data.optJSONArray("alerts"), alerts);
-
         if (!today.equals(baseDate)) {
             Set<String> baseline = new HashSet<String>();
             for (JSONObject r : all) {
                 if (hasBuyToday(r, today)) baseline.add(buyKey(r));
                 if (hasSellToday(r, today)) baseline.add(sellKey(r));
             }
-            for (JSONObject a : alerts) baseline.add(alertKey(a));
             saveState(today, baseline);
             return;
         }
 
         List<JSONObject> newBuys = new ArrayList<JSONObject>();
         List<JSONObject> newSells = new ArrayList<JSONObject>();
-        List<JSONObject> newAlerts = new ArrayList<JSONObject>();
         Set<String> current = new HashSet<String>();
 
         // 买入、卖出各记一个独立标记：当天买入当天止损的票，
@@ -176,13 +170,8 @@ public class TradeWatchService extends Service {
                 if (current.add(sk) && !seen.contains(sk)) newSells.add(r);
             }
         }
-        for (JSONObject a : alerts) {
-            String ak = alertKey(a);
-            if (current.add(ak) && !seen.contains(ak)) newAlerts.add(a);
-        }
-
         saveState(today, current);
-        if (newBuys.isEmpty() && newSells.isEmpty() && newAlerts.isEmpty()) return;
+        if (newBuys.isEmpty() && newSells.isEmpty()) return;
 
         Map<String, JSONObject> quoteMap = new HashMap<String, JSONObject>();
         StringBuilder codes = new StringBuilder();
@@ -211,40 +200,6 @@ public class TradeWatchService extends Service {
 
         for (JSONObject r : newBuys) notifyBuy(r, quoteMap.get(r.optString("code", "")));
         for (JSONObject r : newSells) notifySell(r);
-        for (JSONObject a : newAlerts) notifyAlert(a);
-    }
-
-    /** 提醒：一字/封板开板·回封（盘口观察）。
-     *  v1.6 口径：`buyable`（买点成立但没成交：备选/名额满/资金不足/挂不进/回踩未完）
-     *  一律不弹通知——门槛不能买的不打扰，只留在服务端账本与页面复盘。开板/回封保留。 */
-    private void notifyAlert(JSONObject a) {
-        String type = a.optString("type", "open");
-        if ("buyable".equals(type)) return;
-        // 10:30 后的午后开板/回封：只留服务端账本与页面复盘，手机不弹通知（v2.3.34）
-        if (a.optBoolean("afterCutoff", false)) return;
-        String name = a.optString("name", "-");
-        String code = a.optString("code", "");
-        String t = a.optString("at", "");
-        if (t.length() >= 5) t = t.substring(0, 5);
-
-        double px = a.optDouble("price", Double.NaN);
-        double lu = a.optDouble("limitUp", Double.NaN);
-
-        boolean reseal = "reseal".equals(type);
-        String title = (reseal ? "回封 " : "开板 ") + name + " " + code;
-
-        int lbc = a.optInt("lbc", 0);
-
-        String boards = lbc >= 2 ? lbc + " 连板" : "首板";
-        String summary = "现价 " + fmt(px) + " · 涨停 " + fmt(lu) + " · " + boards;
-        String big = (reseal ? "已回封涨停线 · " : "已跌破涨停价 · ")
-                + "现价 " + fmt(px) + " · 涨停 " + fmt(lu)
-                + "\n" + boards + " · " + t + "\n"
-                + (reseal
-                    ? "龙行刺买三 / 庄主弱转强 会在回封价（涨停价）成交并记入胜率"
-                    : "开板不追；等重新封回涨停价才按本人买点成交");
-
-        NotifyHelper.alert(this, alertKey(a), title, summary, big);
     }
 
     private void notifyBuy(JSONObject r, JSONObject q) {
@@ -334,15 +289,6 @@ public class TradeWatchService extends Service {
 
     private static String sellKey(JSONObject r) {
         return r.optString("id", "") + "#sell";
-    }
-
-    /** 开板/回封标记：服务端 id 已经是「日期|类型|代码」，直接加后缀即可去重 */
-    private static String alertKey(JSONObject a) {
-        String id = a.optString("id", "");
-        if (id.length() == 0) {
-            id = a.optString("code", "") + "|" + a.optString("type", "open") + "|" + a.optString("ts", "");
-        }
-        return id + "#alert";
     }
 
     private void saveState(String date, Set<String> seen) {

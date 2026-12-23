@@ -137,6 +137,8 @@ EXCLUDE_FILES = {
     'data/_srv_senti.json',
     'data/_srv_senti_fixed.json',
     'data/_srv_senti_v2367.json',
+    # 复盘快照射期生成：线上由后台循环/手动接口重建，不随包分发本地快照
+    'data/daily-recap.json',
 }
 # 根目录下划线开头的临时文件（抓数脚本 dump、代理列表、无头浏览器日志）不进包
 EXCLUDE_ROOT_PREFIX = ('_',)
@@ -156,6 +158,10 @@ SERVER_DEV_FILES = {
     'server/test_morning_api.py', 'server/test_morning_http.py',
     'server/test_papersim_api.py', 'server/test_quote_resilience.py',
     'server/test_trade_day.py',
+}
+# 虽命中开发期前缀，但属于运行期链路、必须随包分发的脚本（bridge 子进程调用）
+SERVER_KEEP_FILES = {
+    'server/build_daily_recap.js',
 }
 
 
@@ -224,11 +230,27 @@ def collect_files(root):
             # 根目录下划线开头的临时脏文件一律不进包
             if rel_dir == '.' and fn.startswith(EXCLUDE_ROOT_PREFIX):
                 continue
+            # 根目录 tmp_* 一次性脚本（本地审计/覆盖检查，运行期不依赖）
+            if rel_dir == '.' and fn.startswith('tmp_'):
+                continue
+            # data/ 根目录下划线开头的探针 dump 与测试样本：离线脚本与本地单测用，
+            # 不随发布包分发（本地副本保留，test_*.js 仍可在开发机跑）。
+            if rel_dir == 'data' and fn.startswith('_'):
+                continue
+            # data/ 离线回测/评估产物：前端与运行期服务不读，不随包分发（本地保留供
+            # 离线 eval 脚本复现）。仅 kb-rule-validation.json 被战法学习页引用，必须保留。
+            if rel_dir == 'data' and fn.startswith('kb-') and fn != 'kb-rule-validation.json':
+                continue
+            if rel_dir == 'data' and fn.startswith('xiaobing-'):
+                continue
+            # 离线竞价合并窗口包（build_auction_backfill_bundle.py 产物），运行期不读。
+            if rel_dir == 'data' and fn.startswith('auction-backfill-20261130-20261204'):
+                continue
             # EXCLUDE_FILES 同时支持「文件名」与「相对路径」两种写法
             if ext in EXCLUDE_EXT or fn in EXCLUDE_FILES or rel in EXCLUDE_FILES:
                 continue
-            # server/ 开发期脚本不进发布包
-            if rel in SERVER_DEV_FILES or fn.startswith(SERVER_DEV_PREFIXES):
+            # server/ 开发期脚本不进发布包（SERVER_KEEP_FILES 内的运行期脚本放行）
+            if rel in SERVER_DEV_FILES or (fn.startswith(SERVER_DEV_PREFIXES) and rel not in SERVER_KEEP_FILES):
                 continue
             # 根目录的交付 zip 不打包：它们是构建产物，打进去会形成套娃递归，
             # 每构建一次包就增大一次。deploy_in/ 里的离线包由 build 单独注入。

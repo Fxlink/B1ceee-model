@@ -457,8 +457,8 @@
       var x = String(g || '').toUpperCase().charAt(0);
       return { S: 0, A: 1, B: 2, C: 3 }[x] == null ? 4 : { S: 0, A: 1, B: 2, C: 3 }[x];
     }
-    // 展开默认：S 级默认全展开（一眼看清为什么买），A 级及以下默认折叠（点开参考）
-    function defaultOpen(r) { return gradeRank(r.grade) === 0; }
+    // 展开默认：全部收起，点行才看教材依据/买点明细（简洁默认，点开看详细）
+    function defaultOpen(r) { return false; }
     function isOpen(r) {
       var k = String(r.code);
       return Object.prototype.hasOwnProperty.call(toggled, k) ? !!toggled[k] : defaultOpen(r);
@@ -530,7 +530,6 @@
           ? '<span class="' + (px.pct > 0 ? 'bt-up' : px.pct < 0 ? 'bt-down' : '') + '">' +
             (px.pct > 0 ? '+' : '') + px.pct + '%</span>' : '';
         var detail = isOpen(r);
-        var isS = gradeRank(r.grade) === 0;
         var tgBadge = '';
         if (g && TG) {
           var b = TG.badge(g);
@@ -545,7 +544,7 @@
           '<td class="bt-px">' + esc(r.buyLow) + '~' + esc(r.buyHigh) + '</td>' +
           '<td class="bt-cur">' + (px ? esc(px.price) : '—') + ' ' + pctTxt + '</td>' +
           '<td><span class="mr-status mr-s-' + esc(s.key) + '">' + esc(s.label) + '</span></td>' +
-          '<td class="bt-act-hint">' + (detail ? '▲ 收起' : (isS ? '▼ 看教材依据' : '▼ 点开参考')) + '</td>' +
+          '<td class="bt-act-hint">' + (detail ? '▲ 收起' : '▼ 点开参考') + '</td>' +
           '</tr>' +
           (detail
             ? '<tr class="bt-detail-row"><td colspan="7">' + tableDetailHtml(r, s, esc, g) + '</td></tr>'
