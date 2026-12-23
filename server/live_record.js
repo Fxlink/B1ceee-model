@@ -372,7 +372,13 @@ async function fetchCycle() {
     if (!j.ok || !j.data) return null;
     const d = j.data;
     if (!d.today) return null;
-    const res = CYCLE.judgeCycle(d.today, d.history || [], { prevPhase: null });
+    /* v2.3.88 修（2026-12-22）：判定基准必须用 base（最后一根完整交易日收盘），
+       不能拿 9:25 残缺的 today —— 教材与 build_cycle 注释都写明「9:25 一律用 base」。
+       旧写法传 today，9:25 只有 5 家涨停，判出「涨停 48→5」，把修复日硬判成切割期。
+       同时把缺口信息传进去，缺日时 cycle.js 才能降级告警而不是硬算环比。 */
+    const judgeOn = d.base || d.today;
+    const gap = d.staleGap || d.historyGap || null;
+    const res = CYCLE.judgeCycle(judgeOn, d.history || [], { prevPhase: null, dataGap: gap });
     return res || null;
   } catch (e) {
     log('周期阶段判定获取失败：' + e.message);
@@ -473,6 +479,15 @@ function buildSignalRow(data, today, cycle) {
       return;
     }
     if (x.grade !== 'S') return;
+    // 空仓红线/阶段禁止：一条都不做时不能再挂「可买」，否则页面出现「今日不参与却推荐 1 只」的自相矛盾。
+    if (built.verdict && built.verdict.level === 'empty') {
+      blocked.push({
+        code: x.code, name: x.name, grade: x.grade, gap: x.gap,
+        reason: '今日不参与（' + (built.verdict.title || '空仓') + '）'
+          + (built.verdict.desc ? '：' + built.verdict.desc : ''),
+      });
+      return;
+    }
     if (!x.buyable) {
       blocked.push({
         code: x.code, name: x.name, grade: x.grade, gap: x.gap,
@@ -487,7 +502,7 @@ function buildSignalRow(data, today, cycle) {
       stop: p2(buy * 0.965),                 // 与 buildPlan 一致：统一 -3.5%
       lu: p2(x.limitUp), preClose: p2(x.preClose),
       lbc: x.lbc, ystatus: x.ystatus,
-      amountYi: x.amountYi, amRatio: x.amRatio, aucTurn: x.aucTurn,
+      amountYi: x.amountYi, aucVol: x.aucVol, aucAmt: x.aucAmt, amRatio: x.amRatio, aucTurn: x.aucTurn,
       breakCount: x.breakCount, sealFund: x.sealFund,
       sector: x.sector, sectorCount: x.sectorCount,
       // ── 教材依据（庄主 + 周期女王）：随信号落盘，事后能回溯「当时为什么买」──

@@ -50,7 +50,8 @@ function timeToMin(t) {
   if (!t) return null;
   const p = String(t).split(':').map(Number);
   if (p.length < 2 || !isFinite(p[0])) return null;
-  return p[0] * 60 + p[1];
+  const v = p[0] * 60 + p[1];
+  return v > 0 ? v : null;   // 00:00:00 是「字段缺失」的占位，不是竞价封板
 }
 
 function fmtPct(v, digits = 1) {
@@ -180,10 +181,12 @@ function boardType(x) {
   const first = timeToMin(x.firstTime);
   const brk = num(x.breakCount);
   const to = num(x.turnover);
-  if (first != null && first <= 9 * 60 + 26 && brk === 0 && to < 3) return '一字板';
-  if (first != null && first <= 9 * 60 + 26 && brk > 0) return 'T字板';
-  if (to >= 25) return '换手板';
+  // 首封时间缺失（东财个别池返回 00:00:00）不能当「竞价封板」判成一字板——
+  // 2026-12-22 复盘就因此把整池票塞进「买不到」名单、接力池空仓。
   if (first == null) return '—';
+  if (first <= 9 * 60 + 26 && brk === 0 && to != null && to < 3) return '一字板';
+  if (first <= 9 * 60 + 26 && brk > 0) return 'T字板';
+  if (to != null && to >= 25) return '换手板';
   if (first <= 9 * 60 + 35) return '开盘板';
   if (first <= 10 * 60 + 30) return '早盘板';
   if (first <= 11 * 60 + 30) return '上午板';
@@ -207,8 +210,14 @@ function scoreRelay(x, hotSectors) {
   let score = 40;
 
   // 1) 封单强度 = 封单额 / 成交额（中位 0.08，p75 0.15，p90 0.29）
-  const sealRatio = num(x.amount) > 0 ? num(x.sealFund) / num(x.amount) : 0;
-  if (sealRatio >= 0.3) { score += 14; reasons.push(`封单 ${yi(x.sealFund).toFixed(2)} 亿，封单/成交 ${sealRatio.toFixed(2)}，封板极硬`); }
+  // 字段缺失（东财个别池 amount/sealFund 返回 0）时不评分，也不按「封单极薄」扣分，
+  // 否则整池票被同一笔缺失拖成低分，接力池就永远空着。
+  const amtNum = num(x.amount), sealNum = num(x.sealFund);
+  const sealKnown = amtNum != null && amtNum > 0 && sealNum != null && sealNum > 0;
+  const sealRatio = sealKnown ? sealNum / amtNum : null;
+  if (!sealKnown) {
+    risks.push('封单额/成交额缺失（数据源未返回），封板强度未评估');
+  } else if (sealRatio >= 0.3) { score += 14; reasons.push(`封单 ${yi(x.sealFund).toFixed(2)} 亿，封单/成交 ${sealRatio.toFixed(2)}，封板极硬`); }
   else if (sealRatio >= 0.15) { score += 9; reasons.push(`封单 ${yi(x.sealFund).toFixed(2)} 亿，封单/成交 ${sealRatio.toFixed(2)}，封板较硬`); }
   else if (sealRatio >= 0.08) { score += 4; reasons.push(`封单/成交 ${sealRatio.toFixed(2)}，封板一般（市场中位水平）`); }
   else if (sealRatio >= 0.03) { score -= 2; risks.push(`封单/成交仅 ${sealRatio.toFixed(2)}，低于市场中位，封板不牢`); }
@@ -216,10 +225,12 @@ function scoreRelay(x, hotSectors) {
 
   // 2) 首封时间（中位在 13:00 之后，越早越强）
   const fm = timeToMin(x.firstTime);
-  if (fm != null && fm <= 9 * 60 + 35) { score += 12; reasons.push(`${x.firstTime} 开盘数分钟内快速封板，全天在涨幅榜/涨速榜首屏，人气最足`); }
-  else if (fm != null && fm <= 10 * 60 + 30) { score += 8; reasons.push(`${x.firstTime} 早盘封板，曝光充分、人气足`); }
-  else if (fm != null && fm <= 11 * 60 + 30) { score += 4; reasons.push(`${x.firstTime} 上午封板`); }
-  else if (fm != null && fm > 14 * 60) { score -= 7; risks.push(`${x.firstTime} 尾盘才封，偷袭板，次日溢价弱`); }
+  if (fm == null) {
+    risks.push('首封时间缺失，封板节奏未评估');
+  } else if (fm <= 9 * 60 + 35) { score += 12; reasons.push(`${x.firstTime} 开盘数分钟内快速封板，全天在涨幅榜/涨速榜首屏，人气最足`); }
+  else if (fm <= 10 * 60 + 30) { score += 8; reasons.push(`${x.firstTime} 早盘封板，曝光充分、人气足`); }
+  else if (fm <= 11 * 60 + 30) { score += 4; reasons.push(`${x.firstTime} 上午封板`); }
+  else if (fm > 14 * 60) { score -= 7; risks.push(`${x.firstTime} 尾盘才封，偷袭板，次日溢价弱`); }
 
   // 3) 开板次数（分歧程度）
   const brk = num(x.breakCount);
@@ -233,8 +244,11 @@ function scoreRelay(x, hotSectors) {
   else if (lbc >= 4) { score -= 5; risks.push(`${lbc} 连板高位，一旦断板杀跌幅度大`); }
 
   // 5) 换手率（缩量板开板抛压集中，过热板次日抛压大）
+  // 涨停票换手不可能真为 0，取到 0/空一律按「缺失」处理，不当作缩量板扣分。
   const to = num(x.turnover);
-  if (to < 2) { score -= 8; risks.push(`换手仅 ${to.toFixed(1)}%，缩量板，筹码未交换，一开板抛压集中`); }
+  if (to == null || to <= 0) {
+    risks.push('换手率缺失，筹码交换程度未评估');
+  } else if (to < 2) { score -= 8; risks.push(`换手仅 ${to.toFixed(1)}%，缩量板，筹码未交换，一开板抛压集中`); }
   else if (to >= 5 && to <= 20) { score += 7; reasons.push(`换手 ${to.toFixed(1)}%，充分换手且不过热`); }
   else if (to > 35) { score -= 8; risks.push(`换手 ${to.toFixed(1)}%，筹码剧烈换手，次日抛压大`); }
   else if (to >= 20) { score += 2; risks.push(`换手 ${to.toFixed(1)}%，偏热`); }
@@ -253,6 +267,14 @@ function scoreRelay(x, hotSectors) {
     return hn && sec && (hn.includes(sec) || sec.includes(hn));
   });
   if (hotHit) { score += 5; reasons.push(`${sec} 属于当日热点板块，有板块效应`); }
+
+  // 8) 缺失项总罚：封板强度三项里缺两项以上，说明这一天池数据不完整，
+  // 评分只能算「已知信息的估计」，压到观察区，不许冒充高置信接力票。
+  const missing = [!sealKnown, fm == null, !(to != null && to > 0)].filter(Boolean).length;
+  if (missing >= 2) {
+    score -= 6;
+    risks.push(`封板强度关键字段缺 ${missing}/3 项，评分已下调，只作观察`);
+  }
 
   score = Math.max(0, Math.min(100, score));
 
@@ -403,7 +425,16 @@ function buildDragonPool(pool, marketCtx) {
   const excluded = { st: 0, notMainBoard: 0, oneWordBoard: 0, weakSeal: 0, scoreLow: 0 };
 
   /* --- 接力池：今日主板涨停股 --- */
-  const relayAll = (data.zt || []).filter(x => {
+  // 东财涨停池分页偶发把同一只票回两次（2026-12-22 凯撒旅业就重复上榜），
+  // 不去重会让名单里同一只票占两个位置、把别的票挤出去。
+  const ztSeen = new Set();
+  const ztRows = (data.zt || []).filter(x => {
+    const c = String(x.code);
+    if (ztSeen.has(c)) return false;
+    ztSeen.add(c);
+    return true;
+  });
+  const relayAll = ztRows.filter(x => {
     if (isST(x.name)) { excluded.st++; return false; }
     if (!isMainBoard(x.code)) { excluded.notMainBoard++; return false; }
     return true;
@@ -433,7 +464,14 @@ function buildDragonPool(pool, marketCtx) {
   const zbMap = {};
   (data.zb || []).forEach(x => { zbMap[String(x.code)] = x; });
 
-  const sniperAll = (data.gainers || []).filter(g => {
+  const gSeen = new Set();
+  const gainerRows = (data.gainers || []).filter(g => {
+    const c = String(g.code);
+    if (gSeen.has(c)) return false;
+    gSeen.add(c);
+    return true;
+  });
+  const sniperAll = gainerRows.filter(g => {
     if (isST(g.name)) return false;
     if (!isMainBoard(g.code)) return false;
     const chg = num(g.changePct);
@@ -489,7 +527,7 @@ function buildDragonPool(pool, marketCtx) {
     state, cash,
     relay, relayWatch, sniper: sniperAll,
     counts: {
-      ztTotal: (data.zt || []).length,
+      ztTotal: ztRows.length,
       mainBoardZt: relayAll.length,
       relayQualified: relay.length,
       sniperQualified: sniperAll.length,

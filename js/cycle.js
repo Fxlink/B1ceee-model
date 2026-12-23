@@ -157,7 +157,17 @@
     opt = opt || {};
     const T = normDay(today) || normDay({});
     const hist = (history || []).map(normDay).filter(Boolean);
-    const P = hist.length >= 2 ? hist[hist.length - 2] : null;
+    /* v2.3.88 修（2026-12-22）：history 在 9:25 竞价时**不含今日**（今日还没收盘落盘），
+       末尾那条就是「昨日」；旧写法固定取倒数第二条，等于把「前日」当昨日。
+       实测 12-21/12-22 连续两天把 1217（涨停 48、最高 4 板）当成「昨」，
+       判出「最高板 4→3 高度掉档」的切割期，而真实昨日 1218 是 3 板、高度没掉。
+       现在按日期对齐：末尾那条等于今日（或基准日）才算「含今日」，否则末尾即昨日。 */
+    const _lastD = hist.length ? String(hist[hist.length - 1].date || '') : '';
+    const _tD = String(T.date || '');
+    const _histHasToday = !!(_lastD && _tD && _lastD === _tD);
+    const P = (_histHasToday && hist.length >= 2)
+      ? hist[hist.length - 2]
+      : (!_histHasToday ? (hist[hist.length - 1] || null) : null);
 
     const reasons = [];
     const warnings = [];
@@ -265,7 +275,7 @@
     /* ===== 5) 确认攻击：三项同时成立且不是第一天 ===== */
     const allThree = sustain.ok && contain.ok && hard.ok;
     const prevConfirm = opt.prevPhase === 'confirm' ||
-      (hist.length >= 2 && (P.limitUp >= 80 && P.maxBoards >= 4 && P.multiBoards >= 8 &&
+      (!!P && (P.limitUp >= 80 && P.maxBoards >= 4 && P.multiBoards >= 8 &&
         (P.brokenRate == null || P.brokenRate <= 22)));
     if (allThree && prevConfirm) {
       reasons.push(sustain.text + '：高度未断，领涨仍在');

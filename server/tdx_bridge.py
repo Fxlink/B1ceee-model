@@ -17,6 +17,7 @@ from urllib.request import Request, urlopen
 from urllib.parse import urlparse, parse_qs, quote
 
 from config import conf, conf_int
+import breadth_source as BREADTH_SOURCE
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TDX_ZXG = conf('WORKBENCH_TDX_ZXG') or r'D:\tdx\T0002\blocknew\zxg.blk'
@@ -362,6 +363,11 @@ def fetch_kline(code, setcode=None, n=120):
 # 前端只能把这票判成「缺昨日成交额，硬门槛无法确认」。这里按代码回补日K成交额：
 # 东财 push2his（精确，元）→ 腾讯日K估算（volume×close，标记 estimated）→ 落盘缓存。
 AMOUNT_CACHE_DIR = os.path.join(ROOT, 'data', '_bt_cache', 'amount')
+# 涨停/炸板池快照：封单额 / 开板次数 / 首封/末封时间 属盘中池内事实，日 K 无法反推；
+# 每日收盘后把当日涨停池落盘归档，供复盘/回测读取（历史深窗口需回填流程补）。
+POOL_DIR = os.path.join(ROOT, 'data', '_bt_cache', 'pools')
+# 日K 刷新失败台账（refresh_kline_raw.py 写入）：供健康态展示本轮 ok/fresh/fail 计数。
+KLINE_RAW_CACHE_DIR = os.path.join(ROOT, 'data', '_bt_cache', 'kline_raw')
 
 
 def _amount_cache_path(date):
@@ -654,6 +660,29 @@ def _snapshot_daily_loop():
         time.sleep(120)
 
 
+def _recap_daily_loop():
+    """收盘后基于当日已落盘的情绪/池快照生成盘后复盘（15:32 后窗口，每日一次幂等）。
+
+    必须晚于快照日更：复盘读的是收盘后的完整情绪记录，不抢在采集之前跑。
+    与快照循环解耦——快照失败不应阻断复盘生成；复盘也不反写行情。
+    """
+    last_run = ''
+    while True:
+        try:
+            now = time.localtime()
+            hm = now.tm_hour * 100 + now.tm_min
+            today = time.strftime('%Y%m%d', now)
+            weekday = now.tm_wday < 5
+            if weekday and 1532 <= hm < 1700 and last_run != today:
+                ok, msg = build_recap_now()
+                print('[盘后复盘] %s %s' % ('成功' if ok else '失败', msg))
+                if ok:
+                    last_run = today
+        except Exception as e:
+            print('[盘后复盘] 异常：%s' % e)
+        time.sleep(120)
+
+
 # ---------- HTTP 服务 ----------
 
 # ---------- 涨停/炸板/跌停池 + 涨幅榜（东方财富公开接口，供龙轩龙战法使用） ----------
@@ -664,6 +693,7 @@ EM_UT = '7eea3edcaed734bea9cbfc24409ed989'
 _em_cache = {}
 EM_TTL = 20  # 秒（盘中缓存越短越跟手；再短会把东财打爆）
 POOL_CACHE_FILE = os.path.join(ROOT, 'data', 'pool-cache.json')
+RECAP_FILE = os.path.join(ROOT, 'data', 'daily-recap.json')
 
 _EM_HOSTS = {
     'push2ex.eastmoney.com': ['push2ex.eastmoney.com', '1.push2ex.eastmoney.com', '82.push2ex.eastmoney.com'],
@@ -1013,6 +1043,27 @@ def _prev_lbc(code, date):
     return cnt
 
 
+_BREADTH_CACHE = {'date': None, 'data': None}
+
+
+def get_breadth_today():
+    """收盘后取全市场涨跌家数（多源兜底）；盘中未收盘返回 None，不固化半天数据。
+
+    当日结果按日期缓存，避免每次刷新都跑全市场分页扫描。采集口径见 breadth_source。
+    """
+    now = time.localtime()
+    hm = now.tm_hour * 100 + now.tm_min
+    if hm < 1505:
+        return None
+    today = time.strftime('%Y%m%d')
+    if _BREADTH_CACHE['date'] == today and _BREADTH_CACHE['data']:
+        return _BREADTH_CACHE['data']
+    res = BREADTH_SOURCE.collect_breadth()
+    _BREADTH_CACHE['date'] = today
+    _BREADTH_CACHE['data'] = res
+    return res
+
+
 def fetch_sentiment(date=None):
     """情绪周期三件套：涨停 / 炸板 / 跌停。炸板率是退潮最灵敏的先行指标。"""
     date = date or time.strftime('%Y%m%d')
@@ -1042,6 +1093,8 @@ def fetch_sentiment(date=None):
             market_amount = round(_ma, 2) if _ma > 0 else None
     except Exception:
         pass
+    # 全市场涨跌家数（收盘后多源兜底采集；盘中为 None，不固化半天数据）
+    breadth = get_breadth_today()
     # 形态/承接计数（日级汇总；缺行情时为 None，不默认 0）
     one_word = [x for x in zt_items if str(x.get('firstTime') or '') == '09:25:00'
                 and (x.get('breakCount') or 0) == 0]
@@ -1118,6 +1171,11 @@ def fetch_sentiment(date=None):
         'earthSky': earthSky,
         'marketAmount': market_amount,
         'indexPct': index_pct,
+        'advCount': (breadth or {}).get('adv'),
+        'decCount': (breadth or {}).get('dec'),
+        'flatCount': (breadth or {}).get('flat'),
+        'breadthTotal': (breadth or {}).get('total'),
+        'breadthSource': (breadth or {}).get('source'),
         'ztCodes': zt_codes,
         'dtCodes': dt_codes,
         'boardDist': board_dist,
@@ -1188,6 +1246,25 @@ def _hist_record(date):
     except Exception:
         return None
     return None
+
+
+def _latest_hist_field_before(date, field):
+    """取 date 之前最近一条 field 非空的落盘情绪记录。
+    晋级率/溢价是 T+1 回填：当日记录次日才回填，早盘最近一条往往还是 null；
+    因此向前回溯到上一条真正有值的记录，缺记录/缺文件返回 None，不反推、不填 0。"""
+    if not date or not os.path.exists(SENTI_HIST):
+        return None
+    try:
+        data = json.load(open(SENTI_HIST, encoding='utf-8')) or {}
+        hist = [h for h in (data.get('history') or [])
+                if h.get('date') and h['date'] < date]
+        hist.sort(key=lambda h: h['date'])
+        for h in reversed(hist):
+            if h.get(field) is not None:
+                return h
+        return None
+    except Exception:
+        return None
 
 
 def _attach_sector_concept(rec):
@@ -1426,6 +1503,9 @@ def build_cycle():
                      'skyGround': s.get('skyGround'), 'earthSky': s.get('earthSky'),
                      'marketAmount': s.get('marketAmount'),
                      'indexPct': s.get('indexPct'),
+                     'advCount': s.get('advCount'), 'decCount': s.get('decCount'),
+                     'flatCount': s.get('flatCount'), 'breadthTotal': s.get('breadthTotal'),
+                     'breadthSource': s.get('breadthSource'),
                      'ztCodes': s.get('ztCodes'), 'dtCodes': s.get('dtCodes')})
         _attach_sector_concept(live)
 
@@ -2608,6 +2688,7 @@ def data_health_snapshot():
         },
         # 看门狗自己的心跳：lastCheck 停在很久以前，说明看门狗线程根本没跑起来（旧进程/线程挂了）
         'watchdog': dict(_WD),
+        'eod': dict(_EOD),
         'ledger': _latest_auto_track(),
         'quote': dict(_QUOTE_HEALTH),
         'serverTime': time.strftime('%Y-%m-%d %H:%M:%S'),
@@ -2722,6 +2803,104 @@ def run_backfill_now():
         return False, str(e)
 
 
+def _load_recap():
+    """读取盘后复盘历史（按日期升序）。文件缺失/损坏时返回空列表，不阻断主链路。"""
+    try:
+        if os.path.exists(RECAP_FILE):
+            with open(RECAP_FILE, encoding='utf-8') as f:
+                db = json.load(f)
+            return db.get('history') or []
+    except Exception:
+        pass
+    return []
+
+
+def run_save_sentiment_now():
+    """收盘后主动把当日情绪写进历史文件（v2.3.88）。
+
+    旧逻辑只有「15:30 后有人请求 /api/cycle/sentiment」才懒落盘，没人开页面就整天不写。
+    2026-12-21 实测就是这么缺的：当日涨停 86 家、最高 4 板，文件里却停在 1218，
+    次日 9:25 的「昨日基准」于是错一天，周期判成切割、复盘也生不出来。
+    """
+    try:
+        date = time.strftime('%Y%m%d')
+        if not is_trade_day():
+            return False, '非交易日，不落盘'
+        s = fetch_sentiment(date)
+        # v2.3.90 修正：fetch_sentiment 返回的是扁平结构（'date'/'limitUp' 直接在顶层），
+        # 没有 'today' 这一层。v2.3.88 按 s.get('today') 取永远是 None，
+        # 于是 2026-12-22 的 EOD 一直报「当日情绪未就绪（date=None）」、整天没落盘。
+        today = s if (s and s.get('date')) else None
+        if not today or (today.get('date') != date):
+            return False, '当日情绪未就绪（date=%s）' % ((today or {}).get('date'),)
+        # 涨停家数为 0 视为数据未就绪，绝不把空快照固化成「冰点日」
+        if not (today.get('limitUp') or 0):
+            return False, '当日涨停家数为 0，疑似数据未就绪，暂不落盘'
+        added = _save_senti_history([today])
+        return True, '情绪落盘 %s：涨停 %s 家、最高 %s 板，新增 %s 条' % (
+            date, today.get('limitUp'), today.get('maxBoards'), added)
+    except Exception as e:
+        return False, '情绪落盘异常：%s' % e
+
+
+def run_backfill_breadth_now():
+    """用 kline_raw 全市场日K回填涨跌家数（含当日），v2.3.90。
+
+    fetch_sentiment 只有池/成交额/指数，广度（涨/跌/平家数）属日K可证项，
+    必须走 backfill_breadth.py 统计；不跑这一步，当日情绪记录里
+    advCount/decCount/flatCount 就一直是空，复盘与教材「赚钱效应」判定缺料。
+    """
+    script = os.path.join(ROOT, 'server', 'backfill_breadth.py')
+    if not os.path.exists(script):
+        return False, '找不到 server/backfill_breadth.py'
+    py = sys.executable or 'python'
+    try:
+        kw = no_window_kwargs()
+        kw.update(cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        proc = subprocess.run([py, script], timeout=900, **kw)
+        if proc.returncode != 0:
+            return False, '涨跌家数回填退出码 %s' % proc.returncode
+        today = time.strftime('%Y%m%d')
+        got = None
+        try:
+            with open(SENTI_HIST, encoding='utf-8') as f:
+                hist = (json.load(f) or {}).get('history') or []
+            for h in reversed(hist):
+                if h.get('date') == today:
+                    got = h
+                    break
+        except Exception:
+            got = None
+        if got and got.get('breadthTotal'):
+            return True, '涨跌家数：涨 %s / 跌 %s / 平 %s（共 %s）' % (
+                got.get('advCount'), got.get('decCount'), got.get('flatCount'),
+                got.get('breadthTotal'))
+        return False, '当日涨跌家数未写入（日K可能还没到当天）'
+    except Exception as e:
+        return False, '涨跌家数回填异常：%s' % e
+
+
+def build_recap_now():
+    """收盘后跑一轮复盘构建：Node 构建器读落盘情绪/池快照，裁成复盘快照再落盘。"""
+    node = _node_bin()
+    if not node:
+        return False, '没找到 Node.js，无法运行复盘构建'
+    script = os.path.join(ROOT, 'server', 'build_daily_recap.js')
+    if not os.path.exists(script):
+        return False, '找不到 server/build_daily_recap.js'
+    try:
+        kw = no_window_kwargs()
+        kw.update(cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        proc = subprocess.run([node, script], timeout=180, **kw)
+        if proc.returncode != 0:
+            return False, '复盘构建器退出码 %s' % proc.returncode
+        if not os.path.exists(RECAP_FILE):
+            return False, '复盘快照未落盘'
+        return True, '已生成当日盘后复盘'
+    except Exception as e:
+        return False, str(e)
+
+
 def run_ten_day_rank_now():
     """刷新主板 10 日涨幅榜（fetch_ten_day_rank.py，新浪公开日 K 自算）。
 
@@ -2737,6 +2916,298 @@ def run_ten_day_rank_now():
         kw.update(cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         subprocess.run([py, script], timeout=600, **kw)
         return True, '已刷新一轮十日涨幅榜'
+    except Exception as e:
+        return False, str(e)
+
+
+def run_archive_minute5_now():
+    """归档当日 5 分钟 K（archive_minute5.py，新浪源，攒分钟样本）。
+
+    历史全量分钟 K 免费源拿不到，从当天起每日收盘后落盘竞价票/持仓/结算票；
+    失败只回传原因，不影响主链路行情/成交。已归档则幂等跳过。
+    """
+    script = os.path.join(ROOT, 'server', 'archive_minute5.py')
+    if not os.path.exists(script):
+        return False, '找不到 server/archive_minute5.py'
+    py = sys.executable or 'python'
+    try:
+        kw = no_window_kwargs()
+        kw.update(cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # --force：当日文件是派生数据，收盘后用全量 48 根替换随包带入的盘中残缺样本；
+        # 历史日期由回填流程幂等合并，不走这里。
+        subprocess.run([py, script, '--force'], timeout=300, **kw)
+        return True, '已归档当日 5 分钟 K'
+    except Exception as e:
+        return False, str(e)
+
+
+def _kline_ledger_note(ledger):
+    """从 _failures.json 台账拼一句紧凑健康说明；台账缺失/为空时返回空串。"""
+    if not isinstance(ledger, dict):
+        return ''
+    parts = []
+    for key in ('ok', 'fresh', 'fail'):
+        val = ledger.get(key)
+        if isinstance(val, int):
+            parts.append('%s=%d' % (key, val))
+    if not parts:
+        return ''
+    note = '日K ' + ' '.join(parts)
+    fails = ledger.get('failures') or []
+    if fails:
+        head = ','.join(str(x) for x in fails[:5])
+        note += '；未达最新 ' + head + ('…' if len(fails) > 5 else '')
+    return note
+
+
+def _kline_cache_last_day():
+    """抽样看 kline_raw 缓存实际到哪天（多数票的最后日期）。
+
+    2026-12-22 的坑：15:05 跑刷新时新浪当天这根日K还没生成，刷新脚本拿指数接口
+    判「已最新」，5214 只全跳过；EOD 却记了 klineRaw=ok 并落 flag，当天日K永远
+    没补进来，收盘后涨跌家数/广度当天就是空的。这里改成刷新后实测达成情况。
+    """
+    from collections import Counter
+    codes = ['000001', '600000', '600519', '000002', '300750', '002594', '601318',
+             '000651', '600036', '002415', '300059', '600887', '601166', '000858',
+             '600276', '002304', '601888', '600030', '000333', '600900', '601012',
+             '603288', '002714', '600585', '000725', '601899', '600031', '002230']
+    cnt = Counter()
+    for code in codes:
+        p = os.path.join(KLINE_RAW_CACHE_DIR, code + '.json')
+        try:
+            with open(p, encoding='utf-8') as f:
+                rows = json.load(f)
+            if isinstance(rows, dict):
+                for k in ('rows', 'kline', 'data', 'list', 'items'):
+                    if isinstance(rows.get(k), list):
+                        rows = rows[k]
+                        break
+            if isinstance(rows, list) and rows:
+                cnt[str(rows[-1].get('date'))] += 1
+        except Exception:
+            continue
+    return cnt.most_common(1)[0][0] if cnt else None
+
+
+def run_refresh_kline_raw_now():
+    """增量刷新日K缓存（refresh_kline_raw.py，新浪不复权日K）。
+
+    kline_raw 是离线回填广度/竞价高开/T+1 溢价的宇宙；旧逻辑按根数判新鲜会冻结在
+    某一天。这里在收盘后按日期合并补最新交易日，失败只回传原因，不影响主链路。
+    刷新后实测缓存是否真的到当天：没到就返回失败，让 EOD 窗口内继续重试
+    （数据源出当天K一般比 15:05 晚几分钟），绝不把「没补到」记成成功。
+    """
+    script = os.path.join(ROOT, 'server', 'refresh_kline_raw.py')
+    if not os.path.exists(script):
+        return False, '找不到 server/refresh_kline_raw.py'
+    py = sys.executable or 'python'
+    log_path = os.path.join(ROOT, 'server', '_kline_refresh.log')
+    try:
+        kw = no_window_kwargs()
+        log = open(log_path, 'a', encoding='utf-8', errors='replace')
+        log.write('\n===== %s 日K缓存刷新 =====\n' % time.strftime('%Y-%m-%d %H:%M:%S'))
+        log.flush()
+        kw.update(cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+        subprocess.run([py, script, '--workers', '6'], timeout=1200, **kw)
+        log.close()
+        # 读本轮台账，把 ok/fresh/fail 计数带进健康说明；读不到则退回通用文案。
+        ledger = {}
+        try:
+            with open(os.path.join(KLINE_RAW_CACHE_DIR, '_failures.json'),
+                      encoding='utf-8') as f:
+                ledger = json.load(f)
+        except Exception:
+            ledger = {}
+        note = _kline_ledger_note(ledger) or '已增量刷新日K缓存'
+        got = _kline_cache_last_day()
+        today = time.strftime('%Y%m%d')
+        if got and got < today:
+            return False, '%s；缓存最新仍为 %s（未达今日），数据源可能还没出当日K，稍后重试' % (note, got)
+        if got:
+            note = '%s；缓存已到 %s' % (note, got)
+        return True, note
+    except Exception as e:
+        try:
+            log.close()
+        except Exception:
+            pass
+        return False, str(e)
+
+
+def pool_snapshot_row(item):
+    """涨停池行 -> 池快照 schema（与 fetch_dragon_history.normalize 同字段）。
+
+    reason/thsType/amountEst/isNew 是同花顺派生字段，东财源没有，留空由归档时
+    按代码沿用旧快照值，不被空值覆盖。
+    """
+    return {
+        'code': item.get('code'),
+        'name': item.get('name') or '',
+        'price': item.get('price'),
+        'changePct': item.get('changePct'),
+        'amount': item.get('amount'),
+        'amountEst': None,
+        'floatMv': item.get('floatMv'),
+        'turnover': item.get('turnover'),
+        'lbc': item.get('lbc') or 0,
+        'firstTime': item.get('firstTime'),
+        'lastTime': item.get('lastTime'),
+        'sealFund': item.get('sealFund'),
+        'breakCount': item.get('breakCount') or 0,
+        'sector': item.get('sector'),
+        'reason': '',
+        'thsType': '',
+        'isNew': 0,
+    }
+
+
+def _pool_rows_defects(rows):
+    """统计池内关键字段缺失程度（封单额/成交额/换手/首封），用于告警与归档标注。
+
+    2026-12-22 实测：东财涨停池当日归档里 32 只全为 amount=0 / turnover=0 /
+    firstTime=00:00:00 / sealFund=0，字段是真缺，不是真的「零封单」。这些值被
+    当事件解释时会把整池票判成「一字板买不到」，接力池就空了。
+    """
+    bad = {'amount': 0, 'sealFund': 0, 'turnover': 0, 'firstTime': 0}
+    n = len(rows) or 1
+    for r in rows:
+        if not (r.get('amount') or 0):
+            bad['amount'] += 1
+        if not (r.get('sealFund') or 0):
+            bad['sealFund'] += 1
+        if not (r.get('turnover') or 0):
+            bad['turnover'] += 1
+        if str(r.get('firstTime') or '') in ('', '00:00:00'):
+            bad['firstTime'] += 1
+    return {k: round(v * 1.0 / n, 3) for k, v in bad.items()}, n
+
+
+def _write_pool_archive(date, zt_rows, zb_rows=None, dt_rows=None):
+    """把归档池同步成复盘可直接消费的 pool_archive 结构（v2.3.90）。
+
+    复盘构建器（build_daily_recap.js）只读 data/live/pool_archive/<date>.json，
+    而 EOD 归档原来只写 data/_bt_cache/pools/<date>.json，两边目录不通 → 每日
+    自动归档永远进不了复盘，watch（次日关注名单）天天是 null。这里做双写。
+    """
+    arch = {
+        'date': date,
+        'time': time.strftime('%Y-%m-%d %H:%M:%S'),
+        'source': 'eod-archive',
+        'zt': zt_rows,
+        'zb': zb_rows or [],
+        'dt': dt_rows or [],
+        'gainers': [],          # 涨幅榜没有历史接口，历史复盘不喂狙击池
+        'gainersAvailable': False,
+        'warnings': ['涨幅榜无历史接口，狙击池留空'],
+        'stale': False
+    }
+    try:
+        senti = fetch_sentiment(date)
+        if senti and senti.get('date'):
+            arch['sentiment'] = {k: senti.get(k) for k in (
+                'date', 'limitUp', 'broken', 'limitDown', 'brokenRate', 'maxBoards',
+                'multiBoards', 'oneWord', 'marketAmount', 'indexPct') if senti.get(k) is not None}
+    except Exception:
+        pass
+    adir = os.path.join(ROOT, 'data', 'live', 'pool_archive')
+    os.makedirs(adir, exist_ok=True)
+    fp = os.path.join(adir, date + '.json')
+    tmp = fp + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(arch, f, ensure_ascii=False)
+    os.replace(tmp, fp)
+    return fp
+
+
+def archive_pool_snapshot(date=None):
+    """收盘后归档当日涨停池快照（封单额/开板次数/首封/末封时间/连板）。
+
+    池内事实日 K 无法反推；东财历史池只保留近 1–2 周，更早深历史由回填流程补。
+    已存在的快照里同花顺派生标签（reason/thsType/amountEst/isNew）按代码保留。
+    返回 (ok, msg)，失败只回传原因，不影响主链路。
+    """
+    date = date or time.strftime('%Y%m%d')
+    try:
+        zt = fetch_zt_pool(date)
+        items = zt.get('items') or []
+        if not items:
+            return False, '%s 涨停池为空' % date
+        old_by_code = {}
+        old_n = 0
+        fp = os.path.join(POOL_DIR, date + '.json')
+        if os.path.exists(fp):
+            try:
+                old = json.load(open(fp, encoding='utf-8')) or []
+                old_n = len([x for x in old if isinstance(x, dict)])
+                old_by_code = {str(x.get('code')): x for x in old
+                               if isinstance(x, dict) and x.get('code')}
+            except Exception:
+                old_by_code = {}
+        # 抓取失真守卫：东财分页偶尔只回一部分（2026-12-21 实测只回 37/86 只），
+        # 若本次条数不到既有归档的一半，认定失真，拒绝覆盖旧归档。
+        if old_n >= 20 and len(items) * 2 < old_n:
+            return False, ('%s 涨停池抓取疑似失真（本次 %d 只 < 既有 %d 只一半），拒绝覆盖'
+                           % (date, len(items), old_n))
+        # 字段失真守卫：东财历史涨停池偶尔整池回 amount=0 / turnover=0 /
+        # firstTime=00:00:00（2026-12-22 实测 32 只全空），而同一时刻的炸板池字段
+        # 是完整的，说明是接口抖动而非真「零封单」。缓存里那份已经是坏的，必须绕
+        # 缓存重抓一次；重抓仍坏就照原样归档，靠缺陷告警标出来，不再静默。
+        try:
+            probe = [pool_snapshot_row(x) for x in items]
+            d0, _ = _pool_rows_defects(probe)
+            if d0.get('amount', 0) >= 0.5 or d0.get('firstTime', 0) >= 0.5:
+                _em_cache.pop('zt%s%d' % (date, 300), None)
+                retry = fetch_zt_pool(date).get('items') or []
+                if retry:
+                    d1, _ = _pool_rows_defects([pool_snapshot_row(x) for x in retry])
+                    gain = (d1.get('amount', 0) < d0.get('amount', 0)
+                            or d1.get('firstTime', 0) < d0.get('firstTime', 0)
+                            or len(retry) > len(items))
+                    if gain:
+                        print('涨停池字段失真，已重抓：%d->%d 只，amount 缺失 %s->%s'
+                              % (len(items), len(retry), d0.get('amount'), d1.get('amount')))
+                        items = retry
+        except Exception as e:
+            print('涨停池字段重抓失败（按原样归档）：%s' % e)
+        rows = []
+        for it in items:
+            row = pool_snapshot_row(it)
+            prev = old_by_code.get(str(row['code'])) or {}
+            if prev:
+                row['amountEst'] = prev.get('amountEst')
+                row['reason'] = prev.get('reason') or ''
+                row['thsType'] = prev.get('thsType') or ''
+                row['isNew'] = prev.get('isNew') or 0
+            rows.append(row)
+        os.makedirs(POOL_DIR, exist_ok=True)
+        tmp = fp + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(rows, f, ensure_ascii=False)
+        os.replace(tmp, fp)
+        # 双写复盘可读的归档池（zt/zb/dt），否则复盘读不到当日池、watch 恒为 null
+        zb_rows, dt_rows = [], []
+        try:
+            zb_rows = (fetch_zb_pool(date).get('items') or [])
+            zb_rows = [pool_snapshot_row(x) for x in zb_rows]
+        except Exception:
+            zb_rows = []
+        try:
+            dt_rows = (fetch_dt_pool(date).get('items') or [])
+            dt_rows = [pool_snapshot_row(x) for x in dt_rows]
+        except Exception:
+            dt_rows = []
+        try:
+            _write_pool_archive(date, rows, zb_rows, dt_rows)
+        except Exception as e:
+            print('复盘归档池写入失败：%s' % e)
+        # 字段缺失程度如实回传，健康芯片能看见「今天池不完整」，不再静默
+        defects, n = _pool_rows_defects(rows)
+        bad_keys = [k for k, v in defects.items() if v >= 0.5]
+        msg = '已归档当日涨停池 %d 只' % len(rows)
+        if bad_keys:
+            msg += '；字段缺失告警：%s 有 ≥50%% 的票为空，当日接力评分只作观察' % '/'.join(bad_keys)
+        return True, msg
     except Exception as e:
         return False, str(e)
 
@@ -2791,6 +3262,14 @@ def _ensure_collector_once():
 # 看门狗自检状态：/api/health 里直接看得到，省得为一个「采集器没起」去翻服务器日志
 _WD = {'lastCheck': None, 'lastSpawn': None, 'spawnError': None,
        'checks': 0, 'spawns': 0, 'startedAt': None}
+
+# EOD 各步今日执行态：{step: {date, ok, msg, ts}}；静默失败在 health 里可见
+_EOD = {}
+
+
+def _record_eod(step, ok, msg=''):
+    _EOD[step] = {'date': time.strftime('%Y%m%d'), 'ok': bool(ok),
+                  'msg': msg or '', 'ts': time.strftime('%Y-%m-%d %H:%M:%S')}
 
 
 def collector_watchdog():
@@ -3063,6 +3542,7 @@ def _build_auction_raw(extra_codes=None):
 
     # 涨跌家数只在落盘历史记录里（离线回填）；竞价槽位现算拿不到，缺则留 None，前端标「—」不填 0。
     _hist = _hist_record(base)
+    _fprev = _latest_hist_field_before(base, 'nextPromote')
     return {
         'phase': phase, 'phaseDesc': phase_desc,
         'mode': mode,
@@ -3083,6 +3563,9 @@ def _build_auction_raw(extra_codes=None):
             'multiBoards': len([x for x in lbcs if x >= 2]),
             'advCount': (_hist.get('advCount') if _hist else None),
             'decCount': (_hist.get('decCount') if _hist else None),
+            # 早盘最新可得晋级率/溢价：回溯到最近一条非空回填记录；缺则 None，不臆造。
+            'nextPromote': (_fprev.get('nextPromote') if _fprev else None),
+            'nextPremium': (_fprev.get('nextPremium') if _fprev else None),
         },
         'breadth': breadth,
         'sectorRank': sorted([{'name': k, 'count': v} for k, v in sector_count.items()],
@@ -3154,10 +3637,14 @@ def _build_auction_frozen(extra_codes=None):
                 _, _c = _boards_of(_it.get('code'))
                 _it['concept'] = _c
         _fh = _hist_record(base)
+        _fprev = _latest_hist_field_before(base, 'nextPromote')
         _fs = frozen.setdefault('sentiment', {})
         if _fh:
             _fs.setdefault('advCount', _fh.get('advCount'))
             _fs.setdefault('decCount', _fh.get('decCount'))
+        if _fprev:
+            _fs.setdefault('nextPromote', _fprev.get('nextPromote'))
+            _fs.setdefault('nextPremium', _fprev.get('nextPremium'))
         ws = list(frozen.get('warnings') or [])
         msg = '名单已锁定：沿用 %s 的竞价快照（当日固定版），盘中不再重算；现价请看实时报价' % frozen['frozenAt']
         if msg not in ws:
@@ -3276,6 +3763,23 @@ def auto_track_loop():
                             open(flag, 'w').close()
                         except Exception:
                             pass
+            # 收盘后增量刷新日K缓存（供广度/竞价高开/T+1 溢价离线回填；按日期补最新交易日）
+            # 窗口放到 16:29：数据源出当天日K有时比 15:05 晚几分钟，刷新没实测到当天
+            # 就不落 flag，窗口内自然重试（已最新的票本地短路，重试成本很低）。
+            if t.tm_wday < 5 and 1505 <= hm <= 1629:
+                date = time.strftime('%Y%m%d')
+                kline_flag = os.path.join(ROOT, 'data', 'live', 'minute', date, '.kline_raw')
+                if not os.path.exists(kline_flag):
+                    ok, msg = run_refresh_kline_raw_now()
+                    _record_eod('klineRaw', ok, msg)
+                    if not ok:
+                        print('日K缓存刷新失败：%s' % msg)
+                    else:
+                        try:
+                            os.makedirs(os.path.dirname(kline_flag), exist_ok=True)
+                            open(kline_flag, 'w').close()
+                        except Exception:
+                            pass
             # 收盘后一天跑一次主板 10 日涨幅榜（新浪日 K 自算，供周期女王领涨交叉前 10）
             # 成功才落 flag；失败在 15:05–15:59 窗口内每分钟重试一次，成功后停止。
             if t.tm_wday < 5 and 1505 <= hm <= 1559:
@@ -3283,12 +3787,78 @@ def auto_track_loop():
                 rank_flag = os.path.join(ROOT, 'data', 'live', 'minute', date, '.ten_day_rank')
                 if not os.path.exists(rank_flag):
                     ok, msg = run_ten_day_rank_now()
+                    _record_eod('tenDayRank', ok, msg)
                     if not ok:
                         print('十日榜刷新失败：%s' % msg)
                     else:
                         try:
                             os.makedirs(os.path.dirname(rank_flag), exist_ok=True)
                             open(rank_flag, 'w').close()
+                        except Exception:
+                            pass
+            # 收盘后主动落盘当日情绪记录（v2.3.88）：先于复盘，复盘才有当日基准可读
+            # 窗口同样放到 16:29：池数据/广度没就绪时继续重试，不再整天只试一次。
+            if t.tm_wday < 5 and 1525 <= hm <= 1629:
+                date = time.strftime('%Y%m%d')
+                senti_flag = os.path.join(ROOT, 'data', 'live', 'minute', date, '.sentiment')
+                if not os.path.exists(senti_flag):
+                    ok, msg = run_save_sentiment_now()
+                    _record_eod('sentiment', ok, msg)
+                    if not ok:
+                        print('情绪落盘失败：%s' % msg)
+                    else:
+                        print('情绪落盘成功：%s' % msg)
+                        try:
+                            os.makedirs(os.path.dirname(senti_flag), exist_ok=True)
+                            open(senti_flag, 'w').close()
+                        except Exception:
+                            pass
+            # 收盘后用 kline_raw 全市场日K回填当日涨跌家数（v2.3.90）：
+            # fetch_sentiment 只有池/成交额/指数，广度必须靠日K统计，否则当日记录的
+            # advCount/decCount/flatCount 永远是空（2026-12-22 就是这么空的）。
+            if t.tm_wday < 5 and 1525 <= hm <= 1629:
+                date = time.strftime('%Y%m%d')
+                br_flag = os.path.join(ROOT, 'data', 'live', 'minute', date, '.breadth')
+                if not os.path.exists(br_flag):
+                    ok, msg = run_backfill_breadth_now()
+                    _record_eod('breadth', ok, msg)
+                    if not ok:
+                        print('涨跌家数回填未完成：%s' % msg)
+                    else:
+                        print('涨跌家数回填成功：%s' % msg)
+                        try:
+                            os.makedirs(os.path.dirname(br_flag), exist_ok=True)
+                            open(br_flag, 'w').close()
+                        except Exception:
+                            pass
+            # 收盘后归档当日 5 分钟 K（新浪源，攒分钟样本；竞价票/持仓/结算票）
+            if t.tm_wday < 5 and 1505 <= hm <= 1559:
+                date = time.strftime('%Y%m%d')
+                m5_flag = os.path.join(ROOT, 'data', 'live', 'minute', date, '.minute5')
+                if not os.path.exists(m5_flag):
+                    ok, msg = run_archive_minute5_now()
+                    _record_eod('minute5', ok, msg)
+                    if not ok:
+                        print('5分钟K归档失败：%s' % msg)
+                    else:
+                        try:
+                            os.makedirs(os.path.dirname(m5_flag), exist_ok=True)
+                            open(m5_flag, 'w').close()
+                        except Exception:
+                            pass
+            # 收盘后归档当日涨停池快照（封单额/开板次数/首封末封时间，日K无法反推）
+            if t.tm_wday < 5 and 1505 <= hm <= 1559:
+                date = time.strftime('%Y%m%d')
+                pool_flag = os.path.join(ROOT, 'data', 'live', 'minute', date, '.pool_snapshot')
+                if not os.path.exists(pool_flag):
+                    ok, msg = archive_pool_snapshot(date)
+                    _record_eod('poolSnapshot', ok, msg)
+                    if not ok:
+                        print('涨停池快照归档失败：%s' % msg)
+                    else:
+                        try:
+                            os.makedirs(os.path.dirname(pool_flag), exist_ok=True)
+                            open(pool_flag, 'w').close()
                         except Exception:
                             pass
         except Exception as e:
@@ -3681,7 +4251,7 @@ def _static_allowed(rel):
         if len(parts) == 2 and parts[1].lower().endswith('.json'):
             return True
         # 前端唯一需要的 live 子目录文件
-        if len(parts) == 3 and parts[1] == 'live' and parts[2] == 'ten_day_rank.json':
+        if len(parts) == 3 and parts[1] == 'live' and parts[2] in ('ten_day_rank.json', 'mode-stats.json'):
             return True
     return False
 
@@ -3986,6 +4556,23 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 self._send({'ok': False, 'error': str(e)})
 
+        elif path == '/api/recap':
+            # 盘后复盘快照：?date=YYYYMMDD 查历史，默认最近一个交易日。只读落盘结果。
+            try:
+                d = (q.get('date', [''])[0] or '').strip().replace('-', '')
+                history = _load_recap()
+                if not history:
+                    self._send({'ok': True, 'data': {'dates': [], 'current': None, 'recap': None}})
+                else:
+                    rec = next((x for x in history if x.get('date') == d), None) if d else history[-1]
+                    self._send({'ok': True, 'data': {
+                        'dates': [x.get('date') for x in history],
+                        'current': rec.get('date') if rec else None,
+                        'recap': rec
+                    }})
+            except Exception as e:
+                self._send({'ok': False, 'error': str(e)})
+
         elif path == '/api/snapshot/refresh':
             # 手动/定时重拉快照行情与日K（前端日切时也会调一次）
             reason = q.get('reason', ['manual'])[0]
@@ -4067,6 +4654,9 @@ class Handler(BaseHTTPRequestHandler):
         elif u.path == '/api/backfill/now':
             ok, msg = run_backfill_now()
             self._send({'ok': ok, 'message': msg})
+        elif u.path == '/api/recap/run':
+            ok, msg = build_recap_now()
+            self._send({'ok': ok, 'message': msg})
         elif u.path == '/api/ten-day/refresh':
             ok, msg = run_ten_day_rank_now()
             self._send({'ok': ok, 'message': msg})
@@ -4140,6 +4730,12 @@ if __name__ == '__main__':
         print('快照日更已启动（盘前 9:10 / 收盘后 15:35 自动重拉行情与日K）')
     except Exception as e:
         print('快照日更启动失败：%s' % e)
+    # 盘后复盘：收盘后 15:32 基于当日落盘情绪/池快照生成复盘并写入历史（可翻看往日）
+    try:
+        threading.Thread(target=_recap_daily_loop, daemon=True).start()
+        print('盘后复盘日更已启动（收盘后自动生成当日复盘并落盘历史）')
+    except Exception as e:
+        print('盘后复盘日更启动失败：%s' % e)
     # 自动跟踪：9:24 起服务端自己抓竞价（不依赖浏览器），四套战法分开记账、到期结算
     try:
         threading.Thread(target=auto_track_loop, daemon=True).start()

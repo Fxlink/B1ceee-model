@@ -50,9 +50,11 @@ def main():
     ap.add_argument('--signal-end', default='', help='信号日终点 YYYY-MM-DD')
     ap.add_argument('--out', default='', help='输出 JSON 路径')
     ap.add_argument('--index', default='', help='指数 JSON 路径（数组 [date,o,c,h,l,vol,amt]）')
+    ap.add_argument('--auction-dir', default='', help='竞价快照归档目录（data/live/auction-<date>.json）；留空则不挂竞价量')
     args = ap.parse_args()
 
     global START, END, SIGNAL_START, SIGNAL_END, OUT, INDEX_SRC
+    auction_dir = args.auction_dir
     if args.start:
         START = parse_day(args.start)
     if args.end:
@@ -175,6 +177,40 @@ def main():
                 r["amount"] = amt
                 r["amountEst"] = amt
 
+    # 挂 9:25 竞价快照（归档目录存在才挂）：信号日 D 的票次日 D1 竞价买入，
+    # 取 nextDate[D] 快照里的竞价量/额/换手/竞价额占比；缺快照留 null，不反推。
+    auction_index = {}
+    if auction_dir and os.path.isdir(auction_dir):
+        import glob as _glob
+        for f in _glob.glob(os.path.join(auction_dir, 'auction-*.json')):
+            base = os.path.basename(f)
+            if 'backfill' in base:
+                continue
+            d = base[len('auction-'):-len('.json')]
+            try:
+                doc = json.load(open(f, encoding='utf-8'))
+                by_code = {str(it.get('code')): it for it in (doc.get('items') or [])}
+                auction_index[d] = by_code
+            except Exception as e:
+                print('竞价快照读取失败', base, repr(e))
+
+    if auction_index:
+        attached = 0
+        for d, recs in pools.items():
+            snap = auction_index.get(next_date.get(d) or d) or auction_index.get(d) or {}
+            for r in recs:
+                it = snap.get(str(r['code']))
+                if not it:
+                    continue
+                r['aucVol'] = it.get('aucVol')
+                r['aucAmt'] = it.get('aucAmt')
+                r['aucTurn'] = it.get('aucTurn')
+                r['amRatio'] = it.get('amRatio')
+                r['aucPrice'] = it.get('aucPrice')
+                r['aucGap'] = it.get('gap')
+                attached += 1
+        print('竞价快照挂载', attached, '笔，归档日', len(auction_index))
+
     # 指数：优先用命令行指定的数组文件；旧格式自动取 index 字段
     with open(INDEX_SRC, "r", encoding="utf-8") as fh:
         old = json.load(fh)
@@ -200,7 +236,8 @@ def main():
             "signalStart": d8(SIGNAL_START),
             "signalEnd": d8(SIGNAL_END),
             "caveat": "日线骨架：仅能还原昨日涨停身份、连板、成交额、换手、市值、开板近似；"
-                      "不能还原 9:25 竞价额/竞价换手/未匹配买量/板块梯队。",
+                      "9:25 竞价量/额/换手仅在竞价快照归档覆盖的日期挂载（aucVol/aucAmt/aucTurn/amRatio），"
+                      "缺归档留 null；未匹配买量/板块梯队不可还原。",
         },
     }
 

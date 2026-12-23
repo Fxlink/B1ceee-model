@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>小冰第一步</title>
-<link rel="stylesheet" href="css/style.css?v=2.3.20">
+<link rel="stylesheet" href="css/style.css?v=2.3.79">
 </head>
 <body>
 
@@ -21,6 +21,7 @@
       <div class="nav-item" data-view="watchlist"><span class="ni">☆</span> 十日追龙 <em id="watchCount">0</em></div>
       <div class="nav-item" data-view="lesson"><span class="ni">📚</span> 战法学习</div>
       <div class="nav-item" data-view="portfolio"><span class="ni">📒</span> 持仓操作解析</div>
+      <div class="nav-item" data-view="recap"><span class="ni">📊</span> 盘后复盘</div>
       <div class="nav-item" data-view="publish"><span class="ni">📣</span> 复盘发布</div>
     </nav>
     <div class="sidebar-foot">
@@ -54,6 +55,10 @@
           <span class="rs-text" id="rsText">未连接</span>
           <span class="rs-count" id="rsCount"></span>
         </span>
+        <span id="healthChip" class="health-chip" style="display:none">
+          <span class="hc-dot" id="hcDot"></span>
+          <span class="hc-text" id="hcText"></span>
+        </span>
         <span id="snapshotDate" class="date-tag"></span>
         <button id="refreshBtn" class="top-btn">↻ 立即刷新</button>
       </div>
@@ -68,15 +73,15 @@
           <button id="papersimRunBtn" class="primary-btn" title="小冰实盘会随服务自动更新；此按钮仅手动补跑一次">⟳ 立即刷新</button>
         </div>
       </div>
+      <!-- 成交记录流：四人今天买/卖了什么、盈亏多少（账本页只留操作记录） -->
+      <div id="trackPanel"></div>
       <div id="fourAccounts"></div>
       <div class="disclaimer-full">⚠ 模拟交易仅用规则化计算推演战法有效性，不构成投资建议、不承诺收益，也不代表真实资金可取得同样结果。买卖判定与实际盘口存在差异。</div>
     </section>
 
     <!-- 今日买点（交易时只看这一页）：v1.14.23 去重后只剩「今日推荐（含仅观察）」一个主卡 -->
     <section id="view-today" class="view visible">
-      <!-- v2.3.11：自动追踪置顶（只放"四人今天多少钱买了什么、多少钱卖了什么"），
-           下面四个页签才是各自的详细操作说明与在手仓位 -->
-      <div id="trackPanel"></div>
+      <!-- 今日推荐：只放周期 / 推荐票 / 买点 / 思路；成交记录流归小冰实盘账本 -->
       <div class="tab-bar" id="todayTabs">
         <button class="tab-btn active" data-ttab="fusion">小冰同学 · 集大成</button>
         <button class="tab-btn" data-ttab="zhuangzhu">庄主</button>
@@ -91,7 +96,7 @@
           <summary>今天的选股复盘（9:25 选的票走到哪一步了）</summary>
           <div id="todayReview"></div>
         </details>
-        <details class="strat-spec" open>
+        <details class="strat-spec">
           <summary>小冰同学 · 选股逻辑与口径</summary>
           <div class="spec-body">
             <div class="spec-sec"><b>① 数据与时点</b>
@@ -386,6 +391,19 @@
       <div class="disclaimer-full">⚠ 本页生成的是个人复盘记录素材，不是投资建议。公开发布前请自行确认：不代客理财、不承诺收益、不推荐个股买卖、不诱导交易。合规体检只能挡住常见措辞风险，不能替代专业法务意见。</div>
     </section>
 
+    <!-- 盘后复盘：三派教材对照 + 下一交易日观察名单 -->
+    <section id="view-recap" class="view">
+      <div class="section-head">
+        <div><h2>盘后复盘 · 三派教材对照</h2><p>收盘后基于当日落盘情绪与涨停池，按周期女王 / 庄主 / 龙行刺三套教材复盘盘面，给出下一交易日观察名单；历史交易日可翻看</p></div>
+        <div class="head-actions">
+          <select id="recapDate" title="选择复盘交易日"></select>
+          <button id="recapRefresh" class="mini-btn">重新生成</button>
+        </div>
+      </div>
+      <div id="recapBody"></div>
+      <div class="disclaimer-full" id="recapDisclaimer"></div>
+    </section>
+
     <!-- 战法学习：把三套教材的每一个交易场景配上真实历史案例 -->
     <section id="view-lesson" class="view">
       <div class="section-head">
@@ -456,6 +474,7 @@
 <script src="js/auction_order.js?v=2.1.0"></script>
 <script src="js/watchline.js"></script>
 <script src="js/teachgate.js"></script>
+<script src="js/mode_select.js"></script>
 <script src="js/buy-why.js?v=2.3.26"></script>
 <script src="js/strategybase.js"></script>
 <script src="js/zhuangzhu.js"></script>
@@ -473,6 +492,6 @@
 <script src="js/wxtext.js"></script>
 <script src="js/realtime.js?v=2.1.0"></script>
 <script src="js/lesson.js"></script>
-<script src="js/app.js?v=2.3.20"></script>
+<script src="js/app.js?v=2.3.80"></script>
 </body>
 </html>

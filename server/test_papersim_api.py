@@ -16,6 +16,9 @@ tmp = tempfile.mkdtemp(prefix='wb-papersim-test-')
 B.PAPERSIM_DIR = os.path.join(tmp, 'papersim')
 B.PAPERSIM_ACCT = os.path.join(B.PAPERSIM_DIR, 'account.json')
 B.PAPERSIM_LOG = os.path.join(tmp, 'papersim.jsonl')
+# 隔离四人账本汇总：_papersim_state 优先读 auto_track_accounts（每人默认 10 万），
+# 测试只验证单人 account.json 回退分支，桩成空避免读到真实四本账。
+B.auto_track_accounts = lambda: {}
 
 DATE = '2026-11-26'
 

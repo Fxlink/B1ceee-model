@@ -114,8 +114,17 @@ section('5. 庄主《超短择时》空仓红线');
 {
   const whistle = TB.emptySignals({ maxBoards: 6, limitDown: 15, limitUp: 50 });
   ok('连板吹哨被识别', whistle.some(x => x.key === 'whistle'), whistle.map(x => x.name).join(','));
-  const diverge = TB.emptySignals({ maxBoards: 3, limitDown: 12, limitUp: 90 });
-  ok('情绪背离被识别', diverge.some(x => x.key === 'diverge'));
+  // 2026-12-22 复核：背离要求「地板真的极端」——跌停≥25 家，或跌停/涨停≥30%（涨停≥60 为前提）。
+  const diverge = TB.emptySignals({ maxBoards: 3, limitDown: 28, limitUp: 90 });
+  ok('情绪背离被识别（跌停 28 / 涨停 90）', diverge.some(x => x.key === 'diverge'), diverge.map(x => x.name).join(','));
+  const diverge2 = TB.emptySignals({ maxBoards: 3, limitDown: 45, limitUp: 100 });
+  ok('情绪背离被识别（比例 45%）', diverge2.some(x => x.key === 'diverge'));
+  // 回归：12-21 真实盘面（涨停 86 / 跌停 10 / 涨跌家数 4387:746）属强势扩散，不能再被判背离
+  const noDiverge = TB.emptySignals({ maxBoards: 4, limitDown: 10, limitUp: 86 });
+  ok('涨停 86 + 跌停 10 不判背离（旧阈值 8 家误杀）', !noDiverge.some(x => x.key === 'diverge'),
+    noDiverge.map(x => x.name).join(','));
+  const noDiverge2 = TB.emptySignals({ maxBoards: 4, limitDown: 20, limitUp: 140 });
+  ok('涨停 140 + 跌停 20 不判背离（比例 14%）', !noDiverge2.some(x => x.key === 'diverge'));
   const space = TB.emptySignals({ maxBoards: 3, limitDown: 2, limitUp: 50 },
     { prevLeader: { code: 'x', name: '旧龙', lbc: 5 }, prevLeaderAlive: false });
   ok('被动空间板被识别', space.some(x => x.key === 'spaceboard'));
