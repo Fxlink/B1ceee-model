@@ -114,6 +114,7 @@ function compactPoolItem(x) {
 
 const VERDICT_PHASE_META = {
   ice: { name: '冰点期', emoji: '🧊' },
+  iceRepair: { name: '冰点修复', emoji: '🌱' },
   retreat: { name: '退潮期', emoji: '🟩' }
 };
 
@@ -143,12 +144,31 @@ function buildVerdict(base, history, qn) {
   }
   const iceMet = iceStreak >= 3;
 
+  /* 冰点修复出口（v2.3.92）
+     教材口径：冰点里不抄底，但「否极泰来的第一根放量阳线」就是运化探路的买点。
+     原实现里 iceMet 一律压 0 成，把三派自己的试错仓位也吃掉了，导致弱月里恒为不开仓。
+     这里只补一个出口，不改冰点定义：连续冰点中，环比三项改善（炸板率 / 涨停 / 跌停）满足 ≥2 项，
+     且退潮未同时成立（避免自相矛盾），判「冰点修复」，按运化 3 成探路。 */
+  const prevRate = num(prev && prev.brokenRate);
+  const prevZt = num(prev && prev.limitUp);
+  const prevDt = num(prev && prev.limitDown);
+  const repairRateDrop = (rate != null && prevRate != null) ? Math.round((prevRate - rate) * 100) / 100 : null;
+  const repairZtLift = (zt != null && prevZt != null && prevZt > 0) ? Math.round((zt / prevZt - 1) * 10000) / 100 : null;
+  const repairDtDrop = (dt != null && prevDt != null && prevDt > 0) ? Math.round((1 - dt / prevDt) * 10000) / 100 : null;
+  const repairHits = [
+    repairRateDrop != null && repairRateDrop >= 8,
+    repairZtLift != null && repairZtLift >= 25,
+    repairDtDrop != null && repairDtDrop >= 40
+  ].filter(Boolean).length;
+  const repairMet = iceMet && retreatHits <= 1 && repairHits >= 2;
+
   const qnPhase = qn && qn.phase ? qn.phase : 'unknown';
-  const phase = iceMet ? 'ice' : (retreatMet ? 'retreat' : qnPhase);
+  const phase = repairMet ? 'iceRepair' : (iceMet ? 'ice' : (retreatMet ? 'retreat' : qnPhase));
   const meta = VERDICT_PHASE_META[phase] || { name: (qn && qn.name) || '阶段不明', emoji: (qn && qn.emoji) || '' };
 
   const actions = {
     ice: { code: 'no-trade', text: '不开仓（只观察）', pct: 0 },
+    iceRepair: { code: 'trial', text: '冰点修复·3 成探路（探成功加，探失败撤）', pct: 30 },
     retreat: { code: 'no-trade', text: '不开仓（休息）', pct: 0 },
     cut: { code: 'no-trade', text: '不开仓（切割观察）', pct: 0 },
     yuwin: { code: 'no-trade', text: '不开仓（余温回避）', pct: 0 },
@@ -162,7 +182,8 @@ function buildVerdict(base, history, qn) {
     { key: 'retreat-zt', label: '退潮 · 涨停 < 45 家', threshold: '<45', actual: zt, hit: hitZt, pct: false },
     { key: 'retreat-dt', label: '退潮 · 跌停 ≥ 12 家', threshold: '≥12', actual: dt, hit: hitDt, pct: false },
     { key: 'retreat-rate', label: '退潮 · 炸板率 > 35%', threshold: '>35%', actual: rate, hit: hitRate, pct: true },
-    { key: 'ice-streak', label: '冰点 · 连续 ≥3 日涨停 <50', threshold: '≥3 日', actual: iceStreak, hit: iceMet, pct: false }
+    { key: 'ice-streak', label: '冰点 · 连续 ≥3 日涨停 <50', threshold: '≥3 日', actual: iceStreak, hit: iceMet, pct: false },
+    { key: 'ice-repair', label: '冰点修复 · 炸板率降≥8pct / 涨停+25% / 跌停降40%（满足2项）', threshold: '≥2 项', actual: repairHits, hit: repairMet, pct: false }
   ];
 
   // 修复信号（环比上一交易日；缺字段留 null，前端标 —，不填 0）
@@ -196,6 +217,7 @@ function buildVerdict(base, history, qn) {
 
   const playbooks = {
     ice: '冰点里不抄底，等否极泰来的第一根放量阳线再谈出手。',
+    iceRepair: '冰点后第一根放量修复阳线：先 3 成探路，站稳再加，跌回破位立刻撤。',
     retreat: '退潮期直接休息，秋冬不出门打猎。',
     cut: '切割期等新标杆自己走出来，不接飞刀。',
     yuwin: '余温期日内繁华、有今天没明天，回避。',
@@ -208,6 +230,8 @@ function buildVerdict(base, history, qn) {
   let caliberNote = '';
   if (phase === 'ice' && qnPhase !== 'ice') {
     caliberNote = `女王阶段卡按落盘记录判定为「${(qn && qn.name) || qnPhase}」；本结论层按历史序列重算连续冰点计数，两套口径并存。`;
+  } else if (phase === 'iceRepair') {
+    caliberNote = `女王阶段卡判「${(qn && qn.name) || qnPhase}」；本结论层识别为冰点修复（修复读数 ${repairHits}/3），按运化 3 成探路出手。`;
   }
 
   return {
@@ -225,6 +249,14 @@ function buildVerdict(base, history, qn) {
     ice: {
       streak: iceStreak, met: iceMet,
       text: iceMet ? `连续 ${iceStreak} 个交易日涨停不足 50 家，命中冰点` : '未达到连续 3 日冰点标准'
+    },
+    repair: {
+      hits: repairHits, needed: 2, met: repairMet,
+      rateDrop: repairRateDrop, ztLift: repairZtLift, dtDrop: repairDtDrop,
+      text: !iceMet ? '未处于连续冰点，无需修复判定'
+        : (repairMet
+          ? `冰点第 ${iceStreak} 日出现放量修复：炸板率 ${prevRate}%→${rate}%（降 ${repairRateDrop}pct）、涨停 ${prevZt}→${zt}（${repairZtLift > 0 ? '+' : ''}${repairZtLift}%）、跌停 ${prevDt}→${dt}，3 项命中 ${repairHits} 项`
+          : `冰点第 ${iceStreak} 日修复读数不足（${repairHits}/2），继续空仓等待`)
     },
     recovery,
     notes,

@@ -3139,6 +3139,7 @@ function esc(t) { return escHtml(t); }
 function phaseEmoji(phase) {
   const map = {
     confirm: '🟥', yunhua: '🟧', yuwin: '🟨', cut: '🟦', retreat: '🟩', ice: '🧊',
+    iceRepair: '🌱',
     start: '🟢', ferment: '🟠', climax: '🟡', unknown: '⬜'
   };
   return map[phase] || '⬜';
@@ -3147,6 +3148,7 @@ function phaseName(phase) {
   const map = {
     confirm: '确认攻击·夏', yunhua: '运化攻击·春', yuwin: '余温期·秋冬交界',
     cut: '切割期·秋冬→春', retreat: '退潮期·秋冬', ice: '冰点期·至暗',
+    iceRepair: '冰点修复·春芽',
     start: '启动期·春试盘', ferment: '发酵期·春夏扩散', climax: '高潮期·夏末筑顶',
     unknown: '阶段不明·防守'
   };
@@ -3479,7 +3481,7 @@ function renderRecapVerdict(v) {
       <span class="rc-v-action">${recapEsc(v.actionText)}</span>
       <span class="rc-v-phase">${v.phaseEmoji} ${recapEsc(v.phaseName)}</span>
     </div>
-    <div class="rc-v-summary">${recapEsc(v.retreat.text)}；${recapEsc(v.ice.text)}</div>
+    <div class="rc-v-summary">${recapEsc(v.retreat.text)}；${recapEsc(v.ice.text)}${v.repair && v.repair.met ? '；' + recapEsc(v.repair.text) : ''}</div>
     <div class="rc-v-playbook">${recapEsc(v.playbook)}</div>
     ${vFold}
   </section>`;

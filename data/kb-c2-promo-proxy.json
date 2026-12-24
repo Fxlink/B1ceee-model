@@ -1,0 +1,151 @@
+{
+ "generatedAt": "2026-12-17 01:32:01",
+ "universe": {
+  "executable": 1211,
+  "mainNonST": 1211,
+  "skip": {
+   "unbuyable": 13145,
+   "noBar": 43
+  }
+ },
+ "results": [
+  {
+   "label": "C2 二板晋级率 >40%（窄口径，已验）",
+   "factor": "twoPromo",
+   "threshold": 40,
+   "eligible": 1204,
+   "high": {
+    "open": {
+     "n": 322,
+     "mean": 0.172,
+     "winRate": 44.7,
+     "t": 0.43
+    },
+    "close": {
+     "n": 322,
+     "mean": -0.07,
+     "winRate": 45.7,
+     "t": -0.16
+    }
+   },
+   "low": {
+    "open": {
+     "n": 882,
+     "mean": -1.004,
+     "winRate": 41.3,
+     "t": -4.31
+    },
+    "close": {
+     "n": 882,
+     "mean": -0.51,
+     "winRate": 45.7,
+     "t": -1.91
+    }
+   },
+   "openCompare": {
+    "n1": 322,
+    "n2": 882,
+    "meanDelta": 1.176,
+    "t": 2.55
+   },
+   "closeCompare": {
+    "n1": 322,
+    "n2": 882,
+    "meanDelta": 0.44,
+    "t": 0.84
+   }
+  },
+  {
+   "label": "宽口径晋级率 >40%（昨涨停全量，现有 nextPromote 同源）",
+   "factor": "broadPromo",
+   "threshold": 40,
+   "eligible": 1211,
+   "high": {
+    "open": {
+     "n": 19,
+     "mean": 1.649,
+     "winRate": 47.4,
+     "t": 1.07
+    },
+    "close": {
+     "n": 19,
+     "mean": -0.077,
+     "winRate": 36.8,
+     "t": -0.04
+    }
+   },
+   "low": {
+    "open": {
+     "n": 1192,
+     "mean": -0.723,
+     "winRate": 42.1,
+     "t": -3.58
+    },
+    "close": {
+     "n": 1192,
+     "mean": -0.402,
+     "winRate": 45.8,
+     "t": -1.75
+    }
+   },
+   "openCompare": {
+    "n1": 19,
+    "n2": 1192,
+    "meanDelta": 2.372,
+    "t": 1.53
+   },
+   "closeCompare": {
+    "n1": 19,
+    "n2": 1192,
+    "meanDelta": 0.326,
+    "t": 0.17
+   }
+  },
+  {
+   "label": "宽口径晋级率 >30%（按均值 31.8% 切档）",
+   "factor": "broadPromo",
+   "threshold": 30,
+   "eligible": 1211,
+   "high": {
+    "open": {
+     "n": 129,
+     "mean": 1.769,
+     "winRate": 53.5,
+     "t": 2.65
+    },
+    "close": {
+     "n": 129,
+     "mean": 1.03,
+     "winRate": 48.8,
+     "t": 1.52
+    }
+   },
+   "low": {
+    "open": {
+     "n": 1082,
+     "mean": -0.979,
+     "winRate": 40.9,
+     "t": -4.7
+    },
+    "close": {
+     "n": 1082,
+     "mean": -0.568,
+     "winRate": 45.3,
+     "t": -2.34
+    }
+   },
+   "openCompare": {
+    "n1": 129,
+    "n2": 1082,
+    "meanDelta": 2.747,
+    "t": 3.93
+   },
+   "closeCompare": {
+    "n1": 129,
+    "n2": 1082,
+    "meanDelta": 1.598,
+    "t": 2.22
+   }
+  }
+ ]
+}

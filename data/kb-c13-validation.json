@@ -1,0 +1,150 @@
+{
+ "generatedAt": "2026-12-17 00:49:30",
+ "source": "data/xiaobing-learning-input.json",
+ "window": {
+  "from": "20251125",
+  "to": "20261120",
+  "days": 240
+ },
+ "cost": 0.0015,
+ "universe": {
+  "executable": 1211,
+  "mainNonST": 1211,
+  "skip": {
+   "unbuyable": 13145,
+   "noBar": 43
+  }
+ },
+ "rules": [
+  {
+   "id": "c13-huanshou-two-board",
+   "title": "换手二板成色优于一字二板",
+   "result": {
+    "eligible": 163,
+    "huanShou": {
+     "open": {
+      "n": 157,
+      "mean": -1.478,
+      "winRate": 38.9,
+      "t": -2.17
+     },
+     "close": {
+      "n": 157,
+      "mean": -1.259,
+      "winRate": 40.1,
+      "t": -1.68
+     }
+    },
+    "yiZi": {
+     "open": {
+      "n": 6,
+      "mean": -1.993,
+      "winRate": 33.3,
+      "t": -0.83
+     },
+     "close": {
+      "n": 6,
+      "mean": -1.749,
+      "winRate": 50,
+      "t": -0.61
+     }
+    },
+    "openCompare": {
+     "n1": 157,
+     "n2": 6,
+     "meanDelta": 0.516,
+     "t": 0.21
+    },
+    "closeCompare": {
+     "n1": 157,
+     "n2": 6,
+     "meanDelta": 0.489,
+     "t": 0.17
+    },
+    "verdict": "partial"
+   },
+   "note": "一字＝全天贴涨停窄幅 band≤1.2% 且收在涨停；其余记换手板。"
+  },
+  {
+   "id": "c13-high-shrink-board",
+   "title": "高位缩量加速板是坑（三坑①代理）",
+   "result": {
+    "eligible": 26,
+    "shrink": {
+     "open": {
+      "n": 9,
+      "mean": 0.717,
+      "winRate": 55.6,
+      "t": 0.28
+     },
+     "close": {
+      "n": 9,
+      "mean": 0.827,
+      "winRate": 44.4,
+      "t": 0.35
+     }
+    },
+    "expand": {
+     "open": {
+      "n": 17,
+      "mean": 1.499,
+      "winRate": 70.6,
+      "t": 1.09
+     },
+     "close": {
+      "n": 17,
+      "mean": 6.18,
+      "winRate": 82.4,
+      "t": 4.2
+     }
+    },
+    "openCompare": {
+     "n1": 9,
+     "n2": 17,
+     "meanDelta": -0.783,
+     "t": -0.27
+    },
+    "closeCompare": {
+     "n1": 9,
+     "n2": 17,
+     "meanDelta": -5.353,
+     "t": -1.91
+    },
+    "verdict": "partial"
+   },
+   "note": "高位＝lbc≥4；缩量＝D 量<D-1 量。三坑②退潮期需 regime 标签，本轮未切；三坑③板块后排排位缺 sector。"
+  },
+  {
+   "id": "c13-ditian-board",
+   "title": "地天板样本表现（情绪切割新标侧）",
+   "result": {
+    "eligible": 1211,
+    "diitian": 113,
+    "open": {
+     "n": 113,
+     "mean": -0.12,
+     "winRate": 45.1,
+     "t": -0.16
+    },
+    "close": {
+     "n": 113,
+     "mean": 0.26,
+     "winRate": 47.8,
+     "t": 0.31
+    }
+   }
+  },
+  {
+   "id": "c13-sentiment-cut",
+   "title": "情绪切割：老龙跌停＋新标地天/秒板",
+   "result": {
+    "days": 240,
+    "oldDragonLimitDownDays": 40,
+    "diitianDays": 216,
+    "bothDays": 35,
+    "note": "老龙跌停↔新标题材配对需 sector 序列，当前池 sector 全空，配对 noData；仅统计事件频率。"
+   },
+   "verdict": "noData"
+  }
+ ]
+}

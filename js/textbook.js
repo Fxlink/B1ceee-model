@@ -305,6 +305,7 @@
     confirm: { pct: 70, per: 40, text: '确认攻击：7 成（7+3 组合，不满仓一只）' },
     yunhua:  { pct: 30, per: 20, text: '运化攻击：3 成探路（探成功加，探失败撤）' },
     ice:     { pct: 5,  per: 5,  text: '冰点期：0~1 成，只观察' },
+    iceRepair: { pct: 30, per: 20, text: '冰点修复：3 成探路（炸板率/涨停/跌停环比修复确认，站稳再加，破位立撤）' },
     retreat: { pct: 0,  per: 0,  text: '退潮期：0 成，直接休息' },
     cut:     { pct: 0,  per: 0,  text: '切割期：0 成，等真风雨' },
     yuwin:   { pct: 0,  per: 0,  text: '余温期：0 成，全部舍弃' }
