@@ -58,6 +58,7 @@ const state = {
   cycleError: null,
   // 盘后复盘（落盘快照，可翻看历史交易日）
   recap: { dates: [], current: null, recap: null, loading: false, error: null, selected: null },
+  phaseBack: null,
   // 9:25 竞价博弈
   auctionData: null,
   auctionResult: null,
@@ -144,6 +145,7 @@ function applyViewParam() {
 /* ============ 初始化 ============ */
 
 async function init() {
+  loadPhaseBack(); // 同阶段历史表，非阻塞
   try {
     const resp = await fetch('data/market-snapshot.json?t=' + Date.now());
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
@@ -3457,6 +3459,42 @@ function rcFmtActual(c) {
   return c.pct ? Number(c.actual).toFixed(1) + '%' : String(c.actual);
 }
 
+/* 同阶段历史回验（data/phase-followback.json，由 server/backtest_phase_follow.js 产出）
+   只回测结论层硬闸（冰点/冰点修复/退潮），口径是「情绪指标」，不是选股收益。 */
+const PHASE_BACK_NAME = {
+  ice: '冰点期', iceRepair: '冰点修复', retreat: '退潮期',
+  cut: '切割期', yuwin: '余温期', yunhua: '运化攻击', confirm: '确认攻击', unknown: '其他（硬闸未触发）'
+};
+
+async function loadPhaseBack() {
+  try {
+    const r = await fetch('data/phase-followback.json?t=' + Math.floor(Date.now() / 1800000));
+    if (!r.ok) return;
+    state.phaseBack = await r.json();
+    if (state.recap && state.recap.recap) renderRecap();
+  } catch (e) { /* 静态表缺失不影响复盘主功能 */ }
+}
+
+function phaseBackLine(phase) {
+  const d = state.phaseBack;
+  if (!d || !d.byPhase || !d.range || !phase) return '';
+  let g = d.byPhase[phase];
+  let name = PHASE_BACK_NAME[phase] || phase;
+  // 运化/确认/切割/余温这些阶段由三派阶段卡决定，历史上无法离线复现，
+  // 统一落到「硬闸未触发日」那一组，并如实标注口径。
+  if (!g || !g.verified) {
+    g = d.byPhase.unknown;
+    name = '硬闸未触发日（仓位由阶段卡定）';
+  }
+  if (!g || !g.verified) return '';
+  const bits = [`「${name}」近 ${d.range.days} 个交易日出现 ${g.days} 次`];
+  if (g.strongRate != null) bits.push(`次日情绪走强 ${g.strongRate}%（走强 ${g.strong} / 持平 ${g.flat} / 转弱 ${g.weak}）`);
+  if (g.avgZtChg != null) bits.push(`次日涨停平均 ${g.avgZtChg > 0 ? '+' : ''}${g.avgZtChg}%`);
+  if (g.avgPremium != null) bits.push(`当日涨停票次日溢价 ${g.avgPremium}%`);
+  const tip = (d.meta && d.meta.strongNote) || '';
+  return `<div class="rc-v-back" title="${recapEsc(tip)}">📊 同阶段历史：${recapEsc(bits.join('，'))}<i>（走强＝情绪回升口径，非选股收益）</i></div>`;
+}
+
 function renderRecapVerdict(v) {
   if (!v) return '';
   const cls = v.action === 'no-trade' ? 'defend' : (v.action === 'trial' ? 'trial' : 'attack');
@@ -3484,6 +3522,7 @@ function renderRecapVerdict(v) {
     <div class="rc-v-summary">${recapEsc(v.retreat.text)}；${recapEsc(v.ice.text)}${v.repair && v.repair.met ? '；' + recapEsc(v.repair.text) : ''}</div>
     <div class="rc-v-playbook">${recapEsc(v.playbook)}</div>
     ${v.followThrough ? `<div class="rc-v-follow ft-${recapEsc(v.followThrough.state || 'pending')}">↳ ${recapEsc(v.followThrough.text)}</div>` : ''}
+    ${phaseBackLine(v.phase)}
     ${vFold}
   </section>`;
 }
