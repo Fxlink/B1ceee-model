@@ -3483,6 +3483,7 @@ function renderRecapVerdict(v) {
     </div>
     <div class="rc-v-summary">${recapEsc(v.retreat.text)}；${recapEsc(v.ice.text)}${v.repair && v.repair.met ? '；' + recapEsc(v.repair.text) : ''}</div>
     <div class="rc-v-playbook">${recapEsc(v.playbook)}</div>
+    ${v.followThrough ? `<div class="rc-v-follow ft-${recapEsc(v.followThrough.state || 'pending')}">↳ ${recapEsc(v.followThrough.text)}</div>` : ''}
     ${vFold}
   </section>`;
 }
