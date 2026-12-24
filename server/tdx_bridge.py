@@ -2896,6 +2896,14 @@ def build_recap_now():
             return False, '复盘构建器退出码 %s' % proc.returncode
         if not os.path.exists(RECAP_FILE):
             return False, '复盘快照未落盘'
+        # v2.3.94：复盘落盘后立刻回填「次日后验」（followThrough），
+        # 保证刚生成的那条也带 pending 标记，次日出数据后自动翻成走强/转弱。
+        ft = os.path.join(ROOT, 'server', 'backfill_followthrough.js')
+        if os.path.exists(ft):
+            try:
+                subprocess.run([node, ft], timeout=120, **kw)
+            except Exception:
+                pass
         return True, '已生成当日盘后复盘'
     except Exception as e:
         return False, str(e)
