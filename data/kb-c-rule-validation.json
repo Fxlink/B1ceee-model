@@ -1,0 +1,1556 @@
+{
+ "generatedAt": "2026-12-17 00:12:15",
+ "source": "data/xiaobing-learning-input.json（PG daily_bars 骨架）",
+ "window": {
+  "from": "20251125",
+  "to": "20261120",
+  "days": 240
+ },
+ "cost": 0.0015,
+ "universe": {
+  "executable": 1211,
+  "mainNonST": 1211,
+  "skip": {
+   "unbuyable": 13145,
+   "noBar": 43
+  }
+ },
+ "rules": [
+  {
+   "id": "c5-ma250-first-challenge",
+   "title": "首次挑战年线（MA250）不追",
+   "claim": "股价首次贴近/站上 250 日均线（年线）时不追。",
+   "result": {
+    "eligible": {
+     "n": 479,
+     "missing": 732
+    },
+    "near250": {
+     "open": {
+      "n": 56,
+      "mean": -1.274,
+      "winRate": 41.1,
+      "t": -1.3
+     },
+     "close": {
+      "n": 56,
+      "mean": -0.614,
+      "winRate": 48.2,
+      "t": -0.53
+     }
+    },
+    "firstCross": {
+     "open": {
+      "n": 14,
+      "mean": 4.231,
+      "winRate": 71.4,
+      "t": 3.01
+     },
+     "close": {
+      "n": 14,
+      "mean": 3.529,
+      "winRate": 57.1,
+      "t": 1.69
+     }
+    },
+    "rest": {
+     "open": {
+      "n": 423,
+      "mean": -0.49,
+      "winRate": 46.1,
+      "t": -1.41
+     },
+     "close": {
+      "n": 423,
+      "mean": -0.14,
+      "winRate": 48.5,
+      "t": -0.35
+     }
+    }
+   },
+   "verdict": "partial",
+   "note": "MA250 需 250 根前置 K 线；不足 250 根的样本留 null 不反推。near250 为 D1 收盘距 MA250 ±5%；firstCross 为前 20 根全在年线下方、D1 首次站上。"
+  },
+  {
+   "id": "c3-high-board-crash-empty",
+   "title": "开盘高标全跌停 → 当日空仓",
+   "claim": "昨日最高板票今日全部跌停/大跌，说明高位接力断档，当日不开仓。",
+   "result": {
+    "crashDays": 20,
+    "totalDays": 240,
+    "crashDay": {
+     "open": {
+      "n": 82,
+      "mean": -1.394,
+      "winRate": 39,
+      "t": -1.96
+     },
+     "close": {
+      "n": 82,
+      "mean": -0.7,
+      "winRate": 46.3,
+      "t": -0.78
+     }
+    },
+    "normalDay": {
+     "open": {
+      "n": 1129,
+      "mean": -0.634,
+      "winRate": 42.4,
+      "t": -3.04
+     },
+     "close": {
+      "n": 1129,
+      "mean": -0.375,
+      "winRate": 45.6,
+      "t": -1.59
+     }
+    },
+    "dayHigh": {
+     "20251125": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20251126": {
+      "maxLbc": 4,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20251127": {
+      "maxLbc": 4,
+      "highN": 2,
+      "crashCount": 1,
+      "total": 2
+     },
+     "20251128": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20251201": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20251202": {
+      "maxLbc": 7,
+      "highN": 1,
+      "crashCount": 1,
+      "total": 1
+     },
+     "20251203": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 1,
+      "total": 1
+     },
+     "20251204": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20251205": {
+      "maxLbc": 4,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20251208": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20251209": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20251210": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20251211": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20251212": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20251215": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20251216": {
+      "maxLbc": 4,
+      "highN": 3,
+      "crashCount": 0,
+      "total": 3
+     },
+     "20251217": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20251218": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20251219": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20251222": {
+      "maxLbc": 7,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20251223": {
+      "maxLbc": 8,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20251224": {
+      "maxLbc": 9,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20251225": {
+      "maxLbc": 10,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20251226": {
+      "maxLbc": 11,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20251229": {
+      "maxLbc": 12,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 0
+     },
+     "20251230": {
+      "maxLbc": 10,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20251231": {
+      "maxLbc": 6,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20260105": {
+      "maxLbc": 7,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260106": {
+      "maxLbc": 13,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260107": {
+      "maxLbc": 14,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260108": {
+      "maxLbc": 10,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260109": {
+      "maxLbc": 11,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260112": {
+      "maxLbc": 12,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260113": {
+      "maxLbc": 13,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 0
+     },
+     "20260114": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 1,
+      "total": 1
+     },
+     "20260115": {
+      "maxLbc": 4,
+      "highN": 2,
+      "crashCount": 1,
+      "total": 2
+     },
+     "20260116": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 1,
+      "total": 1
+     },
+     "20260119": {
+      "maxLbc": 14,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260120": {
+      "maxLbc": 15,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260121": {
+      "maxLbc": 16,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260122": {
+      "maxLbc": 17,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260123": {
+      "maxLbc": 18,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 0
+     },
+     "20260126": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260127": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260128": {
+      "maxLbc": 7,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260129": {
+      "maxLbc": 8,
+      "highN": 1,
+      "crashCount": 1,
+      "total": 1
+     },
+     "20260130": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 1,
+      "total": 1
+     },
+     "20260202": {
+      "maxLbc": 3,
+      "highN": 3,
+      "crashCount": 0,
+      "total": 3
+     },
+     "20260203": {
+      "maxLbc": 4,
+      "highN": 3,
+      "crashCount": 1,
+      "total": 3
+     },
+     "20260204": {
+      "maxLbc": 4,
+      "highN": 2,
+      "crashCount": 1,
+      "total": 2
+     },
+     "20260205": {
+      "maxLbc": 3,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20260206": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260209": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260210": {
+      "maxLbc": 3,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260211": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260212": {
+      "maxLbc": 4,
+      "highN": 3,
+      "crashCount": 1,
+      "total": 3
+     },
+     "20260213": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 1,
+      "total": 1
+     },
+     "20260224": {
+      "maxLbc": 4,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20260225": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260226": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260227": {
+      "maxLbc": 7,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260302": {
+      "maxLbc": 3,
+      "highN": 3,
+      "crashCount": 0,
+      "total": 3
+     },
+     "20260303": {
+      "maxLbc": 3,
+      "highN": 4,
+      "crashCount": 0,
+      "total": 4
+     },
+     "20260304": {
+      "maxLbc": 4,
+      "highN": 2,
+      "crashCount": 1,
+      "total": 2
+     },
+     "20260305": {
+      "maxLbc": 2,
+      "highN": 6,
+      "crashCount": 0,
+      "total": 6
+     },
+     "20260306": {
+      "maxLbc": 3,
+      "highN": 4,
+      "crashCount": 0,
+      "total": 4
+     },
+     "20260309": {
+      "maxLbc": 4,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20260310": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260311": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260312": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260313": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 1,
+      "total": 1
+     },
+     "20260316": {
+      "maxLbc": 3,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260317": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260318": {
+      "maxLbc": 3,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20260319": {
+      "maxLbc": 4,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20260320": {
+      "maxLbc": 5,
+      "highN": 2,
+      "crashCount": 1,
+      "total": 2
+     },
+     "20260323": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260324": {
+      "maxLbc": 7,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260325": {
+      "maxLbc": 8,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260326": {
+      "maxLbc": 3,
+      "highN": 4,
+      "crashCount": 0,
+      "total": 4
+     },
+     "20260327": {
+      "maxLbc": 4,
+      "highN": 3,
+      "crashCount": 1,
+      "total": 3
+     },
+     "20260330": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260331": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260401": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260402": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260403": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260407": {
+      "maxLbc": 7,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260408": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260409": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 1,
+      "total": 1
+     },
+     "20260410": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260413": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260414": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 1,
+      "total": 1
+     },
+     "20260415": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260416": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260417": {
+      "maxLbc": 7,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260420": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260421": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260422": {
+      "maxLbc": 4,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20260423": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 1,
+      "total": 1
+     },
+     "20260424": {
+      "maxLbc": 3,
+      "highN": 2,
+      "crashCount": 1,
+      "total": 2
+     },
+     "20260427": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260428": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260429": {
+      "maxLbc": 3,
+      "highN": 2,
+      "crashCount": 1,
+      "total": 2
+     },
+     "20260430": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260506": {
+      "maxLbc": 4,
+      "highN": 3,
+      "crashCount": 0,
+      "total": 3
+     },
+     "20260507": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260508": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260511": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260512": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260513": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260514": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260515": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 1,
+      "total": 1
+     },
+     "20260518": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260519": {
+      "maxLbc": 7,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260520": {
+      "maxLbc": 8,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260521": {
+      "maxLbc": 7,
+      "highN": 1,
+      "crashCount": 1,
+      "total": 1
+     },
+     "20260522": {
+      "maxLbc": 3,
+      "highN": 3,
+      "crashCount": 0,
+      "total": 3
+     },
+     "20260525": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 1,
+      "total": 1
+     },
+     "20260526": {
+      "maxLbc": 3,
+      "highN": 4,
+      "crashCount": 0,
+      "total": 4
+     },
+     "20260527": {
+      "maxLbc": 3,
+      "highN": 3,
+      "crashCount": 0,
+      "total": 3
+     },
+     "20260528": {
+      "maxLbc": 4,
+      "highN": 3,
+      "crashCount": 1,
+      "total": 3
+     },
+     "20260529": {
+      "maxLbc": 5,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20260601": {
+      "maxLbc": 4,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20260602": {
+      "maxLbc": 3,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20260603": {
+      "maxLbc": 3,
+      "highN": 4,
+      "crashCount": 0,
+      "total": 4
+     },
+     "20260604": {
+      "maxLbc": 4,
+      "highN": 3,
+      "crashCount": 0,
+      "total": 3
+     },
+     "20260605": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260608": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 1,
+      "total": 1
+     },
+     "20260609": {
+      "maxLbc": 3,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20260610": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 1,
+      "total": 1
+     },
+     "20260611": {
+      "maxLbc": 3,
+      "highN": 3,
+      "crashCount": 0,
+      "total": 3
+     },
+     "20260612": {
+      "maxLbc": 4,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20260615": {
+      "maxLbc": 3,
+      "highN": 4,
+      "crashCount": 0,
+      "total": 4
+     },
+     "20260616": {
+      "maxLbc": 4,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20260617": {
+      "maxLbc": 3,
+      "highN": 10,
+      "crashCount": 1,
+      "total": 10
+     },
+     "20260618": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260622": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260623": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260624": {
+      "maxLbc": 4,
+      "highN": 3,
+      "crashCount": 0,
+      "total": 3
+     },
+     "20260625": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260626": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260629": {
+      "maxLbc": 3,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260630": {
+      "maxLbc": 3,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260701": {
+      "maxLbc": 3,
+      "highN": 4,
+      "crashCount": 0,
+      "total": 4
+     },
+     "20260702": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260703": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260706": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260707": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260708": {
+      "maxLbc": 7,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260709": {
+      "maxLbc": 8,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260710": {
+      "maxLbc": 2,
+      "highN": 9,
+      "crashCount": 0,
+      "total": 9
+     },
+     "20260713": {
+      "maxLbc": 3,
+      "highN": 4,
+      "crashCount": 1,
+      "total": 3
+     },
+     "20260714": {
+      "maxLbc": 3,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260715": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260716": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260717": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 1,
+      "total": 1
+     },
+     "20260720": {
+      "maxLbc": 3,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260721": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260722": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260723": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260724": {
+      "maxLbc": 4,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20260727": {
+      "maxLbc": 5,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20260728": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260729": {
+      "maxLbc": 7,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260730": {
+      "maxLbc": 8,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260731": {
+      "maxLbc": 9,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 0
+     },
+     "20260803": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260804": {
+      "maxLbc": 7,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260805": {
+      "maxLbc": 8,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260806": {
+      "maxLbc": 10,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260807": {
+      "maxLbc": 4,
+      "highN": 5,
+      "crashCount": 0,
+      "total": 5
+     },
+     "20260810": {
+      "maxLbc": 5,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20260811": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260812": {
+      "maxLbc": 7,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260813": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 1,
+      "total": 1
+     },
+     "20260814": {
+      "maxLbc": 3,
+      "highN": 5,
+      "crashCount": 0,
+      "total": 5
+     },
+     "20260817": {
+      "maxLbc": 4,
+      "highN": 3,
+      "crashCount": 1,
+      "total": 3
+     },
+     "20260818": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260819": {
+      "maxLbc": 3,
+      "highN": 3,
+      "crashCount": 0,
+      "total": 3
+     },
+     "20260820": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260821": {
+      "maxLbc": 3,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260824": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260825": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260826": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260827": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260828": {
+      "maxLbc": 7,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260831": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260901": {
+      "maxLbc": 7,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260902": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 1,
+      "total": 1
+     },
+     "20260903": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260904": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260907": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260908": {
+      "maxLbc": 4,
+      "highN": 3,
+      "crashCount": 1,
+      "total": 3
+     },
+     "20260909": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260910": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260911": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 1,
+      "total": 1
+     },
+     "20260914": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260915": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260916": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260917": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260918": {
+      "maxLbc": 4,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20260921": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260922": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260923": {
+      "maxLbc": 4,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20260924": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260928": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260929": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20260930": {
+      "maxLbc": 7,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20261008": {
+      "maxLbc": 8,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20261009": {
+      "maxLbc": 9,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20261012": {
+      "maxLbc": 10,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 0
+     },
+     "20261013": {
+      "maxLbc": 3,
+      "highN": 5,
+      "crashCount": 0,
+      "total": 5
+     },
+     "20261014": {
+      "maxLbc": 4,
+      "highN": 3,
+      "crashCount": 0,
+      "total": 3
+     },
+     "20261015": {
+      "maxLbc": 5,
+      "highN": 2,
+      "crashCount": 1,
+      "total": 2
+     },
+     "20261016": {
+      "maxLbc": 11,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20261019": {
+      "maxLbc": 3,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20261020": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20261021": {
+      "maxLbc": 4,
+      "highN": 3,
+      "crashCount": 1,
+      "total": 3
+     },
+     "20261022": {
+      "maxLbc": 5,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20261023": {
+      "maxLbc": 6,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20261026": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20261027": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20261028": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20261029": {
+      "maxLbc": 4,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20261030": {
+      "maxLbc": 5,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20261102": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20261103": {
+      "maxLbc": 4,
+      "highN": 2,
+      "crashCount": 1,
+      "total": 2
+     },
+     "20261104": {
+      "maxLbc": 3,
+      "highN": 6,
+      "crashCount": 0,
+      "total": 6
+     },
+     "20261105": {
+      "maxLbc": 4,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20261106": {
+      "maxLbc": 5,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20261109": {
+      "maxLbc": 6,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20261110": {
+      "maxLbc": 7,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20261111": {
+      "maxLbc": 4,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     },
+     "20261112": {
+      "maxLbc": 5,
+      "highN": 2,
+      "crashCount": 1,
+      "total": 2
+     },
+     "20261113": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 0
+     },
+     "20261116": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20261117": {
+      "maxLbc": 3,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20261118": {
+      "maxLbc": 4,
+      "highN": 1,
+      "crashCount": 0,
+      "total": 1
+     },
+     "20261119": {
+      "maxLbc": 3,
+      "highN": 3,
+      "crashCount": 1,
+      "total": 3
+     },
+     "20261120": {
+      "maxLbc": 4,
+      "highN": 2,
+      "crashCount": 0,
+      "total": 2
+     }
+    }
+   },
+   "verdict": "partial",
+   "note": "崩盘口径：最高板票 D1 收盘 ≤ 昨收 ×0.91；全部最高板票崩盘记为 highCrashDay。缺 K 线的最高板不计入分母。"
+  }
+ ]
+}

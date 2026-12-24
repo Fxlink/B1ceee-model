@@ -1,0 +1,238 @@
+{
+ "generatedAt": "2026-12-17 00:23:17",
+ "source": "data/xiaobing-learning-input.json（PG daily_bars 骨架）",
+ "window": {
+  "from": "20251125",
+  "to": "20261120",
+  "days": 240
+ },
+ "cost": 0.0015,
+ "universe": {
+  "executable": 1211,
+  "mainNonST": 1211,
+  "eligibleRet20": 1211,
+  "skip": {
+   "unbuyable": 13145,
+   "noBar": 43
+  }
+ },
+ "groups": {
+  "bullishScore65": {
+   "open": {
+    "n": 862,
+    "mean": -0.494,
+    "winRate": 43,
+    "t": -2.01
+   },
+   "close": {
+    "n": 862,
+    "mean": -0.235,
+    "winRate": 46.5,
+    "t": -0.84
+   }
+  },
+  "midScore35_65": {
+   "open": {
+    "n": 315,
+    "mean": -1.087,
+    "winRate": 40.3,
+    "t": -3.11
+   },
+   "close": {
+    "n": 315,
+    "mean": -0.866,
+    "winRate": 43.2,
+    "t": -2.16
+   }
+  },
+  "bearishScore35": {
+   "open": {
+    "n": 34,
+    "mean": -1.827,
+    "winRate": 38.2,
+    "t": -1.38
+   },
+   "close": {
+    "n": 34,
+    "mean": -0.171,
+    "winRate": 47.1,
+    "t": -0.11
+   }
+  }
+ },
+ "components": {
+  "fullAlign": {
+   "open": {
+    "n": 622,
+    "mean": -0.542,
+    "winRate": 43.9,
+    "t": -1.82
+   },
+   "close": {
+    "n": 622,
+    "mean": -0.366,
+    "winRate": 47.3,
+    "t": -1.1
+   }
+  },
+  "aboveMa20": {
+   "open": {
+    "n": 1144,
+    "mean": -0.519,
+    "winRate": 43,
+    "t": -2.54
+   },
+   "close": {
+    "n": 1144,
+    "mean": -0.268,
+    "winRate": 46.3,
+    "t": -1.15
+   }
+  },
+  "aboveMa60": {
+   "open": {
+    "n": 1079,
+    "mean": -0.561,
+    "winRate": 43.3,
+    "t": -2.61
+   },
+   "close": {
+    "n": 1079,
+    "mean": -0.286,
+    "winRate": 46.2,
+    "t": -1.17
+   }
+  },
+  "ret20Strong": {
+   "open": {
+    "n": 926,
+    "mean": -0.113,
+    "winRate": 46.3,
+    "t": -0.48
+   },
+   "close": {
+    "n": 926,
+    "mean": 0.121,
+    "winRate": 48.8,
+    "t": 0.46
+   }
+  },
+  "ret20Weak": {
+   "open": {
+    "n": 62,
+    "mean": -1.048,
+    "winRate": 41.9,
+    "t": -1.28
+   },
+   "close": {
+    "n": 62,
+    "mean": 0.563,
+    "winRate": 46.8,
+    "t": 0.53
+   }
+  },
+  "shortAboveLong": {
+   "open": {
+    "n": 842,
+    "mean": -0.729,
+    "winRate": 41.4,
+    "t": -2.94
+   },
+   "close": {
+    "n": 842,
+    "mean": -0.423,
+    "winRate": 45.5,
+    "t": -1.49
+   }
+  }
+ },
+ "verdicts": {
+  "bullishVsRest": {
+   "bullish": {
+    "open": {
+     "n": 862,
+     "mean": -0.494,
+     "winRate": 43,
+     "t": -2.01
+    },
+    "close": {
+     "n": 862,
+     "mean": -0.235,
+     "winRate": 46.5,
+     "t": -0.84
+    }
+   },
+   "rest": {
+    "open": {
+     "n": 349,
+     "mean": -1.159,
+     "winRate": 40.1,
+     "t": -3.4
+    },
+    "close": {
+     "n": 349,
+     "mean": -0.798,
+     "winRate": 43.6,
+     "t": -2.02
+    }
+   },
+   "open": {
+    "n1": 862,
+    "n2": 349,
+    "meanDelta": 0.664,
+    "t": 1.58
+   },
+   "close": {
+    "n1": 862,
+    "n2": 349,
+    "meanDelta": 0.563,
+    "t": 1.17
+   },
+   "verdict": "partial"
+  },
+  "ret20StrongVsRest": {
+   "strong": {
+    "open": {
+     "n": 926,
+     "mean": -0.113,
+     "winRate": 46.3,
+     "t": -0.48
+    },
+    "close": {
+     "n": 926,
+     "mean": 0.121,
+     "winRate": 48.8,
+     "t": 0.46
+    }
+   },
+   "rest": {
+    "open": {
+     "n": 285,
+     "mean": -2.549,
+     "winRate": 28.8,
+     "t": -7.08
+    },
+    "close": {
+     "n": 285,
+     "mean": -2.082,
+     "winRate": 35.4,
+     "t": -4.81
+    }
+   },
+   "open": {
+    "n1": 926,
+    "n2": 285,
+    "meanDelta": 2.436,
+    "t": 5.67
+   },
+   "close": {
+    "n1": 926,
+    "n2": 285,
+    "meanDelta": 2.203,
+    "t": 4.34
+   },
+   "verdict": "verified"
+  }
+ },
+ "note": "trendScore 复刻 engine.js scoreTrend（0-100）；bullish≥65、bearish≤35。ma60/ret60 需 60 根历史，不足记 null。"
+}

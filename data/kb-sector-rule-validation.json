@@ -1,0 +1,319 @@
+{
+ "generatedAt": "2026-12-17 01:08:22",
+ "source": "xiaobing-learning-input.json + _srv_senti_v2367.json",
+ "window": {
+  "from": "20251125",
+  "to": "20261120",
+  "days": 240
+ },
+ "cost": 0.0015,
+ "universe": {
+  "executable": 1211,
+  "mainNonST": 1211,
+  "hasSenti": 1211,
+  "skip": {
+   "unbuyable": 13145,
+   "noBar": 43
+  }
+ },
+ "rules": [
+  {
+   "id": "r38-sector-strength",
+   "title": "R38 板块合力：同行业涨停≥3 有合力",
+   "result": {
+    "eligible": 1211,
+    "bands": {
+     "zt1": {
+      "open": {
+       "n": 370,
+       "mean": -0.581,
+       "winRate": 44.9,
+       "t": -1.62
+      },
+      "close": {
+       "n": 370,
+       "mean": -0.543,
+       "winRate": 44.3,
+       "t": -1.36
+      }
+     },
+     "zt2": {
+      "open": {
+       "n": 229,
+       "mean": -0.2,
+       "winRate": 45,
+       "t": -0.42
+      },
+      "close": {
+       "n": 229,
+       "mean": 0.292,
+       "winRate": 48,
+       "t": 0.52
+      }
+     },
+     "zt34": {
+      "open": {
+       "n": 263,
+       "mean": -0.639,
+       "winRate": 44.5,
+       "t": -1.47
+      },
+      "close": {
+       "n": 263,
+       "mean": -0.197,
+       "winRate": 51.3,
+       "t": -0.42
+      }
+     },
+     "zt5": {
+      "open": {
+       "n": 349,
+       "mean": -1.151,
+       "winRate": 35.8,
+       "t": -3.15
+      },
+      "close": {
+       "n": 349,
+       "mean": -0.847,
+       "winRate": 41.3,
+       "t": -1.96
+      }
+     }
+    },
+    "compareStrong": {
+     "n1": 612,
+     "n2": 599,
+     "meanDelta": -0.495,
+     "t": -1.24
+    },
+    "compareStrongClose": {
+     "n1": 612,
+     "n2": 599,
+     "meanDelta": -0.344,
+     "t": -0.75
+    },
+    "verdict": "partial",
+    "conclusion": "合力分组未跑出超额：≥3 组 vs ≤2 组 open 差 -0.495pct(t=-1.24)、方向反；分档看 nZt=2 最好(close +0.292%)，≥5 过热组最差(open -1.151%/胜率35.8%)。不支持“板块合力强加分”，高拥挤度反而是后排风险标签。概念合力未纳入（mainline/official 成员名册仅覆盖 17.3%）。"
+   }
+  },
+  {
+   "id": "r44-sector-negative",
+   "title": "R44 板块负反馈：同行业当日跌停≥1 不接力",
+   "result": {
+    "eligible": 1211,
+    "hit": {
+     "open": {
+      "n": 140,
+      "mean": -1.823,
+      "winRate": 37.1,
+      "t": -3.14
+     },
+     "close": {
+      "n": 140,
+      "mean": -1.147,
+      "winRate": 45,
+      "t": -1.69
+     }
+    },
+    "no": {
+     "open": {
+      "n": 1071,
+      "mean": -0.537,
+      "winRate": 42.9,
+      "t": -2.52
+     },
+     "close": {
+      "n": 1071,
+      "mean": -0.299,
+      "winRate": 45.8,
+      "t": -1.23
+     }
+    },
+    "compare": {
+     "n1": 140,
+     "n2": 1071,
+     "meanDelta": -1.286,
+     "t": -2.08
+    },
+    "compareClose": {
+     "n1": 140,
+     "n2": 1071,
+     "meanDelta": -0.848,
+     "t": -1.17
+    },
+    "verdict": "refuted",
+    "conclusion": "风险否决型规则：同行业当日有跌停(nDt≥1)的票后续更差——open 口径 -1.823%/胜率37.1% vs 无 -0.537%/42.9%，配对差 -1.286pct(t=-2.08) 显著；close 口径 -1.147% vs -0.299%，差 -0.848(t=-1.17) 不显著。方向支持“负反馈日不接力该板块”，但仅 open 口径达标，记 partial（风险信号方向成立，close 未复核）。接力交叉 n=30 太薄。"
+   },
+   "relayCross": {
+    "hit": {
+     "n": 30,
+     "mean": -1.909,
+     "winRate": 36.7,
+     "t": -1.43
+    },
+    "no": {
+     "n": 193,
+     "mean": -1.117,
+     "winRate": 43.5,
+     "t": -1.81
+    },
+    "compare": {
+     "n1": 30,
+     "n2": 193,
+     "meanDelta": -0.792,
+     "t": -0.54
+    }
+   }
+  },
+  {
+   "id": "r39-sector-traction",
+   "title": "R39 板块带动：同行业跟风≥2 vs 孤军",
+   "result": {
+    "eligible": 1211,
+    "led": {
+     "open": {
+      "n": 841,
+      "mean": -0.732,
+      "winRate": 41,
+      "t": -3.03
+     },
+     "close": {
+      "n": 841,
+      "mean": -0.333,
+      "winRate": 46.3,
+      "t": -1.2
+     }
+    },
+    "lone": {
+     "open": {
+      "n": 370,
+      "mean": -0.581,
+      "winRate": 44.9,
+      "t": -1.62
+     },
+     "close": {
+      "n": 370,
+      "mean": -0.543,
+      "winRate": 44.3,
+      "t": -1.36
+     }
+    },
+    "compare": {
+     "n1": 841,
+     "n2": 370,
+     "meanDelta": -0.151,
+     "t": -0.35
+    },
+    "compareClose": {
+     "n1": 841,
+     "n2": 370,
+     "meanDelta": 0.209,
+     "t": 0.43
+    },
+    "verdict": "partial",
+    "conclusion": "有跟风(nZt≥2) vs 孤军(≤1) open 差 -0.151pct(t=-0.35)、close 差 +0.209(t=0.43)，两组后续表现无显著差异；“无板块带动则下调预期基准”缺乏数据支持，但也不构成反证，记 partial。"
+   }
+  },
+  {
+   "id": "c9-relay-board",
+   "title": "C9 断板换发：高标断板当日同行业首板",
+   "result": {
+    "eligible": 1211,
+    "candidateN": 11,
+    "candidate": {
+     "open": {
+      "n": 11,
+      "mean": -1.22,
+      "winRate": 36.4,
+      "t": -0.71
+     },
+     "close": {
+      "n": 11,
+      "mean": -2.367,
+      "winRate": 54.5,
+      "t": -1.08
+     }
+    },
+    "other": {
+     "open": {
+      "n": 1200,
+      "mean": -0.681,
+      "winRate": 42.3,
+      "t": -3.37
+     },
+     "close": {
+      "n": 1200,
+      "mean": -0.379,
+      "winRate": 45.6,
+      "t": -1.65
+     }
+    },
+    "compare": {
+     "n1": 11,
+     "n2": 1200,
+     "meanDelta": -0.539,
+     "t": -0.31
+    },
+    "compareClose": {
+     "n1": 11,
+     "n2": 1200,
+     "meanDelta": -1.988,
+     "t": -0.9
+    },
+    "events": 151,
+    "verdict": "partial",
+    "conclusion": "高标断板事件 151 日，但同行业首板候选仅 11 笔(n<100)，open -1.22%/36.4% vs 其余 -0.681%/42.3%，样本不足，无法判定断板换发方向，记 partial/noData。"
+   }
+  },
+  {
+   "id": "c10-follower-height",
+   "title": "C10 补涨高度：同行业主龙 vs 跟风",
+   "result": {
+    "leaderN": 202,
+    "followerN": 282,
+    "leader": {
+     "h3": {
+      "n": 202,
+      "mean": 9.271,
+      "winRate": 98,
+      "t": 18.35
+     },
+     "open": {
+      "n": 202,
+      "mean": -0.844,
+      "winRate": 45,
+      "t": -1.41
+     }
+    },
+    "follower": {
+     "h3": {
+      "n": 282,
+      "mean": 7.361,
+      "winRate": 94,
+      "t": 18.11
+     },
+     "open": {
+      "n": 282,
+      "mean": -1.56,
+      "winRate": 37.6,
+      "t": -3.52
+     }
+    },
+    "compareH3": {
+     "n1": 202,
+     "n2": 282,
+     "meanDelta": 1.91,
+     "t": 2.95
+    },
+    "compareOpen": {
+     "n1": 202,
+     "n2": 282,
+     "meanDelta": 0.717,
+     "t": 0.96
+    },
+    "note": "补涨目标位 0.8/0.6 主龙身位：样本内只比后续 3 日最高 h3 与次日开出口径；主龙/跟风按当日同行业最高身位划分。",
+    "conclusion": "主龙后续 3 日最高 h3 9.27% vs 跟风 7.36%，差 +1.91pct(t=2.95) 主龙空间更大；open 出口差 +0.717(t=0.96) 不显著。0.8/0.6 身位目标价缺主龙↔补涨逐日配对，无法直接验证，记 partial。"
+   }
+  }
+ ]
+}

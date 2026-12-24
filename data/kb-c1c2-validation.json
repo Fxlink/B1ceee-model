@@ -1,0 +1,129 @@
+{
+ "generatedAt": "2026-12-17 00:32:06",
+ "source": "data/xiaobing-learning-input.json",
+ "window": {
+  "from": "20251125",
+  "to": "20261120",
+  "days": 240
+ },
+ "cost": 0.0015,
+ "universe": {
+  "executable": 1211,
+  "mainNonST": 1211,
+  "skip": {
+   "unbuyable": 13145,
+   "noBar": 43
+  }
+ },
+ "rules": [
+  {
+   "id": "c1-volume-release-contract",
+   "title": "二放三缩（二板放量、三板缩量）",
+   "result": {
+    "eligible": {
+     "n": 60,
+     "insufficient": 1151
+    },
+    "patternTrue": {
+     "open": {
+      "n": 21,
+      "mean": 0.743,
+      "winRate": 52.4,
+      "t": 0.42
+     },
+     "close": {
+      "n": 21,
+      "mean": 0.474,
+      "winRate": 42.9,
+      "t": 0.27
+     }
+    },
+    "patternFalse": {
+     "open": {
+      "n": 39,
+      "mean": -1.139,
+      "winRate": 53.8,
+      "t": -0.86
+     },
+     "close": {
+      "n": 39,
+      "mean": 2.499,
+      "winRate": 64.1,
+      "t": 1.68
+     }
+    },
+    "openCompare": {
+     "n1": 21,
+     "n2": 39,
+     "meanDelta": 1.882,
+     "t": 0.86
+    },
+    "closeCompare": {
+     "n1": 21,
+     "n2": 39,
+     "meanDelta": -2.025,
+     "t": -0.88
+    },
+    "verdict": "partial"
+   },
+   "note": "日 K 全天成交量代理竞价量；连板序列以收盘涨幅≥9.5% 识别；仅 ≥3 连板样本可判。"
+  },
+  {
+   "id": "c2-two-board-promotion-rate",
+   "title": "二板晋级率 >40% ＝盛极点",
+   "result": {
+    "eligible": {
+     "n": 1204,
+     "daysWithTwoBoard": 239
+    },
+    "highPromo": {
+     "open": {
+      "n": 322,
+      "mean": 0.172,
+      "winRate": 44.7,
+      "t": 0.43
+     },
+     "close": {
+      "n": 322,
+      "mean": -0.07,
+      "winRate": 45.7,
+      "t": -0.16
+     }
+    },
+    "lowPromo": {
+     "open": {
+      "n": 882,
+      "mean": -1.004,
+      "winRate": 41.3,
+      "t": -4.31
+     },
+     "close": {
+      "n": 882,
+      "mean": -0.51,
+      "winRate": 45.7,
+      "t": -1.91
+     }
+    },
+    "openCompare": {
+     "n1": 322,
+     "n2": 882,
+     "meanDelta": 1.176,
+     "t": 2.55
+    },
+    "closeCompare": {
+     "n1": 322,
+     "n2": 882,
+     "meanDelta": 0.44,
+     "t": 0.84
+    },
+    "ratioDist": {
+     "min": 0,
+     "max": 100,
+     "avg": 31.760085641725162
+    },
+    "verdict": "verified"
+   },
+   "note": "晋级＝D 日二板票次日进入 D1 涨停池；当日无二板则该日不纳入分母。"
+  }
+ ]
+}
