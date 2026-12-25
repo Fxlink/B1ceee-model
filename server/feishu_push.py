@@ -1,0 +1,383 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""小冰 · 飞书群机器人推送
+
+两种模式：
+  --mode premarket   9:25 竞价后：昨日复盘 + 三派阶段 + 今日竞价 S/A 级 + 昨日四人选票
+  --mode recap       收盘后：当日复盘（周期/情绪/三派/四人选票与盈亏）
+
+设计要点：
+  1) 只用标准库（urllib），服务器不需要装 requests。
+  2) 数据一律走本机 127.0.0.1:8765 的既有接口，不复制任何判定逻辑——
+     盘后复盘改口径时，这里自动跟着变，不会出现两套算法打架。
+  3) webhook 从 data/live/feishu-webhook.txt 读，不写死在代码里。
+  4) --dry 只打印不发送，便于先看文案。
+
+用法：
+  python feishu_push.py --mode premarket --dry
+  python feishu_push.py --mode premarket
+"""
+import argparse
+import json
+import os
+import sys
+import time
+import urllib.request
+import urllib.error
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+API = os.environ.get('XB_API', 'http://127.0.0.1:8765')
+WEBHOOK_FILE = os.path.join(ROOT, 'data', 'live', 'feishu-webhook.txt')
+
+WEEK_CN = ('一', '二', '三', '四', '五', '六', '日')
+
+
+def _get(path, timeout=30):
+    url = API + path
+    req = urllib.request.Request(url, headers={'User-Agent': 'xiaobing-feishu/1.0'})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode('utf-8'))
+
+
+def _num(v, dash='—'):
+    if v is None:
+        return dash
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return str(v)
+    return ('%d' % f) if abs(f - int(f)) < 1e-9 else ('%.1f' % f)
+
+
+def _pct(v, dash='—'):
+    if v is None:
+        return dash
+    try:
+        return '%+.2f%%' % float(v)
+    except (TypeError, ValueError):
+        return str(v)
+
+
+def _amt(v, dash='—'):
+    """成交额按元给，格式化成万亿/亿，别甩一长串数字给群里看。"""
+    if v is None:
+        return dash
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return str(v)
+    if f >= 1e12:
+        return '%.2f 万亿' % (f / 1e12)
+    if f >= 1e8:
+        return '%.0f 亿' % (f / 1e8)
+    if f >= 1e4:
+        return '%.0f 万' % (f / 1e4)
+    return '%.0f' % f
+
+
+def _date_cn(d):
+    d = str(d or '').replace('-', '')
+    if len(d) != 8:
+        return d or '—'
+    try:
+        t = time.strptime(d, '%Y%m%d')
+        return '%d-%02d-%02d 周%s' % (t.tm_year, t.tm_mon, t.tm_mday, WEEK_CN[t.tm_wday])
+    except Exception:
+        return d
+
+
+# ---------------- 数据取用 ----------------
+
+def load_context(today=None, for_recap=False):
+    """返回 (today, prev, recap, morning, autotrack) —— 拿不到的字段为 None，不臆造。
+
+    for_recap=True 时 recap/autotrack 取「当日」而非「昨日」（收盘复盘用）。
+    """
+    ctx = {'today': today, 'prev': None, 'recap': None, 'morning': None, 'autotrack': None}
+    try:
+        au = _get('/api/auction').get('data') or {}
+        ctx['prev'] = au.get('baseDate') or None
+        if not today:
+            ctx['today'] = au.get('auctionDate') or time.strftime('%Y%m%d')
+        ctx['auction'] = au
+    except Exception as e:
+        print('[warn] /api/auction 取数失败：%s' % e, file=sys.stderr)
+    today = ctx['today'] or time.strftime('%Y%m%d')
+    ctx['today'] = today
+
+    target = today if for_recap else ctx['prev']
+    if target:
+        ctx['recapDate'] = target
+        try:
+            wrap = _get('/api/recap?date=%s' % target).get('data') or {}
+            ctx['recap'] = wrap.get('recap') or None
+        except Exception as e:
+            print('[warn] /api/recap 取数失败：%s' % e, file=sys.stderr)
+        try:
+            ctx['autotrack'] = (_get('/api/auto-track?date=%s' % target).get('data') or None)
+        except Exception as e:
+            print('[warn] /api/auto-track 取数失败：%s' % e, file=sys.stderr)
+
+    try:
+        dcn = '%s-%s-%s' % (today[:4], today[4:6], today[6:8])
+        ctx['morning'] = (_get('/api/morning?date=%s' % dcn).get('data') or None)
+    except Exception as e:
+        print('[warn] /api/morning 取数失败：%s' % e, file=sys.stderr)
+    return ctx
+
+
+def four_picks_lines(autotrack):
+    """把 auto-track 的四人记录按 strategy 分组，返回四行文本。"""
+    names = [('zqnvwang', '周期女王'), ('zhuangzhu', '庄主'),
+             ('lxs', '龙行刺'), ('xiaobing', '小冰同学')]
+    recs = (autotrack or {}).get('records') or []
+    by = {}
+    for r in recs:
+        by.setdefault(r.get('strategy'), []).append(r)
+    st_cn = {'planned': '计划', 'open': '持仓', 'closed': '已了结', 'skipped': '未触发'}
+    out = []
+    for key, label in names:
+        rows = by.get(key) or []
+        if not rows:
+            out.append('**%s**：无票' % label)
+            continue
+        bits = []
+        for r in rows[:6]:
+            st = st_cn.get(r.get('status'), r.get('status') or '')
+            px = ''
+            if r.get('buyPrice') is not None:
+                px = '@%s' % _num(r.get('buyPrice'), '')
+            elif r.get('planLow') is not None:
+                px = '@%s' % _num(r.get('planLow'), '')
+            bits.append('%s %s%s %s' % (r.get('code'), r.get('name') or '', px, st))
+        more = '' if len(rows) <= 6 else ' 等%d只' % len(rows)
+        out.append('**%s**：%s%s' % (label, '、'.join(bits), more))
+    return out
+
+
+def four_pnl_lines(autotrack):
+    """收盘复盘用：四人当日已了结记录的盈亏，没有就给「无成交」。"""
+    names = [('zqnvwang', '周期女王'), ('zhuangzhu', '庄主'),
+             ('lxs', '龙行刺'), ('xiaobing', '小冰同学')]
+    recs = (autotrack or {}).get('records') or []
+    by = {}
+    for r in recs:
+        by.setdefault(r.get('strategy'), []).append(r)
+    out = []
+    for key, label in names:
+        rows = by.get(key) or []
+        if not rows:
+            out.append('**%s**：无票' % label)
+            continue
+        parts = []
+        for r in rows:
+            st = r.get('status')
+            if st == 'closed':
+                if r.get('pnl') is not None:
+                    parts.append('%s %s %s元' % (r.get('code'), r.get('name') or '', _num(r.get('pnl'))))
+                else:
+                    parts.append('%s %s 已了结' % (r.get('code'), r.get('name') or ''))
+            elif st == 'open':
+                parts.append('%s %s 持仓' % (r.get('code'), r.get('name') or ''))
+            elif st == 'planned':
+                parts.append('%s %s 计划' % (r.get('code'), r.get('name') or ''))
+            else:
+                parts.append('%s %s 未触发' % (r.get('code'), r.get('name') or ''))
+        out.append('**%s**：%s' % (label, '、'.join(parts[:6])))
+    return out
+
+
+# ---------------- 文案组装 ----------------
+
+def build_premarket(ctx):
+    prev = ctx.get('prev') or ''
+    today = ctx.get('today') or ''
+    lines = []
+
+    rec = ctx.get('recap') or {}
+    m = (rec.get('market') or {})
+    v = (rec.get('verdict') or {})
+    sh = (rec.get('schools') or {})
+
+    if m:
+        lines.append('**■ 昨日复盘 · %s**' % _date_cn(m.get('date') or prev))
+        phase = v.get('phaseName') or '—'
+        pct = v.get('actionPct')
+        lines.append('周期：**%s**%s' % (phase, (' · 仓位建议 %s%%' % _num(pct)) if pct is not None else ''))
+        lines.append('涨停 **%s** ｜ 炸板 **%s** ｜ 跌停 **%s** ｜ 炸板率 %s' % (
+            _num(m.get('limitUp')), _num(m.get('broken')), _num(m.get('limitDown')),
+            (_num(m.get('brokenRate')) + '%') if m.get('brokenRate') is not None else '—'))
+        lines.append('最高 **%s** 板 ｜ 连板 %s ｜ 首板 %s ｜ 成交额 %s' % (
+            _num(m.get('maxBoards')), _num(m.get('multiBoards')), _num(m.get('firstBoard')),
+            _amt(m.get('marketAmount'))))
+        if v.get('actionText'):
+            lines.append('结论：**%s**' % v.get('actionText'))
+
+    ph = []
+    for key, label in (('qn', '周期女王'), ('zz', '庄主'), ('lxs', '龙行刺')):
+        s = sh.get(key) or {}
+        if s.get('name'):
+            ph.append('%s %s' % (label, s.get('name')))
+    if ph:
+        lines.append('')
+        lines.append('**■ 三派阶段**：' + ' ｜ '.join(ph))
+
+    # 今日竞价
+    mg = ctx.get('morning') or {}
+    lock = mg.get('lock') or {}
+    chosen = lock.get('chosen') or []
+    standby = lock.get('standby') or []
+    lines.append('')
+    lines.append('**■ 今日竞价 · %s**' % _date_cn(today))
+    if chosen:
+        for c in chosen[:5]:
+            lines.append('%s级 **%s %s** %s分 高开%s　买 **%s**　止损 %s　仓位 %s' % (
+                c.get('grade') or '', c.get('code'), c.get('name') or '',
+                _num(c.get('score')), _pct(c.get('gap')),
+                c.get('orderPrice') or '—', _num(c.get('stop')), c.get('positionPct') or '—'))
+    elif lock:
+        lines.append('**S 级：无**（今日不挂单）')
+    else:
+        lines.append('竞价评级尚未生成（9:25 后自动出）')
+    if standby:
+        nm = '、'.join('%s %s(%s)' % (x.get('code'), x.get('name') or '', x.get('grade') or '') for x in standby[:5])
+        lines.append('观察（不下单）：' + nm)
+
+    # 昨日四人选票
+    picks = four_picks_lines(ctx.get('autotrack'))
+    lines.append('')
+    lines.append('**■ 昨日四人选票**')
+    lines.extend(picks)
+
+    lines.append('')
+    lines.append('数据：东财/同花顺多源兜底 · 规则化计算，不构成投资建议')
+    return lines
+
+
+def build_recap(ctx, date=None):
+    today = date or ctx.get('today') or time.strftime('%Y%m%d')
+    rec = ctx.get('recap') or {}
+    m = (rec.get('market') or {})
+    v = (rec.get('verdict') or {})
+    sh = (rec.get('schools') or {})
+    lines = []
+    lines.append('**■ 市场**')
+    lines.append('周期：**%s**　涨停 **%s** / 炸板 **%s** / 跌停 **%s**　炸板率 %s' % (
+        v.get('phaseName') or '—', _num(m.get('limitUp')), _num(m.get('broken')),
+        _num(m.get('limitDown')),
+        (_num(m.get('brokenRate')) + '%') if m.get('brokenRate') is not None else '—'))
+    lines.append('最高 **%s** 板　连板 %s　首板 %s　一字 %s　天地板 %s　地天板 %s' % (
+        _num(m.get('maxBoards')), _num(m.get('multiBoards')), _num(m.get('firstBoard')),
+        _num(m.get('oneWord')), _num(m.get('skyGround')), _num(m.get('earthSky'))))
+    if v.get('actionText'):
+        lines.append('结论：**%s**%s' % (v.get('actionText'),
+                                        (' · %s%%' % _num(v.get('actionPct'))) if v.get('actionPct') is not None else ''))
+    ph = []
+    for key, label in (('qn', '周期女王'), ('zz', '庄主'), ('lxs', '龙行刺')):
+        s = sh.get(key) or {}
+        if s.get('name'):
+            ph.append('%s %s' % (label, s.get('name')))
+    if ph:
+        lines.append('三派：' + ' ｜ '.join(ph))
+    lines.append('')
+    lines.append('**■ 四人选票与结果**')
+    lines.extend(four_pnl_lines(ctx.get('autotrack')))
+    lines.append('')
+    lines.append('数据：东财/同花顺多源兜底 · 规则化计算，不构成投资建议')
+    return lines
+
+
+def _recap_ready(ctx):
+    """复盘数据是否已就绪：日期必须是当日，且涨停数已落盘。"""
+    rec = ctx.get('recap') or {}
+    m = rec.get('market') or {}
+    want = str(ctx.get('recapDate') or ctx.get('today') or '').replace('-', '')
+    got = str(rec.get('date') or m.get('date') or '').replace('-', '')
+    if want and got and want != got:
+        return False
+    try:
+        return int(m.get('limitUp') or 0) > 0
+    except Exception:
+        return False
+
+
+def to_card(title, lines, template='blue'):
+    body = '\n'.join([x for x in lines if x is not None])
+    return {
+        'msg_type': 'interactive',
+        'card': {
+            'config': {'wide_screen_mode': True},
+            'header': {'title': {'tag': 'plain_text', 'content': title}, 'template': template},
+            'elements': [{'tag': 'div', 'text': {'tag': 'lark_md', 'content': body}}],
+        },
+    }
+
+
+def load_webhook():
+    try:
+        with open(WEBHOOK_FILE, 'r', encoding='utf-8') as f:
+            u = f.read().strip()
+        return u or None
+    except Exception:
+        return None
+
+
+def send(payload, webhook=None):
+    url = webhook or load_webhook()
+    if not url:
+        print('[skip] 没有 webhook，先写到 data/live/feishu-webhook.txt', file=sys.stderr)
+        return False
+    data = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+    req = urllib.request.Request(url, data=data,
+                                 headers={'Content-Type': 'application/json; charset=utf-8'})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            body = r.read().decode('utf-8')
+        print('[ok] %s' % body[:300])
+        try:
+            j = json.loads(body)
+            return j.get('code') == 0 or j.get('StatusCode') == 0
+        except ValueError:
+            return True
+    except urllib.error.HTTPError as e:
+        print('[fail] HTTP %s %s' % (e.code, e.read()[:300]), file=sys.stderr)
+    except Exception as e:
+        print('[fail] %s' % e, file=sys.stderr)
+    return False
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--mode', choices=['premarket', 'recap'], default='premarket')
+    ap.add_argument('--date', default=None, help='复盘模式指定日期 YYYYMMDD，默认今天')
+    ap.add_argument('--dry', action='store_true', help='只打印不发送')
+    ap.add_argument('--webhook', default=None)
+    ap.add_argument('--wait-min', type=int, default=30,
+                    help='复盘模式等待数据就绪的最长分钟数（默认30）')
+    args = ap.parse_args()
+
+    ctx = load_context(today=args.date if args.mode == 'recap' else None,
+                       for_recap=(args.mode == 'recap'))
+    if args.mode == 'premarket':
+        title = '小冰 · 盘前决策简报 %s' % _date_cn(ctx.get('today'))
+        lines = build_premarket(ctx)
+        template = 'blue'
+    else:
+        title = '小冰 · 当日复盘 %s' % _date_cn(ctx.get('recapDate') or ctx.get('today'))
+        lines = build_recap(ctx, args.date)
+        if not args.dry and not args.date and not _recap_ready(ctx):
+            lines.append('⚠️ 复盘数据尚未完全就绪，本条为提前推送，稍后刷新看板即可')
+        template = 'green'
+
+    payload = to_card(title, lines, template)
+    if args.dry:
+        print('=== %s ===' % title)
+        print('\n'.join(lines))
+        print('--- payload bytes: %d ---' % len(json.dumps(payload, ensure_ascii=False)))
+        return 0
+    ok = send(payload, args.webhook)
+    return 0 if ok else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

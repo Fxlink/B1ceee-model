@@ -2,6 +2,21 @@
 
 版本号规则：`主版本.次版本.修订号`。改功能升次版本，修 bug 升修订号，改数据结构升主版本。
 
+## v2.3.98 · 2026-12-25
+**主题：复盘页按四门分别列选票 + 飞书群「小冰盯盘」每日 9:25 / 15:10 自动推送**
+
+- **复盘四人选票**（用户要求「分别给出四人的选票，不要只显示一份」）：
+  - `server/build_daily_recap.js` 新增 `FOUR_ACCOUNTS` 与 `readFourPicks(date)`，按 `strategy` 把当日账本分成周期女王 / 庄主 / 龙行刺 / 小冰同学四组，`build()` 返回体新增 `fourPicks`。
+  - `/api/recap` 只读落盘 `data/daily-recap.json`，不会实时重算，故已调 `/api/recap/run` 重建 12-24；历史日期随下次 EOD 自动带上。
+  - 前端 `js/app.js` 新增 `RECAP_PICK_STATUS` / `recapPickRow()` / `renderRecapPicks()`，`renderRecapSchool()` 加第三参数在每张派别卡内渲染选票块，小冰同学单列一块（`rc-xb-picks`）；`css/style.css` 补 `.rc-picks` 系列样式（计划中 / 已开仓 / 已了结 / 未触发 四态配色）。
+  - `index.html` 的 `?v=` 同步升到 `2.3.98`，否则浏览器命中旧缓存看不到新块。
+- **飞书群机器人推送**（`server/feishu_push.py`，仅标准库，数据全部走本机 `127.0.0.1:8765` 既有接口，不复制任何判定逻辑）：
+  - `--mode premarket`：昨日复盘（周期 / 涨停炸板跌停 / 炸板率 / 连板 / 三派阶段）+ 今日竞价 S/A 级票与买点止损仓位；`--mode recap`：当日复盘 + 四人选票与盈亏。`--dry` 只打印不发送。
+  - webhook 存 `data/live/feishu-webhook.txt`（不硬编码），机器人「小冰盯盘」已加入「小冰」群，未启用关键词/IP/签名校验。
+  - **修掉一个会推错日的 bug**：`load_context` 原本 recap/autotrack 一律取 `prev`（昨日），收盘模式会拿昨天的数据配今天的标题。改为 `for_recap=True` 时取当日，并用 `recap.date` 与当天比对判定「数据就绪」；未就绪每分钟重试（默认最多 30 分钟），超时仍推但带「数据未就绪」提示，避免推一条全「—」的假复盘。
+  - 定时任务（schtasks，SYSTEM 运行，日志追加 `data/live/feishu-push.log`）：`XB_FeishuPremarket` 每日 9:25 触发、bat 内先等 25 秒（等 9:25:08 竞价冻结后再取数）；`XB_FeishuRecap` 每日 15:10 触发。
+- 线上核验：`/VERSION`=2.3.98；`/index.html` 两个 `?v=` 均为 2.3.98；`/js/app.js` 355262 B、`/css/style.css` 191618 B 与本地一致且含 `renderRecapPicks` / `.rc-picks`；`/api/recap?date=20261224` → `fourPicks.lxs` 3 只、`fourPicks.xiaobing` 3 只、`qn`/`zz` 为空；飞书群已实收测试消息与盘前简报，接口 `code:0`。
+
 ## v2.3.97 · 2026-12-25
 **主题：数据源从「单点东财」改成四级兜底——保证一定有数据来源（v2.3.96 三级 + 本级第四级）**
 

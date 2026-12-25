@@ -3377,12 +3377,58 @@ function recapMetric(label, value, cls) {
     + `<span class="rc-m-value ${cls || ''}">${value == null ? '—' : value}</span></div>`;
 }
 
-function renderRecapSchool(title, s) {
+const RECAP_PICK_STATUS = {
+  planned: '计划中', open: '已持仓', closed: '已了结', skipped: '未触发'
+};
+
+function recapPickRow(x) {
+  const esc = recapEsc;
+  if (!x || !x.code) return '';
+  const st = RECAP_PICK_STATUS[x.status] || (x.status || '');
+  const stCls = x.status === 'open' ? 'is-open' : (x.status === 'closed' ? 'is-closed'
+    : (x.status === 'skipped' ? 'is-skip' : 'is-plan'));
+  const mode = x.mode ? `<em class="rc-pick-mode">${esc(x.mode)}</em>` : '';
+  let px = '';
+  if (x.buyPrice != null) {
+    px = '买 ' + Number(x.buyPrice).toFixed(2) + (x.qty ? ' × ' + x.qty : '');
+  } else {
+    const lo = x.planLow != null ? Number(x.planLow).toFixed(2) : null;
+    const pp = x.planPrice != null ? Number(x.planPrice).toFixed(2) : null;
+    if (lo || pp) px = '区间 ' + [lo, pp].filter(Boolean).join('~');
+  }
+  return `<li class="rc-pick"><b>${esc(x.code)}</b>${esc(x.name)}${mode}`
+    + `<span class="rc-pick-st ${stCls}">${esc(st)}</span>`
+    + (px ? `<span class="rc-pick-px">${esc(px)}</span>` : '') + `</li>`;
+}
+
+function renderRecapPicks(picks) {
+  if (picks == null) {
+    return `<div class="rc-picks"><div class="rc-picks-head">今日选票</div>`
+      + `<div class="rc-picks-empty">该日复盘未记录选票</div></div>`;
+  }
+  if (!picks.length) {
+    return `<div class="rc-picks"><div class="rc-picks-head">今日选票</div>`
+      + `<div class="rc-picks-empty">当日未出票</div></div>`;
+  }
+  const cnt = {};
+  picks.forEach(x => { const k = x.status || 'planned'; cnt[k] = (cnt[k] || 0) + 1; });
+  const parts = [];
+  if (cnt.open) parts.push(cnt.open + ' 只已持仓');
+  if (cnt.planned) parts.push(cnt.planned + ' 只计划中');
+  if (cnt.closed) parts.push(cnt.closed + ' 只已了结');
+  if (cnt.skipped) parts.push(cnt.skipped + ' 只未触发');
+  return `<div class="rc-picks"><div class="rc-picks-head">今日选票 <em>${picks.length} 只</em>`
+    + (parts.length ? `<small>${esc(parts.join(' · '))}</small>` : '') + `</div>`
+    + `<ul class="rc-pick-list">${picks.map(recapPickRow).join('')}</ul></div>`;
+}
+
+function renderRecapSchool(title, s, picks) {
   const esc = recapEsc;
   if (!s) {
     return `<div class="rc-school"><div class="rc-school-head"><span class="rc-school-emoji">—</span>`
       + `<div><h3>${esc(title)}</h3><p class="rc-school-phase">阶段不明</p></div></div>`
-      + `<div class="rc-empty">本派判定数据不足，不臆测阶段</div></div>`;
+      + `<div class="rc-empty">本派判定数据不足，不臆测阶段</div>`
+      + renderRecapPicks(picks) + `</div>`;
   }
   const reasons = (s.reasons || []).map(r => `<li>${esc(r)}</li>`).join('');
   const warnings = (s.warnings || []).map(w => `<li class="rc-risk">${esc(w)}</li>`).join('');
@@ -3405,6 +3451,7 @@ function renderRecapSchool(title, s) {
       <span class="rc-position">${esc(s.position)}</span>
     </div>
     ${s.action ? `<div class="rc-action">${esc(s.action)}</div>` : ''}
+    ${renderRecapPicks(picks)}
     ${fold}
   </div>`;
 }
@@ -3574,13 +3621,17 @@ function renderRecap() {
     recapMetric('领涨', leaderText)
   ].join('');
 
+  const fp = r.fourPicks || null;
   const schools = [
-    renderRecapSchool('周期女王', r.schools && r.schools.qn),
-    renderRecapSchool('庄主', r.schools && r.schools.zz),
-    renderRecapSchool('龙行刺', r.schools && r.schools.lxs)
+    renderRecapSchool('周期女王', r.schools && r.schools.qn, fp ? fp.qn : null),
+    renderRecapSchool('庄主', r.schools && r.schools.zz, fp ? fp.zz : null),
+    renderRecapSchool('龙行刺', r.schools && r.schools.lxs, fp ? fp.lxs : null)
   ].join('');
 
   const verdictHtml = renderRecapVerdict(r.verdict);
+  const xbPicksHtml = fp
+    ? `<div class="rc-xb-picks"><h3>小冰同学 · 今日选票</h3>${renderRecapPicks(fp.xiaobing)}</div>`
+    : '';
 
   let watchHtml = '';
   if (!w) {
@@ -3616,6 +3667,7 @@ function renderRecap() {
       <span class="rc-meta-time">生成于 ${genAt}</span>
     </div>
     ${verdictHtml}
+    ${xbPicksHtml}
     <div class="rc-metrics">${metrics}</div>
     <div class="rc-schools">${schools}</div>
     <div class="rc-watch">${watchHtml}</div>`;
