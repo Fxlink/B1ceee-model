@@ -273,18 +273,24 @@ def _filled_flag(d):
     return os.path.join(os.path.dirname(WEBHOOK_FILE), 'feishu-filled-%s.txt' % d)
 
 
-def _already_pushed(d, strategy, code):
+def _already_pushed(d, strategy, code, side='buy'):
+    """v2.3.107：去重键带上方向，否则同一天同一票「先买后卖」时卖出会被买入标记挡掉。"""
+    key_new = '%s|%s|%s' % (side, strategy or '', code)
+    key_old = '%s|%s' % (strategy or '', code)   # v2.3.106 早期只有买入、键不带方向
     try:
         with open(_filled_flag(d), encoding='utf-8') as f:
-            return ('%s|%s' % (strategy or '', code)) in [x.strip() for x in f if x.strip()]
+            keys = [x.strip() for x in f if x.strip()]
+        if key_new in keys:
+            return True
+        return side == 'buy' and key_old in keys
     except Exception:
         return False
 
 
-def _mark_pushed(d, strategy, code):
+def _mark_pushed(d, strategy, code, side='buy'):
     try:
         with open(_filled_flag(d), 'a', encoding='utf-8') as f:
-            f.write('%s|%s\n' % (strategy or '', code))
+            f.write('%s|%s|%s\n' % (side, strategy or '', code))
     except Exception:
         pass
 
@@ -293,6 +299,7 @@ def build_fill(ctx, code, strategy):
     """盘中成交一条：谁买的、什么票、成交价、股数、仓位、止损位。
 
     用户口径（2026-12-25）：买入那一刻就推一条，不要等到收盘复盘。
+    v2.3.107：只认「还持着」的状态——已了结的票再走买入方向属于误调，不能发。
     """
     at = ctx.get('autotrack') or {}
     recs = at.get('records') or []
@@ -302,7 +309,7 @@ def build_fill(ctx, code, strategy):
             continue
         if strategy and r.get('strategy') != strategy:
             continue
-        if r.get('status') not in BOUGHT_STATUS:
+        if r.get('status') not in ('holding', 'open'):
             continue
         hit = r
         break
@@ -326,6 +333,58 @@ def build_fill(ctx, code, strategy):
             s += '　余现金 **%s**' % _yuan(hit.get('cashAfter'))
         lines.append(s)
     title = '小冰 · 盘中成交 %s %s' % (_date_cn(ctx.get('today')), time.strftime('%H:%M'))
+    return title, lines
+
+
+def build_exit(ctx, code, strategy):
+    """盘中卖出一条：卖了什么、卖在多少、赚亏多少、为什么卖（v2.3.107）。
+
+    买入要秒知道，卖出更要——止损/止盈发生在盘中，等到 15:45 复盘才看见就晚了。
+    注意取数口径：平仓是「改买入日那条记录」（closeRecordInFile 写 pos.sourceDate 的文件），
+    所以调用方传的 --date 是**买入日**，标题上的日期用真实今天（卖出当天）。
+    """
+    at = ctx.get('autotrack') or {}
+    hit = None
+    for r in (at.get('records') or []):
+        if str(r.get('code')) != str(code):
+            continue
+        if strategy and r.get('strategy') != strategy:
+            continue
+        if r.get('status') != 'closed' or r.get('closePrice') is None:
+            continue
+        hit = r
+        break
+    if not hit:
+        return None
+    label = dict(ACCOUNTS).get(hit.get('strategy'), hit.get('strategy') or '')
+    seg = ['**%s** 卖出 %s %s' % (label, hit.get('code'), hit.get('name') or ''),
+           '@%s' % _px(hit.get('closePrice'))]
+    if hit.get('qty'):
+        seg.append('×%s 股' % _num(hit.get('qty')))
+    lines = [' '.join(seg)]
+    bp = hit.get('buyPrice')
+    if bp is not None:
+        s = '买 %s' % _px(bp)
+        if hit.get('qty'):
+            s += ' ×%s 股' % _num(hit.get('qty'))
+        s += ' → 净 '
+        amt = hit.get('pnlAmount')
+        if amt is not None:
+            s += '**%s元%s**' % (_yuan(amt), _pct_signed(hit.get('pnlPct')))
+        else:
+            s += '—'
+        lines.append(s)
+    if hit.get('closeReason'):
+        lines.append('原因：%s' % hit.get('closeReason'))
+    # 卖出后真实现金在记录里没有独立字段（cashAfter 是买入那一刻的），
+    # 这里按「卖价 × 股数」给个回款口径，别把买入时的现金冒充成卖出后的余额
+    try:
+        if hit.get('closePrice') is not None and hit.get('qty'):
+            gross = float(hit['closePrice']) * float(hit['qty'])
+            lines.append('回款约 **%s元**' % _yuan(gross))
+    except (TypeError, ValueError):
+        pass
+    title = '小冰 · 盘中卖出 %s %s' % (_date_cn(time.strftime('%Y%m%d')), time.strftime('%H:%M'))
     return title, lines
 
 
@@ -574,6 +633,8 @@ def main():
     ap.add_argument('--date', default=None, help='复盘模式指定日期 YYYYMMDD，默认今天')
     ap.add_argument('--code', default=None, help='fill 模式：成交的股票代码')
     ap.add_argument('--strategy', default=None, help='fill 模式：哪一门（zqnvwang/zhuangzhu/lxs/xiaobing）')
+    ap.add_argument('--side', default='buy', choices=['buy', 'sell'],
+                    help='fill 模式方向：buy 买入即时推（默认）/ sell 卖出即时推')
     ap.add_argument('--dry', action='store_true', help='只打印不发送')
     ap.add_argument('--webhook', default=None)
     ap.add_argument('--wait-min', type=int, default=30,
@@ -611,24 +672,27 @@ def main():
         if not args.code:
             print('[skip] fill 模式需要 --code', file=sys.stderr)
             return 2
-        got = build_fill(ctx, args.code, args.strategy)
+        side = args.side or 'buy'
+        cn = '卖出' if side == 'sell' else '买入'
+        got = (build_exit(ctx, args.code, args.strategy) if side == 'sell'
+               else build_fill(ctx, args.code, args.strategy))
         if not got:
-            print('[skip] 当日记录里没有 %s 的买入（尚未成交，或不是买入状态）' % args.code,
+            print('[skip] 记录里没有 %s 的%s（尚未成交，或状态不符）' % (args.code, cn),
                   file=sys.stderr)
             return 0
         title, lines = got
         d = ctx.get('today') or time.strftime('%Y%m%d')
-        if _already_pushed(d, args.strategy, args.code):
-            print('[skip] %s %s 今日已推过成交提醒' % (args.strategy or '', args.code))
+        if _already_pushed(d, args.strategy, args.code, side):
+            print('[skip] %s %s 已推过%s提醒' % (args.strategy or '', args.code, cn))
             return 0
-        payload = to_card(title, lines, 'orange')
+        payload = to_card(title, lines, 'green' if side == 'sell' else 'orange')
         if args.dry:
             print('=== %s ===' % title)
             print('\n'.join(lines))
             return 0
         ok = send(payload, args.webhook)
         if ok:
-            _mark_pushed(d, args.strategy, args.code)
+            _mark_pushed(d, args.strategy, args.code, side)
         return 0 if ok else 1
     else:
         # v2.3.102：当日复盘由服务端 15:32 后才构建（_recap_daily_loop），

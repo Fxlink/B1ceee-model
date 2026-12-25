@@ -52,7 +52,7 @@ function pad(n) { return (n < 10 ? '0' : '') + n; }
  * 同一天同一门同一票只推一次（data/live/feishu-filled-<date>.txt 记标记）。
  * 异步 spawn，不阻塞每分钟的主循环；失败只打日志，绝不能影响记账。
  */
-function notifyFill(rec, strategy) {
+function notifyFill(rec, strategy, side, srcDate) {
   let py = process.env.XB_PY || '';
   if (!py) {
     const cands = [];
@@ -64,10 +64,15 @@ function notifyFill(rec, strategy) {
     }
     py = cands.filter(p => { try { return fs.existsSync(p); } catch (e) { return false; } })[0] || 'python';
   }
+  const argv = [path.join(__dirname, 'feishu_push.py'), '--mode', 'fill',
+    '--code', String(rec.code), '--strategy', String(strategy || rec.account || '')];
+  if (side === 'sell') {
+    // v2.3.107：卖出时平仓记录写在「买入日」文件里，要按 sourceDate 去取那条已了结记录
+    argv.push('--side', 'sell');
+    if (srcDate) argv.push('--date', String(srcDate));
+  }
   try {
-    const p = spawn(py, [path.join(__dirname, 'feishu_push.py'), '--mode', 'fill',
-      '--code', String(rec.code), '--strategy', String(strategy)],
-      { cwd: ROOT, windowsHide: true, stdio: 'ignore' });
+    const p = spawn(py, argv, { cwd: ROOT, windowsHide: true, stdio: 'ignore' });
     p.on('error', e => console.log('  成交推飞书失败：' + e.message));
     p.unref();
   } catch (e) {
@@ -538,7 +543,8 @@ function settleLedger(led, quotes, date, hm, opts) {
         }
         if (res) {
           closeRecordInFile(p, res);
-          out.push(Object.assign({ account: k, id: p.id, code: p.code, name: p.name }, res));
+          out.push(Object.assign({ account: k, id: p.id, code: p.code, name: p.name,
+            sourceDate: p.sourceDate }, res));
         }
       }
     });
@@ -1107,6 +1113,8 @@ async function main() {
     } else if (s.closePrice) {
       console.log('  卖出 ' + s.name + '（' + s.code + '）@' + s.closePrice +
         '  净' + (s.netPnl >= 0 ? '+' : '') + s.netPnl + ' 元 · ' + s.reason);
+      // v2.3.107：卖出（止损/止盈/到期）也即时推一条，不等 15:45 复盘
+      try { notifyFill(s, s.account, 'sell', s.sourceDate); } catch (e) { }
     }
   });
 
@@ -1591,8 +1599,11 @@ async function settleOnly() {
     if (s.markedWeak) console.log('  标记弱势 ' + s.name + '（' + s.code + '）');
     else if (s.t1Hold) console.log('  T+1 锁定 ' + s.name + '（' + s.code + '）：' + (s.note || '今日买入当日不能卖'));
     else if (s.pendingClose) console.log('  暂缺卖出日收盘价，保持挂单 ' + s.name + '（' + s.code + '）' + s.pendingClose);
-    else if (s.closePrice) console.log('  卖出 ' + s.name + '（' + s.code + '）@' + s.closePrice +
-      ' 净' + (s.netPnl >= 0 ? '+' : '') + s.netPnl + ' · ' + s.reason);
+    else if (s.closePrice) {
+      console.log('  卖出 ' + s.name + '（' + s.code + '）@' + s.closePrice +
+        ' 净' + (s.netPnl >= 0 ? '+' : '') + s.netPnl + ' · ' + s.reason);
+      try { notifyFill(s, s.account, 'sell', s.sourceDate); } catch (e) { }
+    }
   });
   LED.save(ROOT, led);
   rebuildModeStats();
