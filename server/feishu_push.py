@@ -299,15 +299,23 @@ def build_recap(ctx, date=None):
 
 
 def _recap_ready(ctx):
-    """复盘数据是否已就绪：日期必须是当日，且涨停数已落盘。"""
+    """复盘数据是否已就绪：必须是「当日」且市场段已生成。
+
+    v2.3.102：不再用 limitUp>0 判就绪——极少数零涨停日会被误判成未就绪而整天不推。
+    日期一致 + market 非空，即说明 build_daily_recap 已经把这一天构建落盘了。
+    """
     rec = ctx.get('recap') or {}
     m = rec.get('market') or {}
     want = str(ctx.get('recapDate') or ctx.get('today') or '').replace('-', '')
     got = str(rec.get('date') or m.get('date') or '').replace('-', '')
-    if want and got and want != got:
+    if not want or not got or want != got:
         return False
+    return bool(m)
+
+
+def _is_weekend(t):
     try:
-        return int(m.get('limitUp') or 0) > 0
+        return time.strptime(str(t), '%Y%m%d').tm_wday >= 5
     except Exception:
         return False
 
@@ -389,34 +397,49 @@ def main():
     ap.add_argument('--dry', action='store_true', help='只打印不发送')
     ap.add_argument('--webhook', default=None)
     ap.add_argument('--wait-min', type=int, default=30,
-                    help='复盘模式等待数据就绪的最长分钟数（默认30）')
+                    help='复盘模式等待「当日复盘已生成」的最长分钟数（默认30；超时则不推，只留日志）')
     args = ap.parse_args()
+    # scheduled=True 才是定时任务场景；显式 --date（补推/测试）不做交易日判断、也不等待
+    scheduled = not args.date
 
     ctx = load_context(today=args.date, for_recap=(args.mode == 'recap'))
 
-    # v2.3.101：非交易日静默跳过。显式 --date（补推/测试）不做此判断。
-    if not args.date:
-        okday, why = _is_trading_day(ctx)
-        tries = 0
-        # 盘前 9:25 触发，竞价快照 9:25:08 才冻结，怕刚好差几秒，最多再等 3 轮
-        while not okday and args.mode == 'premarket' and not args.dry and tries < 3:
-            time.sleep(45)
-            tries += 1
-            ctx = load_context(today=None, for_recap=False)
-            okday, why = _is_trading_day(ctx)
-        if not okday:
-            print('[skip] %s 非交易日（%s），本次不推送' % (ctx.get('today'), why))
-            return 0
-
     if args.mode == 'premarket':
+        # v2.3.101：非交易日静默跳过（周末 + 无当日竞价快照的节假日）
+        if scheduled:
+            okday, why = _is_trading_day(ctx)
+            tries = 0
+            # 盘前 9:25 触发、竞价快照 9:25:08 才冻结，怕刚好差几秒；周末不必干等
+            while (not okday) and (not args.dry) and tries < 3 \
+                    and not _is_weekend(ctx.get('today')):
+                time.sleep(45)
+                tries += 1
+                ctx = load_context(today=None, for_recap=False)
+                okday, why = _is_trading_day(ctx)
+            if not okday:
+                print('[skip] %s 非交易日（%s），本次不推送' % (ctx.get('today'), why))
+                return 0
         title = '小冰 · 盘前决策简报 %s' % _date_cn(ctx.get('today'))
         lines = build_premarket(ctx)
         template = 'blue'
     else:
+        # v2.3.102：当日复盘由服务端 15:32 后才构建（_recap_daily_loop），
+        # 定时推送必须等它真正落盘再发，否则发出去是一张全是「—」的空卡。
+        # 等到超时仍没有（非交易日休市 / 构建失败）就不推，只留日志。
+        if scheduled and not args.dry:
+            if _is_weekend(ctx.get('today')):
+                print('[skip] %s 周末，本次不推送' % ctx.get('today'))
+                return 0
+            deadline = time.time() + max(1, args.wait_min) * 60
+            while (not _recap_ready(ctx)) and time.time() < deadline:
+                time.sleep(60)
+                ctx = load_context(today=None, for_recap=True)
+            if not _recap_ready(ctx):
+                print('[skip] %s 当日复盘 %d 分钟内未生成（非交易日或构建失败），本次不推送'
+                      % (ctx.get('today'), args.wait_min))
+                return 0
         title = '小冰 · 当日复盘 %s' % _date_cn(ctx.get('recapDate') or ctx.get('today'))
         lines = build_recap(ctx, args.date)
-        if not args.dry and not args.date and not _recap_ready(ctx):
-            lines.append('⚠️ 复盘数据尚未完全就绪，本条为提前推送，稍后刷新看板即可')
         template = 'green'
 
     payload = to_card(title, lines, template)
