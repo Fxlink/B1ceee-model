@@ -420,6 +420,31 @@ if (require.main === module) {
   const di = args.indexOf('--date');
   const dateArg = di >= 0 ? args[di + 1] : null;
 
+  /* v2.3.99：只补 fourPicks，不重建整条。
+     原因：--date 重建虽能跑，但 build() 里 base 仍取情绪序列最后一条，
+     且 relay/观察名单依赖 pool-cache（过期就取不到），整体重建会把历史条目洗空。
+     本模式只给缺 fourPicks 的日期补选票字段，其余内容一律不动。 */
+  if (args.includes('--backfill-picks')) {
+    const store = readJSON(RECAP_FILE, {}) || {};
+    const all = Array.isArray(store.history) ? store.history : [];
+    let filled = 0, empty = 0, skipped = 0;
+    all.forEach(rec => {
+      if (!rec || !rec.date) return;
+      if (rec.fourPicks) { skipped += 1; return; }
+      const fp = readFourPicks(rec.date);
+      const n = ['qn', 'zz', 'lxs', 'xiaobing'].reduce((s, k) => s + ((fp[k] || []).length), 0);
+      rec.fourPicks = fp;
+      if (n) filled += 1; else empty += 1;
+    });
+    store.history = all;
+    const tmp = RECAP_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(store, null, 1), 'utf8');
+    fs.copyFileSync(tmp, RECAP_FILE);
+    try { fs.unlinkSync(tmp); } catch (e) {}
+    console.log('[补选票] 有票 %d 日、无票 %d 日、已有跳过 %d 日，共 %d 日', filled, empty, skipped, all.length);
+    process.exit(0);
+  }
+
   const record = build({ date: dateArg });
   let dates = [];
   if (!printOnly) {
