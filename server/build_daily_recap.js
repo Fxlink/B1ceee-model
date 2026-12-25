@@ -110,6 +110,11 @@ function readFourPicks(date) {
       planPrice: num(r.planPrice),
       buyPrice: num(r.buyPrice),
       qty: num(r.qty),
+      positionPct: num(r.positionPct),
+      closePrice: num(r.closePrice),
+      pnlAmount: num(r.pnlAmount),
+      pnlPct: num(r.pnlPct),
+      closeReason: r.closeReason || '',
       note: r.note || ''
     });
   });
@@ -424,13 +429,18 @@ if (require.main === module) {
      原因：--date 重建虽能跑，但 build() 里 base 仍取情绪序列最后一条，
      且 relay/观察名单依赖 pool-cache（过期就取不到），整体重建会把历史条目洗空。
      本模式只给缺 fourPicks 的日期补选票字段，其余内容一律不动。 */
-  if (args.includes('--backfill-picks')) {
+  if (args.includes('--backfill-picks') || args.includes('--refresh-picks')) {
+    /* --backfill-picks：只给缺 fourPicks 的日期补；
+       --refresh-picks ：对所有日期按当日 auto-track 记录重算并覆盖
+                        （v2.3.104 起 fourPicks 增带 positionPct/closePrice/pnlAmount/pnlPct，
+                         历史条目必须重算才能在页面上显示盈亏）。 */
+    const force = args.includes('--refresh-picks');
     const store = readJSON(RECAP_FILE, {}) || {};
     const all = Array.isArray(store.history) ? store.history : [];
     let filled = 0, empty = 0, skipped = 0;
     all.forEach(rec => {
       if (!rec || !rec.date) return;
-      if (rec.fourPicks) { skipped += 1; return; }
+      if (rec.fourPicks && !force) { skipped += 1; return; }
       const fp = readFourPicks(rec.date);
       const n = ['qn', 'zz', 'lxs', 'xiaobing'].reduce((s, k) => s + ((fp[k] || []).length), 0);
       rec.fourPicks = fp;
