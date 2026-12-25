@@ -75,6 +75,37 @@ def _amt(v, dash='—'):
     return '%.0f' % f
 
 
+def _px(v, dash='—'):
+    """股价要精确到分：11.03、12.66、2.4；整数值的显示整数。"""
+    if v is None:
+        return dash
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return str(v)
+    if abs(f - round(f)) < 1e-9:
+        return '%d' % round(f)
+    s = '%.2f' % f
+    return s[:-1] if s.endswith('0') else s
+
+
+def _yuan(v, dash='—'):
+    """盈亏金额：万以上折成「万」，保留两位；负数带减号，正数不带加号。"""
+    if v is None:
+        return dash
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return str(v)
+    sign = '-' if f < 0 else ''
+    a = abs(f)
+    if a >= 1e4:
+        return '%s%.2f万' % (sign, a / 1e4)
+    if a >= 100:
+        return '%s%.0f' % (sign, a)
+    return '%s%.1f' % (sign, a)
+
+
 def _date_cn(d):
     d = str(d or '').replace('-', '')
     if len(d) != 8:
@@ -121,11 +152,24 @@ def load_context(today=None, for_recap=False):
         ctx['recapDate'] = target
         try:
             wrap = _get('/api/recap?date=%s' % target).get('data') or {}
-            ctx['recap'] = wrap.get('recap') or None
+            rec = wrap.get('recap') or None
+            # v2.3.103：服务端若回了别的日期（回退/串日），宁可不显示，也不张冠李戴
+            if rec:
+                rd = str(rec.get('date') or (rec.get('market') or {}).get('date') or '').replace('-', '')
+                if rd and rd != str(target):
+                    print('[warn] recap 日期不符（要 %s，回 %s），已丢弃' % (target, rd), file=sys.stderr)
+                    rec = None
+            ctx['recap'] = rec
         except Exception as e:
             print('[warn] /api/recap 取数失败：%s' % e, file=sys.stderr)
         try:
-            ctx['autotrack'] = (_get('/api/auto-track?date=%s' % target).get('data') or None)
+            at = (_get('/api/auto-track?date=%s' % target).get('data') or None)
+            if at:
+                ad_ = str(at.get('date') or '')
+                if ad_ and ad_ != str(target):
+                    print('[warn] auto-track 日期不符（要 %s，回 %s），已丢弃' % (target, ad_), file=sys.stderr)
+                    at = None
+            ctx['autotrack'] = at
         except Exception as e:
             print('[warn] /api/auto-track 取数失败：%s' % e, file=sys.stderr)
 
@@ -137,68 +181,91 @@ def load_context(today=None, for_recap=False):
     return ctx
 
 
-def four_picks_lines(autotrack):
-    """把 auto-track 的四人记录按 strategy 分组，返回四行文本。"""
-    names = [('zqnvwang', '周期女王'), ('zhuangzhu', '庄主'),
-             ('lxs', '龙行刺'), ('xiaobing', '小冰同学')]
-    recs = (autotrack or {}).get('records') or []
+ST_CN = {'planned': '计划', 'holding': '持仓', 'closed': '已了结', 'skipped': '未触发'}
+ACCOUNTS = [('zqnvwang', '周期女王'), ('zhuangzhu', '庄主'),
+            ('lxs', '龙行刺'), ('xiaobing', '小冰同学')]
+
+
+def _by_strategy(autotrack):
     by = {}
-    for r in recs:
+    for r in ((autotrack or {}).get('records') or []):
         by.setdefault(r.get('strategy'), []).append(r)
-    st_cn = {'planned': '计划', 'open': '持仓', 'closed': '已了结', 'skipped': '未触发'}
+    return by
+
+
+def _plan_price(r):
+    v = r.get('planPrice')
+    if v is None:
+        v = r.get('planLow')
+    return v
+
+
+def _pct_signed(v):
+    if v is None:
+        return ''
+    try:
+        return ' %+.2f%%' % float(v)
+    except (TypeError, ValueError):
+        return ''
+
+
+def _one_pick(r):
+    """一只票一行：带买卖价、结果与净盈亏（盘前/复盘共用同一口径）。"""
+    head = '%s %s' % (r.get('code'), r.get('name') or '')
+    st = r.get('status')
+    if st == 'closed':
+        bp, cp = r.get('buyPrice'), r.get('closePrice')
+        seg = (' %s→%s' % (_px(bp), _px(cp, '?'))) if bp is not None else ''
+        amt = r.get('pnlAmount')
+        if amt is not None:
+            return '%s%s %s元%s' % (head, seg, _yuan(amt), _pct_signed(r.get('pnlPct')))
+        return '%s%s 已了结' % (head, seg)
+    if st in ('holding', 'open'):
+        return '%s 持仓@%s%s' % (head, _px(r.get('buyPrice'), '—'), _pct_signed(r.get('pnlPct')))
+    if st == 'planned':
+        return '%s 计划@%s' % (head, _px(_plan_price(r), '—'))
+    v = _plan_price(r)
+    return ('%s 未触发@%s' % (head, _px(v, ''))) if v is not None else ('%s 未触发' % head)
+
+
+def four_lines(autotrack):
+    """四人分别列票：谁买了什么、结果如何、盈亏多少。"""
+    by = _by_strategy(autotrack)
     out = []
-    for key, label in names:
+    for key, label in ACCOUNTS:
         rows = by.get(key) or []
         if not rows:
             out.append('**%s**：无票' % label)
             continue
-        bits = []
-        for r in rows[:6]:
-            st = st_cn.get(r.get('status'), r.get('status') or '')
-            px = ''
-            if r.get('buyPrice') is not None:
-                px = '@%s' % _num(r.get('buyPrice'), '')
-            elif r.get('planLow') is not None:
-                px = '@%s' % _num(r.get('planLow'), '')
-            bits.append('%s %s%s %s' % (r.get('code'), r.get('name') or '', px, st))
+        parts = [_one_pick(r) for r in rows[:6]]
         more = '' if len(rows) <= 6 else ' 等%d只' % len(rows)
-        out.append('**%s**：%s%s' % (label, '、'.join(bits), more))
+        out.append('**%s**：%s%s' % (label, '、'.join(parts), more))
     return out
+
+
+def four_picks_lines(autotrack):
+    """盘前口径（与复盘同函数，避免两套说法打架）。"""
+    return four_lines(autotrack)
 
 
 def four_pnl_lines(autotrack):
-    """收盘复盘用：四人当日已了结记录的盈亏，没有就给「无成交」。"""
-    names = [('zqnvwang', '周期女王'), ('zhuangzhu', '庄主'),
-             ('lxs', '龙行刺'), ('xiaobing', '小冰同学')]
-    recs = (autotrack or {}).get('records') or []
-    by = {}
-    for r in recs:
-        by.setdefault(r.get('strategy'), []).append(r)
-    out = []
-    for key, label in names:
-        rows = by.get(key) or []
-        if not rows:
-            out.append('**%s**：无票' % label)
-            continue
-        parts = []
-        for r in rows:
-            st = r.get('status')
-            if st == 'closed':
-                if r.get('pnl') is not None:
-                    parts.append('%s %s %s元' % (r.get('code'), r.get('name') or '', _num(r.get('pnl'))))
-                else:
-                    parts.append('%s %s 已了结' % (r.get('code'), r.get('name') or ''))
-            elif st == 'open':
-                parts.append('%s %s 持仓' % (r.get('code'), r.get('name') or ''))
-            elif st == 'planned':
-                parts.append('%s %s 计划' % (r.get('code'), r.get('name') or ''))
-            else:
-                parts.append('%s %s 未触发' % (r.get('code'), r.get('name') or ''))
-        out.append('**%s**：%s' % (label, '、'.join(parts[:6])))
-    return out
+    """复盘口径。"""
+    return four_lines(autotrack)
 
 
 # ---------------- 文案组装 ----------------
+
+def _board_line(m, sep=' ｜ '):
+    """最高板/连板/首板/一字/天地板/地天板：只拼有值的项，避免一排「—」。"""
+    parts = []
+    if m.get('maxBoards') is not None:
+        parts.append('最高 **%s** 板' % _num(m.get('maxBoards')))
+    for k, lbl in (('multiBoards', '连板'), ('firstBoard', '首板'), ('oneWord', '一字'),
+                   ('skyGround', '天地板'), ('earthSky', '地天板')):
+        if m.get(k) is not None:
+            parts.append('%s %s' % (lbl, _num(m.get(k))))
+    return sep.join(parts)
+
 
 def build_premarket(ctx):
     prev = ctx.get('prev') or ''
@@ -218,9 +285,9 @@ def build_premarket(ctx):
         lines.append('涨停 **%s** ｜ 炸板 **%s** ｜ 跌停 **%s** ｜ 炸板率 %s' % (
             _num(m.get('limitUp')), _num(m.get('broken')), _num(m.get('limitDown')),
             (_num(m.get('brokenRate')) + '%') if m.get('brokenRate') is not None else '—'))
-        lines.append('最高 **%s** 板 ｜ 连板 %s ｜ 首板 %s ｜ 成交额 %s' % (
-            _num(m.get('maxBoards')), _num(m.get('multiBoards')), _num(m.get('firstBoard')),
-            _amt(m.get('marketAmount'))))
+        bl = _board_line(m)
+        amt = _amt(m.get('marketAmount'))
+        lines.append((bl + ' ｜ 成交额 %s' % amt) if bl else ('成交额 %s' % amt))
         if v.get('actionText'):
             lines.append('结论：**%s**' % v.get('actionText'))
 
@@ -245,7 +312,7 @@ def build_premarket(ctx):
             lines.append('%s级 **%s %s** %s分 高开%s　买 **%s**　止损 %s　仓位 %s' % (
                 c.get('grade') or '', c.get('code'), c.get('name') or '',
                 _num(c.get('score')), _pct(c.get('gap')),
-                c.get('orderPrice') or '—', _num(c.get('stop')), c.get('positionPct') or '—'))
+                c.get('orderPrice') or '—', _px(c.get('stop')), _num(c.get('positionPct'), '—')))
     elif lock:
         lines.append('**S 级：无**（今日不挂单）')
     else:
@@ -277,9 +344,9 @@ def build_recap(ctx, date=None):
         v.get('phaseName') or '—', _num(m.get('limitUp')), _num(m.get('broken')),
         _num(m.get('limitDown')),
         (_num(m.get('brokenRate')) + '%') if m.get('brokenRate') is not None else '—'))
-    lines.append('最高 **%s** 板　连板 %s　首板 %s　一字 %s　天地板 %s　地天板 %s' % (
-        _num(m.get('maxBoards')), _num(m.get('multiBoards')), _num(m.get('firstBoard')),
-        _num(m.get('oneWord')), _num(m.get('skyGround')), _num(m.get('earthSky'))))
+    bl = _board_line(m, '　')
+    if bl:
+        lines.append(bl)
     if v.get('actionText'):
         lines.append('结论：**%s**%s' % (v.get('actionText'),
                                         (' · %s%%' % _num(v.get('actionPct'))) if v.get('actionPct') is not None else ''))
@@ -438,6 +505,9 @@ def main():
                 print('[skip] %s 当日复盘 %d 分钟内未生成（非交易日或构建失败），本次不推送'
                       % (ctx.get('today'), args.wait_min))
                 return 0
+        if args.dry and not _recap_ready(ctx):
+            print('[warn] 当日复盘尚未生成，正式推送会等待最长 %d 分钟；此为未就绪预览' % args.wait_min,
+                  file=sys.stderr)
         title = '小冰 · 当日复盘 %s' % _date_cn(ctx.get('recapDate') or ctx.get('today'))
         lines = build_recap(ctx, args.date)
         template = 'green'
