@@ -105,6 +105,17 @@ def load_context(today=None, for_recap=False):
     today = ctx['today'] or time.strftime('%Y%m%d')
     ctx['today'] = today
 
+    # v2.3.100：显式指定历史日期（补推/测试）时，实时 /api/auction 的 baseDate 是「今天的前一交易日」，
+    # 不能当作该历史日期的「昨日」。改为从复盘 dates 序列里取该日期之前最近的一天。
+    if not for_recap and today and ctx.get('prev') and str(ctx['prev']) >= str(today):
+        try:
+            wrap = _get('/api/recap?date=%s' % today).get('data') or {}
+            ds = [str(d) for d in (wrap.get('dates') or []) if str(d) < str(today)]
+            ctx['prev'] = ds[-1] if ds else None
+        except Exception as e:
+            print('[warn] 历史日期 prev 回退失败：%s' % e, file=sys.stderr)
+            ctx['prev'] = None
+
     target = today if for_recap else ctx['prev']
     if target:
         ctx['recapDate'] = target
@@ -356,8 +367,7 @@ def main():
                     help='复盘模式等待数据就绪的最长分钟数（默认30）')
     args = ap.parse_args()
 
-    ctx = load_context(today=args.date if args.mode == 'recap' else None,
-                       for_recap=(args.mode == 'recap'))
+    ctx = load_context(today=args.date, for_recap=(args.mode == 'recap'))
     if args.mode == 'premarket':
         title = '小冰 · 盘前决策简报 %s' % _date_cn(ctx.get('today'))
         lines = build_premarket(ctx)
