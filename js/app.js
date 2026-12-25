@@ -3378,27 +3378,40 @@ function recapMetric(label, value, cls) {
 }
 
 const RECAP_PICK_STATUS = {
-  planned: '计划中', open: '已持仓', closed: '已了结', skipped: '未触发'
+  planned: '计划中', open: '已持仓', holding: '已持仓', closed: '已了结', skipped: '未触发'
 };
 
 function recapPickRow(x) {
   const esc = recapEsc;
   if (!x || !x.code) return '';
-  const st = RECAP_PICK_STATUS[x.status] || (x.status || '');
-  const stCls = x.status === 'open' ? 'is-open' : (x.status === 'closed' ? 'is-closed'
-    : (x.status === 'skipped' ? 'is-skip' : 'is-plan'));
+  const raw = x.status || 'planned';
+  const st = RECAP_PICK_STATUS[raw] || raw;
+  const stCls = (raw === 'open' || raw === 'holding') ? 'is-open' : (raw === 'closed' ? 'is-closed'
+    : (raw === 'skipped' ? 'is-skip' : 'is-plan'));
   const mode = x.mode ? `<em class="rc-pick-mode">${esc(x.mode)}</em>` : '';
+  const f2 = v => Number(v).toFixed(2);
   let px = '';
+  let pnl = '';
   if (x.buyPrice != null) {
-    px = '买 ' + Number(x.buyPrice).toFixed(2) + (x.qty ? ' × ' + x.qty : '');
+    px = '买 ' + f2(x.buyPrice) + (x.qty ? ' × ' + x.qty : '');
+    if (raw === 'closed' && x.closePrice != null) px += ' → ' + f2(x.closePrice);
+    if (x.positionPct != null) px += '　仓位 ' + Number(x.positionPct) + '%';
+    if (x.pnlAmount != null) {
+      const amt = Number(x.pnlAmount);
+      const pct = x.pnlPct != null
+        ? ' ' + (Number(x.pnlPct) > 0 ? '+' : '') + Number(x.pnlPct).toFixed(2) + '%' : '';
+      pnl = `<span class="rc-pick-pnl ${amt >= 0 ? 'is-profit' : 'is-loss'}">`
+        + (amt > 0 ? '+' : '') + Math.round(amt) + ' 元' + esc(pct) + '</span>';
+    }
   } else {
-    const lo = x.planLow != null ? Number(x.planLow).toFixed(2) : null;
-    const pp = x.planPrice != null ? Number(x.planPrice).toFixed(2) : null;
-    if (lo || pp) px = '区间 ' + [lo, pp].filter(Boolean).join('~');
+    const lo = x.planLow != null ? f2(x.planLow) : null;
+    const pp = x.planPrice != null ? f2(x.planPrice) : null;
+    if (lo && pp && lo !== pp) px = '区间 ' + lo + '~' + pp;
+    else if (lo || pp) px = '区间 ' + (lo || pp);
   }
   return `<li class="rc-pick"><b>${esc(x.code)}</b>${esc(x.name)}${mode}`
     + `<span class="rc-pick-st ${stCls}">${esc(st)}</span>`
-    + (px ? `<span class="rc-pick-px">${esc(px)}</span>` : '') + `</li>`;
+    + (px ? `<span class="rc-pick-px">${esc(px)}</span>` : '') + pnl + `</li>`;
 }
 
 function renderRecapPicks(picks) {
@@ -3411,7 +3424,11 @@ function renderRecapPicks(picks) {
       + `<div class="rc-picks-empty">当日未出票</div></div>`;
   }
   const cnt = {};
-  picks.forEach(x => { const k = x.status || 'planned'; cnt[k] = (cnt[k] || 0) + 1; });
+  picks.forEach(x => {
+    let k = x.status || 'planned';
+    if (k === 'holding') k = 'open';
+    cnt[k] = (cnt[k] || 0) + 1;
+  });
   const parts = [];
   if (cnt.open) parts.push(cnt.open + ' 只已持仓');
   if (cnt.planned) parts.push(cnt.planned + ' 只计划中');
