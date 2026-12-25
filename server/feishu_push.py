@@ -357,6 +357,31 @@ def send(payload, webhook=None):
     return False
 
 
+def _is_trading_day(ctx):
+    """判断 ctx['today'] 是否 A 股交易日。
+
+    周末直接排除；其余用系统自身信号——交易日 9:25 后必有当日竞价快照
+    （/api/auction 的 auctionDate == 今天），法定节假日休市一定没有。
+    这样不必维护一份会过期的节假日表，也不会因调休上班的周末误判。
+    返回 (是否交易日, 原因)。
+    """
+    t = str(ctx.get('today') or '')
+    if not t:
+        return True, '无日期信息，默认放行'
+    try:
+        if time.strptime(t, '%Y%m%d').tm_wday >= 5:
+            return False, '周末'
+    except Exception:
+        pass
+    au = ctx.get('auction') or {}
+    ad = str(au.get('auctionDate') or '')
+    if ad == t:
+        return True, '当日竞价快照已生成'
+    if ad and ad < t:
+        return False, '无当日竞价快照（最新 %s，疑为节假日休市）' % ad
+    return True, '竞价快照日期异常（%s），放行' % (ad or '空')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--mode', choices=['premarket', 'recap'], default='premarket')
@@ -368,6 +393,21 @@ def main():
     args = ap.parse_args()
 
     ctx = load_context(today=args.date, for_recap=(args.mode == 'recap'))
+
+    # v2.3.101：非交易日静默跳过。显式 --date（补推/测试）不做此判断。
+    if not args.date:
+        okday, why = _is_trading_day(ctx)
+        tries = 0
+        # 盘前 9:25 触发，竞价快照 9:25:08 才冻结，怕刚好差几秒，最多再等 3 轮
+        while not okday and args.mode == 'premarket' and not args.dry and tries < 3:
+            time.sleep(45)
+            tries += 1
+            ctx = load_context(today=None, for_recap=False)
+            okday, why = _is_trading_day(ctx)
+        if not okday:
+            print('[skip] %s 非交易日（%s），本次不推送' % (ctx.get('today'), why))
+            return 0
+
     if args.mode == 'premarket':
         title = '小冰 · 盘前决策简报 %s' % _date_cn(ctx.get('today'))
         lines = build_premarket(ctx)
