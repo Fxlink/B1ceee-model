@@ -2657,6 +2657,24 @@ body.mobile-nav-open{overflow:hidden}
 .rc-school-phase{font-size:12px;color:var(--muted)}
 .rc-position{margin-left:auto;font-size:11.5px;font-weight:700;color:var(--accent);background:var(--accent2);border-radius:6px;padding:3px 8px}
 .rc-action{font-size:12.5px;color:var(--text);background:var(--accent2);border-radius:7px;padding:8px 10px;line-height:1.6}
+/* 复盘 · 四人各给各的选票 */
+.rc-picks{display:flex;flex-direction:column;gap:6px}
+.rc-picks-head{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;font-size:12px;color:var(--muted);font-weight:600}
+.rc-picks-head em{font-style:normal;color:var(--text)}
+.rc-picks-head small{font-weight:400;opacity:.85}
+.rc-pick-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.rc-pick{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;line-height:1.5;padding:4px 7px;background:var(--accent2);border-radius:6px}
+.rc-pick b{font-weight:600;font-variant-numeric:tabular-nums}
+.rc-pick-mode{font-style:normal;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.rc-pick-st{font-size:11px;border-radius:4px;padding:0 5px;margin-left:auto;white-space:nowrap}
+.rc-pick-st.is-open{background:rgba(214,69,69,.14);color:#d64545}
+.rc-pick-st.is-closed{background:rgba(120,120,120,.14);color:var(--muted)}
+.rc-pick-st.is-skip{background:rgba(150,150,150,.12);color:var(--muted)}
+.rc-pick-st.is-plan{background:rgba(64,132,214,.14);color:#4084d6}
+.rc-pick-px{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.rc-picks-empty{font-size:12px;color:var(--muted);padding:6px 8px;border:1px dashed var(--line);border-radius:6px}
+.rc-xb-picks{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 15px;display:flex;flex-direction:column;gap:9px}
+.rc-xb-picks h3{font-size:14px}
 .rc-desc{font-size:12px;color:var(--ink2);line-height:1.6}
 .rc-gates{display:flex;flex-wrap:wrap;gap:6px}
 .rc-gate{font-size:11px;color:var(--danger);background:var(--danger-bg);border-radius:5px;padding:2px 7px}

@@ -82,6 +82,40 @@ function compactSchool(r) {
   };
 }
 
+/* 四人各按自己教材挑票，落盘在 data/live/auto-track/<date>.json。
+   复盘要「分别给出四人的选票」，不能只给一份，所以按 strategy 分组带进记录。 */
+const FOUR_ACCOUNTS = [
+  { key: 'qn', strategy: 'zqnvwang', name: '周期女王' },
+  { key: 'zz', strategy: 'zhuangzhu', name: '庄主' },
+  { key: 'lxs', strategy: 'lxs', name: '龙行刺' },
+  { key: 'xiaobing', strategy: 'xiaobing', name: '小冰同学' }
+];
+
+function readFourPicks(date) {
+  const out = { qn: [], zz: [], lxs: [], xiaobing: [] };
+  if (!date) return out;
+  const obj = readJSON(path.join(ROOT, 'data', 'live', 'auto-track', String(date) + '.json'), null);
+  const recs = obj && Array.isArray(obj.records) ? obj.records : [];
+  const byStrategy = {};
+  FOUR_ACCOUNTS.forEach(a => { byStrategy[a.strategy] = a.key; });
+  recs.forEach(r => {
+    const key = r && byStrategy[r.strategy];
+    if (!key) return;
+    out[key].push({
+      code: String(r.code || ''),
+      name: r.name || '',
+      mode: r.mode || '',
+      status: r.status || '',
+      planLow: num(r.planLow),
+      planPrice: num(r.planPrice),
+      buyPrice: num(r.buyPrice),
+      qty: num(r.qty),
+      note: r.note || ''
+    });
+  });
+  return out;
+}
+
 function compactPlan(plan) {
   if (!plan || typeof plan !== 'object') return plan || null;
   const out = {};
@@ -355,6 +389,7 @@ function build(opts) {
     market,
     verdict,
     schools: { qn: compactSchool(qn), zz: compactSchool(zz), lxs: compactSchool(lxs) },
+    fourPicks: readFourPicks(market.date),
     watch,
     disclaimer: '以上为规则化计算结果，基于当日收盘公开数据，不构成投资建议、不承诺收益。打板是高风险交易，请用可承受亏损的资金并按纪律止损。'
   };
