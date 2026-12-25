@@ -185,6 +185,10 @@ ST_CN = {'planned': '计划', 'holding': '持仓', 'closed': '已了结', 'skipp
 ACCOUNTS = [('zqnvwang', '周期女王'), ('zhuangzhu', '庄主'),
             ('lxs', '龙行刺'), ('xiaobing', '小冰同学')]
 
+# 广度完整性门槛（v2.3.105）：全市场约 5200 只，日K没齐时情绪记录只统计到几百家。
+# 低于此数说明当日涨跌家数不可信，复盘判「普跌/普涨」会失真，宁可不推。
+BREADTH_MIN = 3000
+
 
 def _by_strategy(autotrack):
     by = {}
@@ -221,7 +225,11 @@ def _one_pick(r):
             return '%s%s %s元%s' % (head, seg, _yuan(amt), _pct_signed(r.get('pnlPct')))
         return '%s%s 已了结' % (head, seg)
     if st in ('holding', 'open'):
-        return '%s 持仓@%s%s' % (head, _px(r.get('buyPrice'), '—'), _pct_signed(r.get('pnlPct')))
+        seg = '持仓@%s' % _px(r.get('buyPrice'), '—')
+        pos = r.get('positionPct')
+        if pos is not None:
+            seg += ' · %s%%' % _num(pos)
+        return '%s %s%s' % (head, seg, _pct_signed(r.get('pnlPct')))
     if st == 'planned':
         return '%s 计划@%s' % (head, _px(_plan_price(r), '—'))
     v = _plan_price(r)
@@ -265,6 +273,27 @@ def _board_line(m, sep=' ｜ '):
         if m.get(k) is not None:
             parts.append('%s %s' % (lbl, _num(m.get(k))))
     return sep.join(parts)
+
+
+def _breadth_line(m):
+    """涨跌家数 + 成交额（v2.3.105）。
+
+    只看涨停 24 / 跌停 64 读不出「普跌」，广度（4449 只下跌）才是最直接的证据；
+    2026-12-25 就出现过情绪落盘时广度只统计到 207 家而卡里完全看不到的情况。
+    """
+    parts = []
+    if m.get('advCount') is not None and m.get('decCount') is not None:
+        s = '涨 **%s** / 跌 **%s**' % (_num(m.get('advCount')), _num(m.get('decCount')))
+        if m.get('flatCount') is not None:
+            s += ' / 平 %s' % _num(m.get('flatCount'))
+        parts.append(s)
+    amt = m.get('marketAmount')
+    if amt:
+        try:
+            parts.append('成交 %s 亿' % _num(round(float(amt) / 100000000.0)))
+        except (TypeError, ValueError):
+            pass
+    return '　'.join(parts)
 
 
 def build_premarket(ctx):
@@ -347,6 +376,9 @@ def build_recap(ctx, date=None):
     bl = _board_line(m, '　')
     if bl:
         lines.append(bl)
+    bd = _breadth_line(m)
+    if bd:
+        lines.append(bd)
     if v.get('actionText'):
         lines.append('结论：**%s**%s' % (v.get('actionText'),
                                         (' · %s%%' % _num(v.get('actionPct'))) if v.get('actionPct') is not None else ''))
@@ -377,7 +409,18 @@ def _recap_ready(ctx):
     got = str(rec.get('date') or m.get('date') or '').replace('-', '')
     if not want or not got or want != got:
         return False
-    return bool(m)
+    if not m:
+        return False
+    # v2.3.105：广度覆盖不足 = 情绪落盘时全市场日K还没齐（2026-12-25 只统计到 207/5214 家，
+    # 卡里会写「涨 23 / 跌 184」这种明显失真的数字）。判未就绪，等 EOD 补齐广度后重试。
+    bt = m.get('breadthTotal')
+    if bt is not None:
+        try:
+            if int(float(bt)) < BREADTH_MIN:
+                return False
+        except (TypeError, ValueError):
+            pass
+    return True
 
 
 def _is_weekend(t):
@@ -465,6 +508,8 @@ def main():
     ap.add_argument('--webhook', default=None)
     ap.add_argument('--wait-min', type=int, default=30,
                     help='复盘模式等待「当日复盘已生成」的最长分钟数（默认30；超时则不推，只留日志）')
+    ap.add_argument('--tag', default=None,
+                    help='标题后缀（如 修正版），补推/纠错时用来和已发那条区分开')
     args = ap.parse_args()
     # scheduled=True 才是定时任务场景；显式 --date（补推/测试）不做交易日判断、也不等待
     scheduled = not args.date
@@ -512,6 +557,8 @@ def main():
         lines = build_recap(ctx, args.date)
         template = 'green'
 
+    if args.tag:
+        title = '%s（%s）' % (title, args.tag)
     payload = to_card(title, lines, template)
     if args.dry:
         print('=== %s ===' % title)

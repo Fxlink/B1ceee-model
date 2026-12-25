@@ -3106,6 +3106,11 @@ def run_save_sentiment_now():
         return False, '情绪落盘异常：%s' % e
 
 
+# 广度完整性门槛（v2.3.105）：全市场约 5200 只；日K只刷到一部分票时
+# backfill_breadth 也会“成功”返回几百家，必须卡住门槛，否则情绪记录落残值。
+BREADTH_MIN_TOTAL = 3000
+
+
 def run_backfill_breadth_now():
     """用 kline_raw 全市场日K回填涨跌家数（含当日），v2.3.90。
 
@@ -3135,6 +3140,16 @@ def run_backfill_breadth_now():
         except Exception:
             got = None
         if got and got.get('breadthTotal'):
+            try:
+                total_i = int(float(got.get('breadthTotal')))
+            except (TypeError, ValueError):
+                total_i = 0
+            # v2.3.105：全市场约 5200 只，日K没刷到当天时只能统计到几百家
+            # （2026-12-25 15:06 回填出 207 家，写成「涨 23 / 跌 184」）。
+            # 覆盖不全就不算完成，不落 flag，窗口内继续重试。
+            if total_i < BREADTH_MIN_TOTAL:
+                return False, ('涨跌家数只覆盖 %s 家（< %s，全市场日K还没齐），等下一轮重试'
+                               % (total_i, BREADTH_MIN_TOTAL))
             return True, '涨跌家数：涨 %s / 跌 %s / 平 %s（共 %s）' % (
                 got.get('advCount'), got.get('decCount'), got.get('flatCount'),
                 got.get('breadthTotal'))
@@ -4094,7 +4109,11 @@ def auto_track_loop():
             if t.tm_wday < 5 and 1525 <= hm <= 1629:
                 date = time.strftime('%Y%m%d')
                 br_flag = os.path.join(ROOT, 'data', 'live', 'minute', date, '.breadth')
-                if not os.path.exists(br_flag):
+                kl_flag = os.path.join(ROOT, 'data', 'live', 'minute', date, '.kline_raw')
+                # v2.3.105：广度靠全市场日K统计，日K没刷到当天就只能统计到一部分票
+                # （2026-12-25 15:06 只到 207/5214 家，写成「涨 23 / 跌 184」，
+                #  复盘据此判普跌失真）。必须等 klineRaw 成功落 flag 再回填。
+                if not os.path.exists(br_flag) and os.path.exists(kl_flag):
                     ok, msg = run_backfill_breadth_now()
                     _record_eod('breadth', ok, msg)
                     if not ok:
@@ -4106,6 +4125,13 @@ def auto_track_loop():
                             open(br_flag, 'w').close()
                         except Exception:
                             pass
+                        # 广度修正后立刻重建当日复盘：_recap_daily_loop 15:32 起就跑，
+                        # 那轮很可能在广度补齐前抢跑落盘，这里覆盖掉错误那一版。
+                        try:
+                            ok2, msg2 = build_recap_now()
+                            print('广度补齐后重建复盘：%s %s' % (ok2, msg2))
+                        except Exception as e:
+                            print('广度补齐后重建复盘失败：%s' % e)
             # 收盘后归档当日 5 分钟 K（新浪源，攒分钟样本；竞价票/持仓/结算票）
             if t.tm_wday < 5 and 1505 <= hm <= 1559:
                 date = time.strftime('%Y%m%d')
