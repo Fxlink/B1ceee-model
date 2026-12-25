@@ -50,3 +50,6 @@ data/sentiment-history.json.bak-*
 # 根目录临时调试输出
 _tmp_*.json
 _tmp_*.js
+
+# 大体积回测输入集（>60MB，由 build_learning_input.py 再生，不入库）
+data/xiaobing-learning-input*.json
