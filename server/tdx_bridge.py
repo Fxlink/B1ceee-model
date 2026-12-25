@@ -791,7 +791,13 @@ def fetch_zt_pool(date=None, pagesize=300, ttl=None):
                 'boards': (x.get('zttj') or {}).get('ct'),
             })
         return {'date': date, 'total': d.get('tc') if d.get('tc') is not None else len(out), 'items': out}
-    return _cached('zt' + date + str(pagesize), ttl or EM_TTL, run)
+    try:
+        got = _cached('zt' + date + str(pagesize), ttl or EM_TTL, run)
+        got.setdefault('source', 'eastmoney')
+        _mark_pool_source('ZT', date, got)
+        return got
+    except Exception as _e:
+        return _fallback_pool('ZT', date, _e)
 
 
 def fetch_zb_pool(date=None, pagesize=300, ttl=None):
@@ -815,7 +821,13 @@ def fetch_zb_pool(date=None, pagesize=300, ttl=None):
                 'boards': (x.get('zttj') or {}).get('ct'),
             })
         return {'date': date, 'total': d.get('tc') if d.get('tc') is not None else len(out), 'items': out}
-    return _cached('zb' + date + str(pagesize), ttl or EM_TTL, run)
+    try:
+        got = _cached('zb' + date + str(pagesize), ttl or EM_TTL, run)
+        got.setdefault('source', 'eastmoney')
+        _mark_pool_source('ZB', date, got)
+        return got
+    except Exception as _e:
+        return _fallback_pool('ZB', date, _e)
 
 
 def build_tailboard(date=None):
@@ -857,7 +869,257 @@ def fetch_dt_pool(date=None, pagesize=200):
                 'days': x.get('days'), 'openCount': x.get('oc'),
             })
         return {'date': date, 'total': d.get('tc') if d.get('tc') is not None else len(out), 'items': out}
-    return _cached('dt' + date + str(pagesize), EM_TTL, run)
+    try:
+        got = _cached('dt' + date + str(pagesize), EM_TTL, run)
+        got.setdefault('source', 'eastmoney')
+        _mark_pool_source('DT', date, got)
+        return got
+    except Exception as _e:
+        return _fallback_pool('DT', date, _e)
+
+
+# ---------------- 池数据多源兜底（v2.3.96） ----------------
+# 定位：东财 push2ex 仍是**主源**（现行口径基准）；同花顺官方 CLI 是第二顺位，
+# 只在主源失败时接管，绝不改变正常日期的取数路径与口径。
+# 2026-12-24 实测两源逐只比对：
+#   炸板池 22 = 22（完全一致）；涨停 65 = 62 + 3 只 ST；跌停 30 = 14 + 16 只 ST。
+# 即：两源唯一差异是「ST 是否计入」。所以同花顺接管时**必须剔 ST**，
+# 否则跌停数会从 14 跳到 30，退潮阈值（跌停≥12）会天天触发、仓位建议全错。
+THS_CLI_BIN = os.environ.get('THS_CLI_BIN') or r'D:\tools\nodejs\hithink-finance.cmd'
+THS_CLI_TIMEOUT = 10
+THS_CLI_COOLDOWN = 300
+_ths_cli_state = {'consecutive_fail': 0, 'skip_until': 0.0}
+_pool_source_state = {}
+THS_POOL_CMD = {'ZT': 'limit-up-pool', 'ZB': 'limit-break-pool', 'DT': 'limit-down-pool'}
+
+
+THS_NODE = os.path.join(os.path.dirname(THS_CLI_BIN), 'node.exe') if THS_CLI_BIN else ''
+THS_MAIN = (os.path.join(os.path.dirname(THS_CLI_BIN), 'node_modules', '@hithink-tech',
+                         'hithink-finance-cli', 'dist', 'cli', 'main.js') if THS_CLI_BIN else '')
+
+
+def _ths_cli_base():
+    """CLI 启动方式：优先 node + main.js（绕开 .cmd 在 subprocess 下不可执行的限制），
+    其次退回 cmd /c 跑 .cmd。都不存在返回 None。"""
+    if THS_NODE and THS_MAIN and os.path.exists(THS_NODE) and os.path.exists(THS_MAIN):
+        return [THS_NODE, THS_MAIN]
+    if THS_CLI_BIN and os.path.exists(THS_CLI_BIN):
+        return ['cmd.exe', '/c', THS_CLI_BIN]
+    return None
+
+
+def _ths_cli_call(args):
+    """调同花顺 CLI 取 data 段。连续 3 次失败后熔断 5 分钟，避免拖慢主链路。"""
+    base = _ths_cli_base()
+    if not base:
+        raise RuntimeError('ths-cli missing: %s' % THS_CLI_BIN)
+    if time.time() < _ths_cli_state['skip_until']:
+        raise RuntimeError('ths-cli cooling down')
+    try:
+        p = subprocess.run(base + list(args) + ['--format', 'json'],
+                           capture_output=True, text=True, timeout=THS_CLI_TIMEOUT,
+                           encoding='utf-8', errors='ignore',
+                           cwd=os.path.dirname(THS_CLI_BIN) or None)
+        raw = (p.stdout or '').strip()
+        if not raw:
+            raise RuntimeError('ths-cli empty stdout (rc=%s)' % p.returncode)
+        j = json.loads(raw)
+        if not j.get('ok'):
+            raise RuntimeError('ths-cli not ok: %s' % str(j.get('error') or '')[:120])
+        _ths_cli_state['consecutive_fail'] = 0
+        _ths_cli_state['skip_until'] = 0.0
+        return j.get('data') or {}
+    except Exception:
+        _ths_cli_state['consecutive_fail'] += 1
+        if _ths_cli_state['consecutive_fail'] >= 3:
+            _ths_cli_state['skip_until'] = time.time() + THS_CLI_COOLDOWN
+        raise
+
+
+def _ths_date_ms(date):
+    import datetime as _dt
+    d = _dt.datetime.strptime(date, '%Y%m%d').replace(
+        tzinfo=_dt.timezone(_dt.timedelta(hours=8)))
+    return int(d.timestamp() * 1000)
+
+
+def _em_market_of(thscode):
+    return 1 if str(thscode or '').endswith('.SH') else 0      # 东财：0=深，1=沪
+
+
+def _has_st(name):
+    return 'ST' in str(name or '').upper()
+
+
+def _hhmm(t):
+    t = str(t or '').strip()
+    return (t + ':00') if len(t) == 5 else t
+
+
+def _ths_pool_as_em(kind, date):
+    """同花顺池 → 东财形状（剔 ST 对齐口径），分页取到 total 为止。"""
+    cmd = THS_POOL_CMD.get(kind)
+    if not cmd:
+        raise RuntimeError('unknown pool kind: %s' % kind)
+    dms = _ths_date_ms(date)
+    items = []
+    total = 0
+    for page in range(1, 6):
+        d = _ths_cli_call(['special', cmd, '--date-ms', str(dms),
+                           '--size', '200', '--page', str(page)])
+        total = (d.get('pagination') or {}).get('total') or total
+        batch = d.get('item') or []
+        if not batch:
+            break
+        items.extend(batch)
+        if total and len(items) >= total:
+            break
+    out = []
+    st_dropped = 0
+    for x in items:
+        name = x.get('name')
+        if _has_st(name):
+            st_dropped += 1
+            continue
+        base = {
+            'code': str(x.get('ticker') or ''),
+            'market': _em_market_of(x.get('thscode')),
+            'name': name,
+            'price': x.get('last_price'),
+            'changePct': x.get('price_change_ratio_pct'),
+            'amount': x.get('turnover'),
+            'turnover': x.get('turnover_ratio_pct'),
+            'sector': None,
+            'days': None,
+        }
+        if kind == 'ZT':
+            base.update({
+                'lbc': x.get('continue_day_cnt') or 0,
+                'firstTime': _hhmm(x.get('limit_up_time')),
+                'lastTime': None,
+                'sealFund': x.get('seal_money'),
+                'breakCount': x.get('open_times') or 0,
+                'boards': x.get('continue_day_cnt'),
+                'reason': x.get('limit_up_reason'),
+            })
+        elif kind == 'ZB':
+            base.update({
+                'limitPrice': None,
+                'firstTime': _hhmm(x.get('first_seal_time')),
+                'lastTime': _hhmm(x.get('last_seal_time')),
+                'breakCount': x.get('open_times') or 0,
+                'amplitude': None,
+            })
+        else:
+            base.update({'lastTime': _hhmm(x.get('last_limit_time')), 'openCount': None})
+        out.append(base)
+    return {'date': date, 'total': len(out), 'items': out,
+            'source': 'ths-cli', 'degraded': True,
+            'note': '同花顺官方池兜底，已剔 ST %d 只以对齐东财口径' % st_dropped}
+
+
+def _local_pool_archive(kind, date):
+    """第三顺位：当天已归档的池快照（EOD 双写目录 / 回测缓存目录）。"""
+    key = {'ZT': 'zt', 'ZB': 'zb', 'DT': 'dt'}[kind]
+    for fp in (os.path.join(ROOT, 'data', 'live', 'pool_archive', date + '.json'),
+               os.path.join(ROOT, 'data', '_bt_cache', 'pools', date + '.json')):
+        try:
+            if not os.path.exists(fp):
+                continue
+            with open(fp, encoding='utf-8') as f:
+                rec = json.load(f)
+            rows = rec.get(key) or []
+            if rows:
+                return {'date': date, 'total': len(rows), 'items': rows,
+                        'source': 'local-archive', 'degraded': True,
+                        'stale': True, 'note': '主备源均失败，回退当日归档快照'}
+        except Exception:
+            continue
+    return None
+
+
+def _mark_pool_source(kind, date, got):
+    try:
+        _pool_source_state['%s:%s' % (kind, date)] = {
+            'source': got.get('source'), 'at': time.strftime('%H:%M:%S'),
+            'degraded': bool(got.get('degraded')), 'note': got.get('note')}
+        for k in list(_pool_source_state):
+            if not k.endswith(':' + date):
+                _pool_source_state.pop(k, None)
+    except Exception:
+        pass
+
+
+def pool_source_report(date=None):
+    """当日各池实际生效数据源（供 /api/health 与前端小字标注）。"""
+    date = date or time.strftime('%Y%m%d')
+    return {k.split(':')[0]: v for k, v in _pool_source_state.items()
+            if k.endswith(':' + date)}
+
+
+def _pool_from_rank(kind, date):
+    """第四级（最后保险）：用涨幅榜反推涨停。仅 ZT 支持。
+
+    注意这里走的是 push2.eastmoney.com / 新浪，跟池用的 push2ex 不是同一个域名，
+    所以「push2ex 整体挂掉」这种最常见故障下它反而还活着。
+    代价是只有代码/名称/涨幅/成交额，没有连板数、封单、首封时间——因此打 approx 标记，
+    下游只用于情绪计数，不用于打板筛选。
+    """
+    if kind != 'ZT':
+        return None
+    try:
+        g = fetch_gainers_with_fallback()
+    except Exception:
+        return None
+    rows = []
+    for x in (g.get('items') or []):
+        code, chg = x.get('code'), x.get('changePct')
+        if not code or chg is None:
+            continue
+        try:
+            cap = _limit_pct_of(code)
+        except Exception:
+            continue
+        if chg >= cap - 0.2:
+            rows.append({
+                'code': str(code),
+                'market': 1 if str(code).startswith('6') else 0,
+                'name': x.get('name'), 'price': x.get('price'), 'changePct': chg,
+                'amount': x.get('amount'), 'turnover': x.get('turnover'),
+                'floatMv': x.get('floatMv'), 'totalMv': x.get('totalMv'),
+                'lbc': None, 'firstTime': '', 'lastTime': '', 'sealFund': None,
+                'breakCount': None, 'sector': x.get('sector'), 'approx': True,
+            })
+    if not rows:
+        return None
+    return {'date': date, 'total': len(rows), 'items': rows,
+            'source': 'rank-approx', 'degraded': True, 'approx': True,
+            'note': '第四级兜底：涨幅榜反推涨停，缺连板/封单字段，仅供情绪计数'}
+
+
+def _fallback_pool(kind, date, err):
+    """主源失败后的两级兜底：同花顺 CLI → 本地归档；全挂则抛原异常（绝不静默返回空池）。"""
+    notes = ['eastmoney: %s' % str(err)[:140]]
+    try:
+        got = _ths_pool_as_em(kind, date)
+        if got.get('items'):
+            got['note'] = ' | '.join(notes + [got.get('note') or ''])
+            _mark_pool_source(kind, date, got)
+            return got
+        notes.append('ths-cli empty')
+    except Exception as e2:
+        notes.append('ths-cli: %s' % str(e2)[:120])
+    got = _local_pool_archive(kind, date)
+    if got:
+        got['note'] = ' | '.join(notes + [got.get('note') or ''])
+        _mark_pool_source(kind, date, got)
+        return got
+    got = _pool_from_rank(kind, date)
+    if got:
+        got['note'] = ' | '.join(notes + [got.get('note') or ''])
+        _mark_pool_source(kind, date, got)
+        return got
+    raise RuntimeError(' | '.join(notes))
 
 
 def _sina_rank(pages=8, floor=3.0):
@@ -1178,6 +1440,7 @@ def fetch_sentiment(date=None):
         'breadthSource': (breadth or {}).get('source'),
         'ztCodes': zt_codes,
         'dtCodes': dt_codes,
+        'poolSource': pool_source_report(date),
         'boardDist': board_dist,
         'dtBoardDist': dt_board_dist,
         'dtBoardComplete': dt_board_complete,
