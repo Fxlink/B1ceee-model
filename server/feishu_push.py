@@ -184,6 +184,8 @@ def load_context(today=None, for_recap=False):
 ST_CN = {'planned': '计划', 'holding': '持仓', 'closed': '已了结', 'skipped': '未触发'}
 ACCOUNTS = [('zqnvwang', '周期女王'), ('zhuangzhu', '庄主'),
             ('lxs', '龙行刺'), ('xiaobing', '小冰同学')]
+# 真正买入过的状态（v2.3.106）：卡片只列这几类，planned/skipped 一律不进。
+BOUGHT_STATUS = ('holding', 'open', 'closed')
 
 # 广度完整性门槛（v2.3.105）：全市场约 5200 只，日K没齐时情绪记录只统计到几百家。
 # 低于此数说明当日涨跌家数不可信，复盘判「普跌/普涨」会失真，宁可不推。
@@ -237,13 +239,17 @@ def _one_pick(r):
 
 
 def four_lines(autotrack):
-    """四人分别列票：谁买了什么、结果如何、盈亏多少。"""
+    """四人分别列票：谁买了什么、结果如何、盈亏多少。
+
+    v2.3.106：只列「真买了的票」（持仓/已了结）。计划的、没触发的都不进卡——
+    2026-12-25 那张卡四门全是「未触发@xx」，读了等于没读。
+    """
     by = _by_strategy(autotrack)
     out = []
     for key, label in ACCOUNTS:
-        rows = by.get(key) or []
+        rows = [r for r in (by.get(key) or []) if r.get('status') in BOUGHT_STATUS]
         if not rows:
-            out.append('**%s**：无票' % label)
+            out.append('**%s**：未开仓' % label)
             continue
         parts = [_one_pick(r) for r in rows[:6]]
         more = '' if len(rows) <= 6 else ' 等%d只' % len(rows)
@@ -259,6 +265,68 @@ def four_picks_lines(autotrack):
 def four_pnl_lines(autotrack):
     """复盘口径。"""
     return four_lines(autotrack)
+
+
+# ---------------- 盘中成交即时推送（v2.3.106）----------------
+
+def _filled_flag(d):
+    return os.path.join(os.path.dirname(WEBHOOK_FILE), 'feishu-filled-%s.txt' % d)
+
+
+def _already_pushed(d, strategy, code):
+    try:
+        with open(_filled_flag(d), encoding='utf-8') as f:
+            return ('%s|%s' % (strategy or '', code)) in [x.strip() for x in f if x.strip()]
+    except Exception:
+        return False
+
+
+def _mark_pushed(d, strategy, code):
+    try:
+        with open(_filled_flag(d), 'a', encoding='utf-8') as f:
+            f.write('%s|%s\n' % (strategy or '', code))
+    except Exception:
+        pass
+
+
+def build_fill(ctx, code, strategy):
+    """盘中成交一条：谁买的、什么票、成交价、股数、仓位、止损位。
+
+    用户口径（2026-12-25）：买入那一刻就推一条，不要等到收盘复盘。
+    """
+    at = ctx.get('autotrack') or {}
+    recs = at.get('records') or []
+    hit = None
+    for r in recs:
+        if str(r.get('code')) != str(code):
+            continue
+        if strategy and r.get('strategy') != strategy:
+            continue
+        if r.get('status') not in BOUGHT_STATUS:
+            continue
+        hit = r
+        break
+    if not hit:
+        return None
+    label = dict(ACCOUNTS).get(hit.get('strategy'), hit.get('strategy') or '')
+    seg = ['**%s** 买入 %s %s' % (label, hit.get('code'), hit.get('name') or '')]
+    if hit.get('buyPrice') is not None:
+        seg.append('@%s' % _px(hit.get('buyPrice')))
+    if hit.get('qty'):
+        seg.append('×%s 股' % _num(hit.get('qty')))
+    if hit.get('positionPct') is not None:
+        seg.append('仓位 %s%%' % _num(hit.get('positionPct')))
+    lines = [' '.join(seg)]
+    stop = hit.get('planStop')
+    if stop is not None:
+        s = '止损 **%s**' % _px(stop)
+        if hit.get('stopPct') is not None:
+            s += '（-%s%%）' % _num(hit.get('stopPct'))
+        if hit.get('cashAfter') is not None:
+            s += '　余现金 **%s**' % _yuan(hit.get('cashAfter'))
+        lines.append(s)
+    title = '小冰 · 盘中成交 %s %s' % (_date_cn(ctx.get('today')), time.strftime('%H:%M'))
+    return title, lines
 
 
 # ---------------- 文案组装 ----------------
@@ -502,8 +570,10 @@ def _is_trading_day(ctx):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--mode', choices=['premarket', 'recap'], default='premarket')
+    ap.add_argument('--mode', choices=['premarket', 'recap', 'fill'], default='premarket')
     ap.add_argument('--date', default=None, help='复盘模式指定日期 YYYYMMDD，默认今天')
+    ap.add_argument('--code', default=None, help='fill 模式：成交的股票代码')
+    ap.add_argument('--strategy', default=None, help='fill 模式：哪一门（zqnvwang/zhuangzhu/lxs/xiaobing）')
     ap.add_argument('--dry', action='store_true', help='只打印不发送')
     ap.add_argument('--webhook', default=None)
     ap.add_argument('--wait-min', type=int, default=30,
@@ -514,7 +584,8 @@ def main():
     # scheduled=True 才是定时任务场景；显式 --date（补推/测试）不做交易日判断、也不等待
     scheduled = not args.date
 
-    ctx = load_context(today=args.date, for_recap=(args.mode == 'recap'))
+    # v2.3.106：fill 也要取「当日」auto-track（买入记录落在今天），与复盘的取数口径一致
+    ctx = load_context(today=args.date, for_recap=(args.mode in ('recap', 'fill')))
 
     if args.mode == 'premarket':
         # v2.3.101：非交易日静默跳过（周末 + 无当日竞价快照的节假日）
@@ -534,6 +605,31 @@ def main():
         title = '小冰 · 盘前决策简报 %s' % _date_cn(ctx.get('today'))
         lines = build_premarket(ctx)
         template = 'blue'
+    elif args.mode == 'fill':
+        # v2.3.106：盘中买入瞬间推一条（由 auto_track_once.js 成交后拉起来）。
+        # 不等到收盘复盘，也不做交易日判断——成交本身就是证据。
+        if not args.code:
+            print('[skip] fill 模式需要 --code', file=sys.stderr)
+            return 2
+        got = build_fill(ctx, args.code, args.strategy)
+        if not got:
+            print('[skip] 当日记录里没有 %s 的买入（尚未成交，或不是买入状态）' % args.code,
+                  file=sys.stderr)
+            return 0
+        title, lines = got
+        d = ctx.get('today') or time.strftime('%Y%m%d')
+        if _already_pushed(d, args.strategy, args.code):
+            print('[skip] %s %s 今日已推过成交提醒' % (args.strategy or '', args.code))
+            return 0
+        payload = to_card(title, lines, 'orange')
+        if args.dry:
+            print('=== %s ===' % title)
+            print('\n'.join(lines))
+            return 0
+        ok = send(payload, args.webhook)
+        if ok:
+            _mark_pushed(d, args.strategy, args.code)
+        return 0 if ok else 1
     else:
         # v2.3.102：当日复盘由服务端 15:32 后才构建（_recap_daily_loop），
         # 定时推送必须等它真正落盘再发，否则发出去是一张全是「—」的空卡。

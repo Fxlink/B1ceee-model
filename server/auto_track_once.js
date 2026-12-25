@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const vm = require('vm');
+const { spawn } = require('child_process');
 const { whyFor } = require('../js/buy-why.js');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -42,6 +43,37 @@ function getJSON(p, timeout) {
 }
 
 function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+/**
+ * 盘中成交即时推飞书（v2.3.106）
+ * ------------------------------------------------------------
+ * 用户口径（2026-12-25）：四人里谁在盘中买进去了，那一秒就推一条，不要等到收盘复盘。
+ * 这里只负责在成交点拉起 python 推送脚本；文案与去重都在 feishu_push.py（--mode fill），
+ * 同一天同一门同一票只推一次（data/live/feishu-filled-<date>.txt 记标记）。
+ * 异步 spawn，不阻塞每分钟的主循环；失败只打日志，绝不能影响记账。
+ */
+function notifyFill(rec, strategy) {
+  let py = process.env.XB_PY || '';
+  if (!py) {
+    const cands = [];
+    const la = process.env.LOCALAPPDATA || '';
+    if (la) {
+      ['Python313', 'Python312', 'Python311', 'Python310'].forEach(v => {
+        cands.push(path.join(la, 'Programs', 'Python', v, 'python.exe'));
+      });
+    }
+    py = cands.filter(p => { try { return fs.existsSync(p); } catch (e) { return false; } })[0] || 'python';
+  }
+  try {
+    const p = spawn(py, [path.join(__dirname, 'feishu_push.py'), '--mode', 'fill',
+      '--code', String(rec.code), '--strategy', String(strategy)],
+      { cwd: ROOT, windowsHide: true, stdio: 'ignore' });
+    p.on('error', e => console.log('  成交推飞书失败：' + e.message));
+    p.unref();
+  } catch (e) {
+    console.log('  成交推飞书失败：' + e.message);
+  }
+}
 function nextTradeDay(ymd) {
   const d = new Date(ymd.slice(0, 4) + '-' + ymd.slice(4, 6) + '-' + ymd.slice(6, 8) + 'T00:00:00');
   do { d.setDate(d.getDate() + 1); } while (d.getDay() === 0 || d.getDay() === 6);
@@ -1475,6 +1507,8 @@ async function main() {
         r.sized = true; r.ledgerDone = true;
         console.log('  买入 ' + r.name + '（' + r.code + '）' + r.recSec + ' @' + r.buyPrice +
           ' ×' + qty + '股 费用' + res.fee + ' 余现金' + led.accounts[k].cash);
+        // v2.3.106：成交即推飞书（异步，失败不影响记账）
+        try { notifyFill(r, k); } catch (e) { }
       });
     });
   }
