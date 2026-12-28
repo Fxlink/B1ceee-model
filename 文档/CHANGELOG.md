@@ -2377,3 +2377,15 @@
 - 新增 `文档/小冰战法学习_前向观察计划.md`：把中温带与 3板+ 的观察期判定线先写死，达到门槛只进入讨论，不直接 `enforce`。
 
 - 新增 `server/eval_gap_raw.js` 与 `文档/小冰战法学习_竞价高开区间复核.md`：直接遍历 480 天与 2023–2024 涨停池+K 线，按 D1 开盘 gap 分箱。合并原始样本 `3–5%` 633 笔 43.6% / -0.53%，`4–7%` 799 笔 45.4% / -0.41%；3 板+ 子样本 `3–5%` 237 笔 51.1% / +0.39%，`4–7%` 334 笔 48.8% / -0.06%。结论：保留线上 3–5%，旧报告的 4–7% 文字应改；本次只锁研究口径，不改代码。
+
+## v2.3.108（2026-12-28）9:25 推送全线失效根因修复 + 盘前卡自算 S 级
+
+**事故**：12-25 起 `XB_FeishuPremarket` / `XB_FeishuRecap` 每次跑都返回 `-2147024894`(0x80070002)，飞书群里一条盘前/复盘卡都没发出去，日志只有一行「系统找不到指定的文件。」。
+
+**根因**：建任务时把带空格的路径原样塞进 `/tr`，Task Scheduler 解析成 `<Command>D:\Program</Command>` + `<Arguments>Files\B1Ceee\...\feishu_premarket.bat</Arguments>`，命令 `D:\Program` 根本不存在。
+
+**修复**：
+- 启动脚本移到无空格路径 `C:\xb\feishu_premarket.bat`、`C:\xb\feishu_recap.bat`，任务用 `schtasks /create /tr "C:\xb\xxx.bat" /ru SYSTEM /rl HIGHEST` 重建；实测 `上次结果 = 0`。
+- 新增 `server/push_lock_once.js`：推送前用 `/api/auction`+`/api/cycle` 自己跑一遍引擎，把 S 级/A 级按 `morning_lock()` 白名单字段 POST 进 `/api/morning/lock`。此前 morning 锁单只由浏览器前端写，服务器没人开页面 → 盘前卡的「今日竞价」段永远是空的。
+- 盘前 bat 增加 node 调 `push_lock_once.js` 一步；两份 bat 也改成 `%~dp0..` 定位根目录，不再写死盘符路径。
+- 幂等：同一交易日重复跑只覆盖同样内容；S=0 时写 `canBuy:false` + 观察名单，卡片显示「S 级：无（今日不挂单）」+ 观察 4 只。
