@@ -184,7 +184,7 @@ async function main() {
     else if (hadHit && lo != null && px < lo * 0.99) ev = 'back';   // 到位后又跌回买区下沿 1% 以下
     // v2.3.117：没到位过、直接高开或拉升越过买区上沿 1% 以上 → 推一次「已拉过」，
     // 免得用户以为「群里没消息 = 没机会」，实际是这票已经走掉了（2026-12-28 600868/603906 就静默错过）。
-    else if (!hadHit && hi != null && px > hi * 1.01) ev = 'miss';
+    else if (!hadHit && hi != null && px > hi * 1.03) ev = 'miss';
     if (!ev) continue;
     const key = o.code + '|' + ev;
     if (pushed.indexOf(key) >= 0) continue;
@@ -242,7 +242,7 @@ async function main() {
         '\n实时 **' + money(e.px) + '**（' + pctText(e) + '）' +
         ' ｜ 买区 ' + zone +
         (over != null ? ' ｜ 高出 ' + over.toFixed(1) + '%' : '') +
-        ' → 追进去是接盘，放弃';
+        ' → 已拉开 3% 以上不追，回落到买区仍会提示';
     }).join('\n\n'));
   }
 

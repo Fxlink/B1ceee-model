@@ -287,7 +287,7 @@ def _tomorrow_actions(autotrack, morning=None):
         if k == 'lxs':
             act = '明早 9:30 开盘无条件卖出'
         elif k == 'zhuangzhu':
-            act = '明日收盘前卖出（D2）；今日收盘若破买入日低点则改明早开盘走'
+            act = '明日收盘前卖（D2）；今日收盘破买入日低点则改明早开盘走'
         elif k == 'xiaobing':
             act = '明日收盘前卖出（D2 收盘卖）'
         else:
