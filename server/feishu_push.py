@@ -575,6 +575,15 @@ def build_recap(ctx, date=None):
                 qs = {}
         label = {'hit': '进买区', 'break': '破止损', 'back': '回落出区'}
         lines.append('**■ 今日盘中提醒**')
+        if len(evs) >= 2:
+            cnt = {}
+            for e in evs:
+                cnt[e[2]] = cnt.get(e[2], 0) + 1
+            bits = []
+            for k, lb in (('hit', '到位'), ('break', '破位'), ('back', '回落')):
+                if cnt.get(k):
+                    bits.append('%s %d' % (lb, cnt[k]))
+            lines.append('共 %d 条：%s' % (len(evs), ' / '.join(bits)))
         for t_, code, ev, px0 in evs:
             qq = qs.get(code) or {}
             seg = '%s %s %s　%s' % (t_ or '—', code, names.get(code) or '', label.get(ev, ev))

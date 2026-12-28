@@ -52,18 +52,39 @@ function pad(n) { return (n < 10 ? '0' : '') + n; }
  * 同一天同一门同一票只推一次（data/live/feishu-filled-<date>.txt 记标记）。
  * 异步 spawn，不阻塞每分钟的主循环；失败只打日志，绝不能影响记账。
  */
-function notifyFill(rec, strategy, side, srcDate) {
-  let py = process.env.XB_PY || '';
-  if (!py) {
-    const cands = [];
-    const la = process.env.LOCALAPPDATA || '';
-    if (la) {
-      ['Python313', 'Python312', 'Python311', 'Python310'].forEach(v => {
-        cands.push(path.join(la, 'Programs', 'Python', v, 'python.exe'));
-      });
-    }
-    py = cands.filter(p => { try { return fs.existsSync(p); } catch (e) { return false; } })[0] || 'python';
+function _appendPushLog(msg) {
+  const d = new Date();
+  const p = n => (n < 10 ? '0' : '') + n;
+  const stamp = '[' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) +
+    ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()) + '] ';
+  try {
+    fs.appendFileSync(path.join(ROOT, 'data', 'live', 'feishu-push.log'), stamp + msg + '\r\n', 'utf8');
+  } catch (e) {}
+  console.log('  ' + msg);
+}
+
+/**
+ * 找 python：bridge 常以 SYSTEM 身份起，此时 LOCALAPPDATA 指向 systemprofile，
+ * 那里没有 Python，v2.3.106 的 spawn 于是 ENOENT 静默失败（2026-12-28 三笔成交一条都没推出去）。
+ */
+function _findPy() {
+  const cands = [];
+  if (process.env.XB_PY) cands.push(process.env.XB_PY);
+  const roots = [process.env.LOCALAPPDATA || '', 'C:\\Users\\Administrator\\AppData\\Local'];
+  roots.filter(Boolean).forEach(r => {
+    ['Python313', 'Python312', 'Python311', 'Python310'].forEach(v => {
+      cands.push(path.join(r, 'Programs', 'Python', v, 'python.exe'));
+    });
+  });
+  for (const p of cands) {
+    try { if (fs.existsSync(p)) return p; } catch (e) {}
   }
+  return 'python';
+}
+
+function notifyFill(rec, strategy, side, srcDate) {
+  const { execFileSync } = require('child_process');
+  const py = _findPy();
   const argv = [path.join(__dirname, 'feishu_push.py'), '--mode', 'fill',
     '--code', String(rec.code), '--strategy', String(strategy || rec.account || '')];
   if (side === 'sell') {
@@ -71,12 +92,19 @@ function notifyFill(rec, strategy, side, srcDate) {
     argv.push('--side', 'sell');
     if (srcDate) argv.push('--date', String(srcDate));
   }
+  const tag = (side === 'sell' ? 'sell ' : 'buy ') + String(rec.code) + '/' + String(strategy || rec.account || '');
+  // v2.3.115：改同步执行并把结果写进 feishu-push.log。原来异步 spawn + stdio:'ignore'，
+  // 一旦 python 起不来就静默失败，日志里连一行都没有，等于功能假通。
   try {
-    const p = spawn(py, argv, { cwd: ROOT, windowsHide: true, stdio: 'ignore' });
-    p.on('error', e => console.log('  成交推飞书失败：' + e.message));
-    p.unref();
+    // 不传 encoding：拿 Buffer 自己按 utf8 解，Windows 默认按 GBK 解会把中文日志变乱码
+    const out = execFileSync(py, argv, {
+      cwd: ROOT, timeout: 15000, windowsHide: true,
+      env: Object.assign({}, process.env, { PYTHONIOENCODING: 'utf-8' })
+    });
+    _appendPushLog('fill ok: ' + tag + ' | ' + String(out.toString('utf8')).trim().slice(0, 120));
   } catch (e) {
-    console.log('  成交推飞书失败：' + e.message);
+    const det = (((e.stdout || '').toString('utf8')) + ((e.stderr || '').toString('utf8')) + (e.message || '')).replace(/[\r\n]+/g, ' ').slice(0, 300);
+    _appendPushLog('fill FAIL: ' + tag + ' | py=' + py + ' | ' + det);
   }
 }
 function nextTradeDay(ymd) {
@@ -1803,4 +1831,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { settleLedger, settleOnly, backfillOnly, ensureClosePrices, overduePairs, applyOpenAlerts, pushBuyable, pushLateObservation, planFor, pullbackOk, inPlanRange, buildXiaobingUnion, XB_UNION, TEACH_LABEL, normalizeAlerts, normalizeAlert, backfillLateSamples, klineNextRows, rebuildModeStats, MODE_SELECT };
+module.exports = { settleLedger, settleOnly, backfillOnly, ensureClosePrices, overduePairs, applyOpenAlerts, pushBuyable, pushLateObservation, planFor, pullbackOk, inPlanRange, buildXiaobingUnion, XB_UNION, TEACH_LABEL, normalizeAlerts, normalizeAlert, backfillLateSamples, klineNextRows, rebuildModeStats, MODE_SELECT, notifyFill, _findPy };

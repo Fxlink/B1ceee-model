@@ -2,6 +2,19 @@
 
 版本号规则：`主版本.次版本.修订号`。改功能升次版本，修 bug 升修订号，改数据结构升主版本。
 
+## v2.3.115（2026-12-28）成交即时推送静默失效根因修复
+
+**事故**：2026-12-28 09:32-09:33 三账户买入 002212 天融信（龙行刺 900 股 / 庄主 3200 股 / 小冰 1900 股，均 @9.32），飞书一条成交卡都没发出去：`data/live/feishu-filled-20261228.txt` 根本不存在，`feishu-push.log` 里连一行失败记录都没有——功能是假通的。
+
+**根因**：`notifyFill()` 用 `spawn(py, argv, {stdio:'ignore'})` 异步起 python，而 `py` 只在 `process.env.LOCALAPPDATA\Programs\Python\Python3xx` 里找。bridge 拉起的子进程环境中 LOCALAPPDATA 可能指向 systemprofile、PATH 里也没有 python，于是 spawn 直接 ENOENT；又因为 `stdio:'ignore'` 且失败只 `console.log`，整条链无声无息。
+
+**修复**：
+- `_findPy()` 在 LOCALAPPDATA 之外补候选 `C:\Users\Administrator\AppData\Local\Programs\Python\Python3xx`，逐个 `existsSync` 命中为止。
+- 改成 `execFileSync`（timeout 15s）同步执行，成功/失败都写进 `data/live/feishu-push.log`：`fill ok: buy 002212/lxs | ...` / `fill FAIL: ... | py=...`，这类问题以后一眼可查。
+- 子进程输出按 Buffer 自己 `toString('utf8')`，顺带修掉中文日志变「锟斤拷」的乱码（Windows 默认按 GBK 解码）。
+- 已补推今天漏掉的三条成交（三个账户各一条，@9.32），去重标记同步写入 `feishu-filled-20261228.txt`。
+- 实测：服务器上 `_findPy()` 返回 `C:\Users\Administrator\AppData\Local\Programs\Python\Python312\python.exe`；日志 `[2026-12-28 11:18:39] fill ok: buy 002212/lxs | [skip] lxs 002212 已推过买入提醒`，中文正常。
+
 ## v2.3.114（2026-12-28）盘中记录解析歧义修复 + 时间排序
 
 - 修掉一个会真实出错的解析歧义：手工补录的三段行 `code|event|price`（如 `002439|hit|18.15`）被当成 `HH:MM|code|event` 解析，代码取成 `hit`、事件取成价格，于是 `/api/quotes` 拿 `hit` 去查行情，结果层整段失效。现在按首段是否形如 `HH:MM` 区分两种三段格式，`feishu_push.py` 与 `push_intraday_once.js` 两侧同步改。
