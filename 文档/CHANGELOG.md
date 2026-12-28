@@ -2,6 +2,50 @@
 
 版本号规则：`主版本.次版本.修订号`。改功能升次版本，修 bug 升修订号，改数据结构升主版本。
 
+## v2.3.112（2026-12-28）复盘卡补「今日盘中提醒」+ 到位后回落提醒
+
+- 复盘卡新增「■ 今日盘中提醒」段：`server/feishu_push.py` 新增 `_intraday_events()`，直读 `data/live/intraday-<YYYYMMDD>.txt`，把当天 `hit`（进买区）/`back`（到位后回落）/`break`（破止损）按时间列出来，票名从当天锁单里取。此前盘中提醒是孤立的几条飞书消息，15:45 复盘时完全看不到「今天到底盯出了什么」。
+- `server/push_intraday_once.js` 的记录格式升级为 `HH:MM|code|event`（旧 `code|event` 仍兼容解析），复盘卡因此能显示触发时间。
+- 新增 `back` 事件：某票已 `hit` 过、之后又跌回买区下沿 1% 以下，推一条红色「到位后回落 → 撤单，不追」，避免「到位了就能拿」的误读。仍是一只票一种事件一天只推一次。
+- 实测：12-25 复盘 `--dry` 输出顺序正确 —— 市场 → 四人选票与结果 → **■ 今日盘中提醒 14:20 603122 合富中国　破止损** → 数据说明。
+
+## v2.3.108（2026-12-28）9:25 推送全线失效根因修复 + 盘前卡自算 S 级
+
+**事故**：12-25 起 `XB_FeishuPremarket` / `XB_FeishuRecap` 每次跑都返回 `-2147024894`(0x80070002)，飞书群里一条盘前/复盘卡都没发出去，日志只有一行「系统找不到指定的文件。」。
+
+**根因**：建任务时把带空格的路径原样塞进 `/tr`，Task Scheduler 解析成 `<Command>D:\Program</Command>` + `<Arguments>Files\B1Ceee\...\feishu_premarket.bat</Arguments>`，命令 `D:\Program` 根本不存在。
+
+**修复**：
+- 启动脚本移到无空格路径 `C:\xb\feishu_premarket.bat`、`C:\xb\feishu_recap.bat`，任务用 `schtasks /create /tr "C:\xb\xxx.bat" /ru SYSTEM /rl HIGHEST` 重建；实测 `上次结果 = 0`。
+- 新增 `server/push_lock_once.js`：推送前用 `/api/auction`+`/api/cycle` 自己跑一遍引擎，把 S 级/A 级按 `morning_lock()` 白名单字段 POST 进 `/api/morning/lock`。此前 morning 锁单只由浏览器前端写，服务器没人开页面 → 盘前卡的「今日竞价」段永远是空的。
+- 盘前 bat 增加 node 调 `push_lock_once.js` 一步；两份 bat 也改成 `%~dp0..` 定位根目录，不再写死盘符路径。
+- 幂等：同一交易日重复跑只覆盖同样内容；S=0 时写 `canBuy:false` + 观察名单，卡片显示「S 级：无（今日不挂单）」+ 观察 4 只。
+
+## v2.3.109（2026-12-28）盘中 S 级扫描即时推
+
+- 新增 `server/push_intraday_once.js`：每 2 分钟取 `/api/auction`+`/api/cycle` 重跑同一套竞价引擎，只要出现 S 级（≥82 分且昨日 ≥2 板，且周期闸门放行）且当天没推过，就推一条橙色「⚡ 小冰盘中提示」到飞书群，带现价/高开、买区、止损、仓位。
+- 守卫全在脚本内：周末不跑；只在 9:30-11:30、13:00-14:57 跑；快照日期不是今天、`tradeDay=false`、没有 S 级都静默退出，不写日志不推送。
+- 去重文件 `data/live/intraday-<YYYYMMDD>.txt`，一只票一天只推一次。
+- 启动脚本 `C:\xb\feishu_intraday.bat`，任务 `XB_FeishuIntraday`（每 2 分钟，`/ru SYSTEM /rl HIGHEST`），实测 `上次结果 = 0`。
+- 至此三条推送通道齐了：9:25 盘前选票、盘中 S 级即时、盘中买入/卖出成交即时；15:45 收盘复盘。
+
+## v2.3.110（2026-12-28）盘中提醒改实时价驱动 + 盘前等冻结
+
+**两个真 bug**：
+1. v2.3.109 的盘中扫描每 2 分钟重跑竞价引擎，但 `/api/auction` 的价格是 9:25 冻结快照（实测 `quoteTime` 恒为 `20261228092554`），输入不变 → 输出不变 → 结果永远等于 9:25，等于功能是死的。
+2. `feishu_premarket.bat` 里 `ping -n 26` 让任务在 9:25:26 就开跑，而当天竞价 `frozenAt = 9:25:56`，盘前卡是在**冻结之前**读的快照，S 级可能读空。
+
+**修复**：
+- `server/push_intraday_once.js` 改为实时价驱动：读当天锁单（S 级 `chosen` + A 级 `standby`）→ 取 `/api/quotes` 实时价 → 判两类事件 `hit`（进买区）/ `break`（破止损）→ 命中才推，一只票一种事件一天只推一次。锁单为空时回退到引擎自算，保证不哑。日志时间改用本地 CST（原来 `toISOString` 是 UTC，差 8 小时）。
+- `server/push_lock_once.js` 增加 `waitFrozen()`：9:25 起每 5 秒轮询 `/api/auction`，等到 `frozen=true` 再算；非交易日、快照日期非今日立即退出不空等，最长等 150 秒。
+- 实测：002439 启明星辰 实时 18.15 落进买区 18.13~18.31，推送成功（A 级标注「观察池到位，不挂单」）；同票重复轮次被去重拦住。
+
+## v2.3.111（2026-12-28）采集器「周末休市」标签带进工作日
+
+- `server/live_record.js` 的 `tick()`：周末分支把 `state.note` 设成「周末休市」后直接 return，工作日分支从不重置，导致周一整个交易日 `/api/health` 的 `collector.note` 都显示「周末休市」（实际采集正常、心跳 16 秒、账本每分钟在更新）。
+- 修复：工作日开头把残留的「周末休市」清空；`jobSignal` 自己写的「今日无竞价数据」「今日休市」等真实异常提示不受影响。
+- 部署后需重启采集器（已终止 PID 1088876，看门狗 10:20:14 拉起 1087312，spawns=2）。验证：`note=''`、`running=true`、`ageSec` 秒级。
+
 ## v2.3.107 (2026-12-25)
 
 买入要秒知道，卖出更要知道——止损止盈都发生在盘中，等到 15:45 复盘才看见就晚了。
@@ -2378,39 +2422,3 @@
 
 - 新增 `server/eval_gap_raw.js` 与 `文档/小冰战法学习_竞价高开区间复核.md`：直接遍历 480 天与 2023–2024 涨停池+K 线，按 D1 开盘 gap 分箱。合并原始样本 `3–5%` 633 笔 43.6% / -0.53%，`4–7%` 799 笔 45.4% / -0.41%；3 板+ 子样本 `3–5%` 237 笔 51.1% / +0.39%，`4–7%` 334 笔 48.8% / -0.06%。结论：保留线上 3–5%，旧报告的 4–7% 文字应改；本次只锁研究口径，不改代码。
 
-## v2.3.108（2026-12-28）9:25 推送全线失效根因修复 + 盘前卡自算 S 级
-
-**事故**：12-25 起 `XB_FeishuPremarket` / `XB_FeishuRecap` 每次跑都返回 `-2147024894`(0x80070002)，飞书群里一条盘前/复盘卡都没发出去，日志只有一行「系统找不到指定的文件。」。
-
-**根因**：建任务时把带空格的路径原样塞进 `/tr`，Task Scheduler 解析成 `<Command>D:\Program</Command>` + `<Arguments>Files\B1Ceee\...\feishu_premarket.bat</Arguments>`，命令 `D:\Program` 根本不存在。
-
-**修复**：
-- 启动脚本移到无空格路径 `C:\xb\feishu_premarket.bat`、`C:\xb\feishu_recap.bat`，任务用 `schtasks /create /tr "C:\xb\xxx.bat" /ru SYSTEM /rl HIGHEST` 重建；实测 `上次结果 = 0`。
-- 新增 `server/push_lock_once.js`：推送前用 `/api/auction`+`/api/cycle` 自己跑一遍引擎，把 S 级/A 级按 `morning_lock()` 白名单字段 POST 进 `/api/morning/lock`。此前 morning 锁单只由浏览器前端写，服务器没人开页面 → 盘前卡的「今日竞价」段永远是空的。
-- 盘前 bat 增加 node 调 `push_lock_once.js` 一步；两份 bat 也改成 `%~dp0..` 定位根目录，不再写死盘符路径。
-- 幂等：同一交易日重复跑只覆盖同样内容；S=0 时写 `canBuy:false` + 观察名单，卡片显示「S 级：无（今日不挂单）」+ 观察 4 只。
-
-## v2.3.109（2026-12-28）盘中 S 级扫描即时推
-
-- 新增 `server/push_intraday_once.js`：每 2 分钟取 `/api/auction`+`/api/cycle` 重跑同一套竞价引擎，只要出现 S 级（≥82 分且昨日 ≥2 板，且周期闸门放行）且当天没推过，就推一条橙色「⚡ 小冰盘中提示」到飞书群，带现价/高开、买区、止损、仓位。
-- 守卫全在脚本内：周末不跑；只在 9:30-11:30、13:00-14:57 跑；快照日期不是今天、`tradeDay=false`、没有 S 级都静默退出，不写日志不推送。
-- 去重文件 `data/live/intraday-<YYYYMMDD>.txt`，一只票一天只推一次。
-- 启动脚本 `C:\xb\feishu_intraday.bat`，任务 `XB_FeishuIntraday`（每 2 分钟，`/ru SYSTEM /rl HIGHEST`），实测 `上次结果 = 0`。
-- 至此三条推送通道齐了：9:25 盘前选票、盘中 S 级即时、盘中买入/卖出成交即时；15:45 收盘复盘。
-
-## v2.3.110（2026-12-28）盘中提醒改实时价驱动 + 盘前等冻结
-
-**两个真 bug**：
-1. v2.3.109 的盘中扫描每 2 分钟重跑竞价引擎，但 `/api/auction` 的价格是 9:25 冻结快照（实测 `quoteTime` 恒为 `20261228092554`），输入不变 → 输出不变 → 结果永远等于 9:25，等于功能是死的。
-2. `feishu_premarket.bat` 里 `ping -n 26` 让任务在 9:25:26 就开跑，而当天竞价 `frozenAt = 9:25:56`，盘前卡是在**冻结之前**读的快照，S 级可能读空。
-
-**修复**：
-- `server/push_intraday_once.js` 改为实时价驱动：读当天锁单（S 级 `chosen` + A 级 `standby`）→ 取 `/api/quotes` 实时价 → 判两类事件 `hit`（进买区）/ `break`（破止损）→ 命中才推，一只票一种事件一天只推一次。锁单为空时回退到引擎自算，保证不哑。日志时间改用本地 CST（原来 `toISOString` 是 UTC，差 8 小时）。
-- `server/push_lock_once.js` 增加 `waitFrozen()`：9:25 起每 5 秒轮询 `/api/auction`，等到 `frozen=true` 再算；非交易日、快照日期非今日立即退出不空等，最长等 150 秒。
-- 实测：002439 启明星辰 实时 18.15 落进买区 18.13~18.31，推送成功（A 级标注「观察池到位，不挂单」）；同票重复轮次被去重拦住。
-
-## v2.3.111（2026-12-28）采集器「周末休市」标签带进工作日
-
-- `server/live_record.js` 的 `tick()`：周末分支把 `state.note` 设成「周末休市」后直接 return，工作日分支从不重置，导致周一整个交易日 `/api/health` 的 `collector.note` 都显示「周末休市」（实际采集正常、心跳 16 秒、账本每分钟在更新）。
-- 修复：工作日开头把残留的「周末休市」清空；`jobSignal` 自己写的「今日无竞价数据」「今日休市」等真实异常提示不受影响。
-- 部署后需重启采集器（已终止 PID 1088876，看门狗 10:20:14 拉起 1087312，spawns=2）。验证：`note=''`、`running=true`、`ageSec` 秒级。

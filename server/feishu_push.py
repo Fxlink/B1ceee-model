@@ -488,6 +488,34 @@ def build_premarket(ctx):
     return lines
 
 
+def _intraday_events(today):
+    """当天盘中提醒记录：data/live/intraday-<YYYYMMDD>.txt
+
+    行格式 HH:MM|code|event（v2.3.112 起带时间）；旧格式 code|event 也兼容。
+    返回 [(时间, 代码, 事件), ...]，事件为 hit/break/back。
+    """
+    p = os.path.join(ROOT, 'data', 'live', 'intraday-%s.txt' % str(today).replace('-', ''))
+    out = []
+    try:
+        with open(p, encoding='utf-8') as f:
+            for ln in f:
+                ln = ln.strip()
+                if not ln:
+                    continue
+                ps = [x.strip() for x in ln.split('|')]
+                if len(ps) >= 3:
+                    t_, code, ev = ps[0], ps[1], ps[2]
+                elif len(ps) == 2:
+                    t_, code, ev = '', ps[0], ps[1]
+                else:
+                    continue
+                if code:
+                    out.append((t_, code, ev))
+    except Exception:
+        return []
+    return out
+
+
 def build_recap(ctx, date=None):
     today = date or ctx.get('today') or time.strftime('%Y%m%d')
     rec = ctx.get('recap') or {}
@@ -520,6 +548,20 @@ def build_recap(ctx, date=None):
     lines.append('**■ 四人选票与结果**')
     lines.extend(four_pnl_lines(ctx.get('autotrack')))
     lines.append('')
+    evs = _intraday_events(today)
+    if evs:
+        mg = ctx.get('morning') or {}
+        lk = mg.get('lock') or {}
+        names = {}
+        for o in (lk.get('chosen') or []) + (lk.get('standby') or []):
+            if o.get('code'):
+                names[str(o['code'])] = o.get('name') or ''
+        label = {'hit': '进买区', 'break': '破止损', 'back': '回落出区'}
+        lines.append('**■ 今日盘中提醒**')
+        for t_, code, ev in evs:
+            lines.append('%s %s %s' % (t_ or '—', code, (names.get(code) or '') +
+                                       ('　' + label.get(ev, ev))))
+        lines.append('')
     lines.append('数据：东财/同花顺多源兜底 · 规则化计算，不构成投资建议')
     return lines
 

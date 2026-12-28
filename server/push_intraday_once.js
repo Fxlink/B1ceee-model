@@ -84,6 +84,21 @@ function inWindow(d) {
   return (m >= 570 && m <= 690) || (m >= 780 && m <= 897);
 }
 
+/** 读去重文件，兼容旧格式 code|event 与新格式 HH:MM|code|event */
+function readPushed(f) {
+  const keys = [];
+  try {
+    for (const ln of fs.readFileSync(f, 'utf8').split(/\r?\n/)) {
+      const s = ln.trim();
+      if (!s) continue;
+      const ps = s.split('|').map(x => x.trim());
+      if (ps.length >= 3) keys.push(ps[ps.length - 2] + '|' + ps[ps.length - 1]);
+      else if (ps.length === 2) keys.push(ps[0] + '|' + ps[1]);
+    }
+  } catch (e) {}
+  return keys;
+}
+
 /** 锁单为空时兜底：自己跑一遍竞价引擎，拿 S 级 + A 级 */
 async function fallbackFromEngine(data) {
   const ENG = loadEngines();
@@ -147,8 +162,8 @@ async function main() {
 
   // 3) 逐票判事件
   const f = path.join(LIVE, 'intraday-' + today.replace(/-/g, '') + '.txt');
-  let pushed = [];
-  try { pushed = fs.readFileSync(f, 'utf8').split(/\r?\n/).map(s => s.trim()).filter(Boolean); } catch (e) {}
+  const pushed = readPushed(f);
+  const hhmm = pad(now.getHours()) + ':' + pad(now.getMinutes());
   const events = [];
   for (const o of watch) {
     const qq = quotes[o.code];
@@ -156,10 +171,12 @@ async function main() {
     const px = Number(qq.price);
     if (!isFinite(px) || px <= 0) continue;
     const lo = num(o.orderLow), hi = num(o.orderHigh), st = num(o.stop);
+    const hadHit = pushed.indexOf(o.code + '|hit') >= 0;
     let ev = null;
     if (st != null && px <= st) ev = 'break';
     else if (lo != null && hi != null && px >= lo && px <= hi) ev = 'hit';
     else if (lo != null && hi == null && px <= lo) ev = 'hit';
+    else if (hadHit && lo != null && px < lo * 0.99) ev = 'back';   // 到位后又跌回买区下沿 1% 以下
     if (!ev) continue;
     const key = o.code + '|' + ev;
     if (pushed.indexOf(key) >= 0) continue;
@@ -172,9 +189,10 @@ async function main() {
   try { hook = fs.readFileSync(path.join(LIVE, 'feishu-webhook.txt'), 'utf8').split(/\r?\n/)[0].trim(); } catch (e) {}
   if (!hook) { log('intraday err: 没有 webhook'); return; }
 
-  const hhmm = pad(now.getHours()) + ':' + pad(now.getMinutes());
   const hits = events.filter(e => e.ev === 'hit');
+  const backs = events.filter(e => e.ev === 'back');
   const breaks = events.filter(e => e.ev === 'break');
+  const pctText = e => (e.q.changePct != null ? Number(e.q.changePct).toFixed(2) : '-') + '%';
   const parts = [];
   if (hits.length) {
     parts.push(hits.map(e => {
@@ -183,22 +201,30 @@ async function main() {
       const zone = (o.orderLow != null && o.orderHigh != null && Number(o.orderLow) !== Number(o.orderHigh))
         ? money(o.orderLow) + '~' + money(o.orderHigh) : money(o.orderLow != null ? o.orderLow : o.orderHigh);
       return '**' + o.code + ' ' + (o.name || '') + '** ' + tag +
-        '\n实时 **' + money(e.px) + '**（' + (e.q.changePct != null ? Number(e.q.changePct).toFixed(2) : '-') + '%）' +
+        '\n实时 **' + money(e.px) + '**（' + pctText(e) + '）' +
         ' ｜ 买区 ' + zone + ' ｜ 止损 ' + money(o.stop) +
         (o.score != null ? ' ｜ ' + o.score + '分' : '');
+    }).join('\n\n'));
+  }
+  if (backs.length) {
+    parts.push(backs.map(e => {
+      const o = e.o;
+      return '**' + o.code + ' ' + (o.name || '') + '** 到位后回落' +
+        '\n实时 **' + money(e.px) + '**（' + pctText(e) + '）已跌破买区下沿 ' +
+        money(o.orderLow) + ' → 撤单，不追';
     }).join('\n\n'));
   }
   if (breaks.length) {
     parts.push(breaks.map(e => {
       const o = e.o;
       return '**' + o.code + ' ' + (o.name || '') + '** 跌破止损' +
-        '\n实时 **' + money(e.px) + '**（' + (e.q.changePct != null ? Number(e.q.changePct).toFixed(2) : '-') + '%）' +
+        '\n实时 **' + money(e.px) + '**（' + pctText(e) + '）' +
         ' ｜ 止损 ' + money(o.stop) + ' → 放弃，不接';
     }).join('\n\n'));
   }
 
-  const title = hits.length && breaks.length ? '⚡ 小冰盘中提示 · 到位 / 破位'
-    : (hits.length ? '⚡ 小冰盘中提示 · 买区到位' : '⚠ 小冰盘中提示 · 跌破止损');
+  const title = (hits.length ? '⚡ 小冰盘中提示 · 买区到位'
+    : (breaks.length ? '⚠ 小冰盘中提示 · 跌破止损' : '⚠ 小冰盘中提示 · 到位后回落'));
   const payload = {
     msg_type: 'interactive',
     card: {
@@ -214,7 +240,7 @@ async function main() {
 
   const r = await postHook(hook, payload);
   if (r && r.code === 0) {
-    fs.appendFileSync(f, events.map(e => e.key).join('\r\n') + '\r\n');
+    fs.appendFileSync(f, events.map(e => hhmm + '|' + e.key).join('\r\n') + '\r\n');
     log('intraday ok: ' + events.map(e => e.o.code + ' ' + e.ev + '@' + e.px).join('、'));
   } else {
     log('intraday err: ' + JSON.stringify(r).slice(0, 200));
