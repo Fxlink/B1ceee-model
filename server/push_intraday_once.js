@@ -1,11 +1,14 @@
 /**
- * push_intraday_once.js —— 盘中扫描：出现 S 级票立刻推飞书（v2.3.109）
+ * push_intraday_once.js —— 盘中实时监控：锁单里的票到位/破位立刻推飞书（v2.3.110）
  *
- * 由计划任务每 2 分钟触发；自身做时间窗与交易日守卫，窗口外直接退出（几乎零开销）。
- * 判定完全复用 9:25 同一套引擎（AUCTION.build），所以周期闸门、S 级硬门槛与盘前一致：
- * 退潮期、赚钱效应枯竭时引擎自己就不出 S，不会误推。
+ * 为什么改：v2.3.109 每 2 分钟重跑竞价引擎，但 /api/auction 的价格是 9:25 冻结快照
+ * （quoteTime 恒为 0925xx），输入不变 → 输出不变 → 永远和 9:25 同结果，功能实际是死的。
+ * 现在改成拿 /api/quotes 的实时价，盯当天锁单（S 级 chosen + A 级 standby）：
+ *   - hit   实时价进入买区 [orderLow, orderHigh] → 可挂
+ *   - break 实时价跌破止损 → 放弃/走人
+ * 一只票一种事件一天只推一次（data/live/intraday-<YYYYMMDD>.txt 去重）。
  *
- * 去重：data/live/intraday-<YYYYMMDD>.txt 记录当天已推过的代码，同一只票只推一次。
+ * 守卫：周末不跑；只在 9:30-11:30 / 13:00-14:57 跑；非交易日、无锁单、无事件都静默退出。
  */
 'use strict';
 const fs = require('fs');
@@ -19,7 +22,11 @@ const BASE = process.env.XB_API || 'http://127.0.0.1:8765';
 const LIVE = path.join(ROOT, 'data', 'live');
 
 function log() {
-  const line = '[' + new Date().toISOString().replace('T', ' ').slice(0, 19) + '] ' +
+  // 用本地时间（服务器为 CST）；toISOString 是 UTC，会让日志差 8 小时
+  const d = new Date();
+  const p = n => (n < 10 ? '0' : '') + n;
+  const line = '[' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) +
+    ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()) + '] ' +
     Array.prototype.slice.call(arguments).join(' ');
   console.log(line);
   try { fs.appendFileSync(path.join(LIVE, 'feishu-push.log'), line + '\r\n'); } catch (e) {}
@@ -68,8 +75,8 @@ function loadEngines() {
 
 const pad = n => (n < 10 ? '0' : '') + n;
 const money = v => (v == null ? '-' : String(Math.round(Number(v) * 100) / 100));
+const num = v => (v == null ? null : Number(v));
 
-/** 只在 A 股连续竞价时段跑：9:30-11:30 / 13:00-14:57，且必须是交易日 */
 function inWindow(d) {
   const day = d.getDay();
   if (day === 0 || day === 6) return false;
@@ -77,18 +84,8 @@ function inWindow(d) {
   return (m >= 570 && m <= 690) || (m >= 780 && m <= 897);
 }
 
-async function main() {
-  const now = new Date();
-  if (!inWindow(now)) { return; }  // 静默退出，避免刷日志
-
-  const a = await getJSON('/api/auction');
-  const data = (a && a.data) || {};
-  if (!data.auctionDate) { log('intraday skip: 无 auctionDate'); return; }
-  const dateCn = String(data.auctionDate).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
-  const today = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
-  if (dateCn !== today) { log('intraday skip: 快照日期 ' + dateCn + ' 非今日'); return; }
-  if (data.tradeDay === false) { log('intraday skip: 非交易日'); return; }
-
+/** 锁单为空时兜底：自己跑一遍竞价引擎，拿 S 级 + A 级 */
+async function fallbackFromEngine(data) {
   const ENG = loadEngines();
   let cycleRes = null;
   try {
@@ -99,57 +96,126 @@ async function main() {
         { prevPhase: null, dataGap: cy.data.historyGap || cy.data.staleGap || null });
     }
   } catch (e) {}
+  const r = ENG.AUCTION.build(data, { holdings: [] }, cycleRes);
+  const map = (p) => {
+    const pl = p.plan || {};
+    return {
+      code: p.code, name: p.name, grade: p.grade, score: p.score,
+      orderLow: pl.buyLow, orderHigh: pl.buyHigh, stop: pl.stopPrice
+    };
+  };
+  return {
+    chosen: (r.picks || []).filter(p => p.grade === 'S').map(map),
+    standby: (r.watch || []).map(map)
+  };
+}
 
-  const result = ENG.AUCTION.build(data, { holdings: [] }, cycleRes);
-  const picks = (result.picks || []).filter(p => p.grade === 'S');
-  if (!picks.length) { return; }
+async function main() {
+  const now = new Date();
+  if (!inWindow(now)) { return; }
 
+  const a = await getJSON('/api/auction');
+  const data = (a && a.data) || {};
+  if (!data.auctionDate) { return; }
+  const dateCn = String(data.auctionDate).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
+  const today = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+  if (dateCn !== today) { return; }
+  if (data.tradeDay === false) { return; }
+
+  // 1) 当天锁单
+  let plan = null;
+  try {
+    const m = await getJSON('/api/morning?date=' + dateCn);
+    const lk = (m && m.data && m.data.lock) || null;
+    if (lk && ((lk.chosen && lk.chosen.length) || (lk.standby && lk.standby.length))) {
+      plan = { chosen: lk.chosen || [], standby: lk.standby || [] };
+    }
+  } catch (e) {}
+  if (!plan) {
+    plan = await fallbackFromEngine(data);   // 兜底：锁单没写成功时自己算
+  }
+  const watch = (plan.chosen || []).concat(plan.standby || [])
+    .filter(o => o && o.code && (num(o.orderLow) != null || num(o.stop) != null));
+  if (!watch.length) { return; }
+
+  // 2) 实时价
+  let quotes = {};
+  try {
+    const q = await getJSON('/api/quotes?codes=' + watch.map(o => o.code).join(','), 20000);
+    quotes = (q && q.data) || {};
+  } catch (e) { log('intraday err: 取实时价失败 ' + e.message); return; }
+
+  // 3) 逐票判事件
   const f = path.join(LIVE, 'intraday-' + today.replace(/-/g, '') + '.txt');
   let pushed = [];
   try { pushed = fs.readFileSync(f, 'utf8').split(/\r?\n/).map(s => s.trim()).filter(Boolean); } catch (e) {}
-  const fresh = picks.filter(p => pushed.indexOf(String(p.code)) < 0);
-  if (!fresh.length) { return; }
+  const events = [];
+  for (const o of watch) {
+    const qq = quotes[o.code];
+    if (!qq || qq.price == null) continue;
+    const px = Number(qq.price);
+    if (!isFinite(px) || px <= 0) continue;
+    const lo = num(o.orderLow), hi = num(o.orderHigh), st = num(o.stop);
+    let ev = null;
+    if (st != null && px <= st) ev = 'break';
+    else if (lo != null && hi != null && px >= lo && px <= hi) ev = 'hit';
+    else if (lo != null && hi == null && px <= lo) ev = 'hit';
+    if (!ev) continue;
+    const key = o.code + '|' + ev;
+    if (pushed.indexOf(key) >= 0) continue;
+    events.push({ o: o, q: qq, px: px, ev: ev, key: key, isS: o.grade === 'S' });
+    pushed.push(key);
+  }
+  if (!events.length) { return; }
 
   let hook = '';
   try { hook = fs.readFileSync(path.join(LIVE, 'feishu-webhook.txt'), 'utf8').split(/\r?\n/)[0].trim(); } catch (e) {}
   if (!hook) { log('intraday err: 没有 webhook'); return; }
 
   const hhmm = pad(now.getHours()) + ':' + pad(now.getMinutes());
-  const lines = fresh.map(p => {
-    const plan = p.plan || {};
-    const zone = (plan.buyLow != null && plan.buyHigh != null && plan.buyLow != plan.buyHigh)
-      ? (money(plan.buyLow) + '~' + money(plan.buyHigh))
-      : money(plan.buyLow != null ? plan.buyLow : plan.buyHigh);
-    const pos = String(plan.position || '').replace(/\s+/g, '');
-    const why = (p.reasons || []).slice(0, 2).join('；');
-    return '**' + p.code + ' ' + (p.name || '') + '** ' + (p.score != null ? p.score + '分' : '') +
-      '\n现价 ' + money(p.aucPrice) + '（高开 ' + (p.gap != null ? Number(p.gap).toFixed(2) : '-') + '%）' +
-      '\n买区 **' + zone + '** ｜ 止损 **' + money(plan.stopPrice) + '** ｜ 仓位 ' + (pos || '-') +
-      (why ? '\n' + why : '');
-  });
+  const hits = events.filter(e => e.ev === 'hit');
+  const breaks = events.filter(e => e.ev === 'break');
+  const parts = [];
+  if (hits.length) {
+    parts.push(hits.map(e => {
+      const o = e.o;
+      const tag = e.isS ? '**S 级可挂**' : '观察池到位（A 级，不挂单）';
+      const zone = (o.orderLow != null && o.orderHigh != null && Number(o.orderLow) !== Number(o.orderHigh))
+        ? money(o.orderLow) + '~' + money(o.orderHigh) : money(o.orderLow != null ? o.orderLow : o.orderHigh);
+      return '**' + o.code + ' ' + (o.name || '') + '** ' + tag +
+        '\n实时 **' + money(e.px) + '**（' + (e.q.changePct != null ? Number(e.q.changePct).toFixed(2) : '-') + '%）' +
+        ' ｜ 买区 ' + zone + ' ｜ 止损 ' + money(o.stop) +
+        (o.score != null ? ' ｜ ' + o.score + '分' : '');
+    }).join('\n\n'));
+  }
+  if (breaks.length) {
+    parts.push(breaks.map(e => {
+      const o = e.o;
+      return '**' + o.code + ' ' + (o.name || '') + '** 跌破止损' +
+        '\n实时 **' + money(e.px) + '**（' + (e.q.changePct != null ? Number(e.q.changePct).toFixed(2) : '-') + '%）' +
+        ' ｜ 止损 ' + money(o.stop) + ' → 放弃，不接';
+    }).join('\n\n'));
+  }
 
+  const title = hits.length && breaks.length ? '⚡ 小冰盘中提示 · 到位 / 破位'
+    : (hits.length ? '⚡ 小冰盘中提示 · 买区到位' : '⚠ 小冰盘中提示 · 跌破止损');
   const payload = {
     msg_type: 'interactive',
     card: {
       config: { wide_screen_mode: true },
-      header: {
-        template: 'orange',
-        title: { tag: 'plain_text', content: '⚡ 小冰盘中提示 · 出现 S 级 ' + hhmm }
-      },
+      header: { template: hits.length ? 'orange' : 'red', title: { tag: 'plain_text', content: title + ' ' + hhmm } },
       elements: [
-        { tag: 'div', text: { tag: 'lark_md', content: lines.join('\n\n') } },
+        { tag: 'div', text: { tag: 'lark_md', content: parts.join('\n\n———\n\n') } },
         { tag: 'hr' },
-        { tag: 'div', text: { tag: 'lark_md', content: '周期：' + ((result.verdict && result.verdict.phase) || '-') +
-          ' ｜ 仓位上限 ' + ((result.verdict && result.verdict.posText) || '-') +
-          '\n竞价筛选出 S 级，盘中做到价再挂；破止损走人。不构成投资建议。' } }
+        { tag: 'div', text: { tag: 'lark_md', content: '依据 9:25 锁单清单用实时价监控；A 级只做盯盘记录，不挂单。不构成投资建议。' } }
       ]
     }
   };
 
   const r = await postHook(hook, payload);
   if (r && r.code === 0) {
-    fs.appendFileSync(f, fresh.map(p => String(p.code)).join('\r\n') + '\r\n');
-    log('intraday ok: 推送 ' + fresh.map(p => p.code + ' ' + p.name).join('、'));
+    fs.appendFileSync(f, events.map(e => e.key).join('\r\n') + '\r\n');
+    log('intraday ok: ' + events.map(e => e.o.code + ' ' + e.ev + '@' + e.px).join('、'));
   } else {
     log('intraday err: ' + JSON.stringify(r).slice(0, 200));
   }

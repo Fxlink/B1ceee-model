@@ -104,9 +104,34 @@ function toLockItem(p, idx) {
   return out;
 }
 
+/**
+ * 9:25:00 起竞价快照要等到 9:25:5x 才 frozen。任务在 9:25:26 就醒了，
+ * 早读会拿到「竞价未完成」的残缺数据 → S 级算空。这里自己轮询等冻结，
+ * 最多等 150 秒；非交易日/快照日期不是今天则立刻退出，不空等。
+ */
+async function waitFrozen(maxMs) {
+  const t0 = Date.now();
+  let last = {};
+  while (Date.now() - t0 < (maxMs || 150000)) {
+    let d = {};
+    try { const a = await getJSON('/api/auction'); d = (a && a.data) || {}; } catch (e) { d = {}; }
+    last = d;
+    if (d.frozen && d.frozenAt) { console.log('竞价已冻结 ' + d.frozenAt + '，进入 S 级计算'); return d; }
+    if (d.auctionDate) {
+      const cn0 = ymdToCn(d.auctionDate);
+      const today0 = (() => { const n = new Date(); return n.getFullYear() + '-' + pad(n.getMonth() + 1) + '-' + pad(n.getDate()); })();
+      if (cn0 && cn0 !== today0) { console.log('[skip] 快照日期 ' + cn0 + ' 非今日，不写锁单'); return null; }
+    }
+    if (d.tradeDay === false) { console.log('[skip] 非交易日，不写锁单'); return null; }
+    await new Promise(r => setTimeout(r, 5000));
+  }
+  console.log('[warn] 等待冻结超时，按现有快照继续（phase=' + last.phase + '）');
+  return last;
+}
+
 async function main() {
-  const a = await getJSON('/api/auction');
-  const data = (a && a.data) || {};
+  const data = await waitFrozen();
+  if (!data) { return; }
   if (!data.auctionDate) { console.log('[skip] /api/auction 没有 auctionDate，不写锁单'); return; }
   const cn = ymdToCn(data.auctionDate);
   if (!cn) { console.log('[skip] auctionDate 异常：' + data.auctionDate); return; }
