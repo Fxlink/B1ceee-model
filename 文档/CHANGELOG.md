@@ -2389,3 +2389,11 @@
 - 新增 `server/push_lock_once.js`：推送前用 `/api/auction`+`/api/cycle` 自己跑一遍引擎，把 S 级/A 级按 `morning_lock()` 白名单字段 POST 进 `/api/morning/lock`。此前 morning 锁单只由浏览器前端写，服务器没人开页面 → 盘前卡的「今日竞价」段永远是空的。
 - 盘前 bat 增加 node 调 `push_lock_once.js` 一步；两份 bat 也改成 `%~dp0..` 定位根目录，不再写死盘符路径。
 - 幂等：同一交易日重复跑只覆盖同样内容；S=0 时写 `canBuy:false` + 观察名单，卡片显示「S 级：无（今日不挂单）」+ 观察 4 只。
+
+## v2.3.109（2026-12-28）盘中 S 级扫描即时推
+
+- 新增 `server/push_intraday_once.js`：每 2 分钟取 `/api/auction`+`/api/cycle` 重跑同一套竞价引擎，只要出现 S 级（≥82 分且昨日 ≥2 板，且周期闸门放行）且当天没推过，就推一条橙色「⚡ 小冰盘中提示」到飞书群，带现价/高开、买区、止损、仓位。
+- 守卫全在脚本内：周末不跑；只在 9:30-11:30、13:00-14:57 跑；快照日期不是今天、`tradeDay=false`、没有 S 级都静默退出，不写日志不推送。
+- 去重文件 `data/live/intraday-<YYYYMMDD>.txt`，一只票一天只推一次。
+- 启动脚本 `C:\xb\feishu_intraday.bat`，任务 `XB_FeishuIntraday`（每 2 分钟，`/ru SYSTEM /rl HIGHEST`），实测 `上次结果 = 0`。
+- 至此三条推送通道齐了：9:25 盘前选票、盘中 S 级即时、盘中买入/卖出成交即时；15:45 收盘复盘。
