@@ -84,7 +84,7 @@ function inWindow(d) {
   return (m >= 570 && m <= 690) || (m >= 780 && m <= 897);
 }
 
-/** 读去重文件，兼容旧格式 code|event 与新格式 HH:MM|code|event */
+/** 读去重文件，兼容 code|event、HH:MM|code|event、HH:MM|code|event|price 三种格式 */
 function readPushed(f) {
   const keys = [];
   try {
@@ -92,7 +92,7 @@ function readPushed(f) {
       const s = ln.trim();
       if (!s) continue;
       const ps = s.split('|').map(x => x.trim());
-      if (ps.length >= 3) keys.push(ps[ps.length - 2] + '|' + ps[ps.length - 1]);
+      if (ps.length >= 3) keys.push(ps[1] + '|' + ps[2]);
       else if (ps.length === 2) keys.push(ps[0] + '|' + ps[1]);
     }
   } catch (e) {}
@@ -240,7 +240,7 @@ async function main() {
 
   const r = await postHook(hook, payload);
   if (r && r.code === 0) {
-    fs.appendFileSync(f, events.map(e => hhmm + '|' + e.key).join('\r\n') + '\r\n');
+    fs.appendFileSync(f, events.map(e => hhmm + '|' + e.key + '|' + money(e.px)).join('\r\n') + '\r\n');
     log('intraday ok: ' + events.map(e => e.o.code + ' ' + e.ev + '@' + e.px).join('、'));
   } else {
     log('intraday err: ' + JSON.stringify(r).slice(0, 200));

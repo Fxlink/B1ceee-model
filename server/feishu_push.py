@@ -491,8 +491,8 @@ def build_premarket(ctx):
 def _intraday_events(today):
     """当天盘中提醒记录：data/live/intraday-<YYYYMMDD>.txt
 
-    行格式 HH:MM|code|event（v2.3.112 起带时间）；旧格式 code|event 也兼容。
-    返回 [(时间, 代码, 事件), ...]，事件为 hit/break/back。
+    行格式 HH:MM|code|event[|price]；旧格式 code|event 也兼容。
+    返回 [(时间, 代码, 事件, 触发价或''), ...]，事件为 hit/break/back。
     """
     p = os.path.join(ROOT, 'data', 'live', 'intraday-%s.txt' % str(today).replace('-', ''))
     out = []
@@ -505,12 +505,13 @@ def _intraday_events(today):
                 ps = [x.strip() for x in ln.split('|')]
                 if len(ps) >= 3:
                     t_, code, ev = ps[0], ps[1], ps[2]
+                    px0 = ps[3] if len(ps) >= 4 else ''
                 elif len(ps) == 2:
-                    t_, code, ev = '', ps[0], ps[1]
+                    t_, code, ev, px0 = '', ps[0], ps[1], ''
                 else:
                     continue
                 if code:
-                    out.append((t_, code, ev))
+                    out.append((t_, code, ev, px0))
     except Exception:
         return []
     return out
@@ -555,12 +556,26 @@ def build_recap(ctx, date=None):
         names = {}
         for o in (lk.get('chosen') or []) + (lk.get('standby') or []):
             if o.get('code'):
-                names[str(o['code'])] = o.get('name') or ''
+                names[str(o['code'])] = o.get('name')
+        qs = {}
+        is_today = str(today).replace('-', '') == time.strftime('%Y%m%d')
+        if is_today:
+            try:
+                codes = sorted(set(e[1] for e in evs))
+                q = _get('/api/quotes?codes=' + ','.join(codes)) or {}
+                qs = q.get('data') or {}
+            except Exception:
+                qs = {}
         label = {'hit': '进买区', 'break': '破止损', 'back': '回落出区'}
         lines.append('**■ 今日盘中提醒**')
-        for t_, code, ev in evs:
-            lines.append('%s %s %s' % (t_ or '—', code, (names.get(code) or '') +
-                                       ('　' + label.get(ev, ev))))
+        for t_, code, ev, px0 in evs:
+            qq = qs.get(code) or {}
+            seg = '%s %s %s　%s' % (t_ or '—', code, names.get(code) or '', label.get(ev, ev))
+            if px0:
+                seg += ' @' + str(px0)
+            if qq.get('price') is not None:
+                seg += '　→ 现 %s（%s）' % (_px(qq.get('price')), _pct(qq.get('changePct')))
+            lines.append(seg)
         lines.append('')
     lines.append('数据：东财/同花顺多源兜底 · 规则化计算，不构成投资建议')
     return lines
