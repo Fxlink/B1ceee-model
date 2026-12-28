@@ -263,6 +263,43 @@ def four_picks_lines(autotrack):
     return four_lines(autotrack)
 
 
+def _tomorrow_actions(autotrack, morning=None):
+    """明日动作：把「今晚复盘」直接翻译成「明早怎么下手」。
+
+    只列真正持仓的票（未触发的候选不列，用户口径 2026-12-28）。
+    卖出时点按三派教材：龙行刺次日开盘无条件走；庄主/小冰 D2 收盘卖，
+    庄主若今日收盘破买入日低点则改次日开盘走（教材卖点优先）。
+    """
+    at = autotrack or {}
+    recs = at.get('records') or []
+    label = {'lxs': '龙行刺', 'zhuangzhu': '庄主', 'xiaobing': '小冰同学', 'zqnvwang': '周期女王'}
+    out = []
+    for r in recs:
+        if str(r.get('status') or '') != 'holding':
+            continue
+        k = str(r.get('account') or r.get('strategy') or '')
+        head = '%s %s %s @%s' % (label.get(k, k), r.get('code') or '',
+                                 r.get('name') or '', _px(r.get('buyPrice')))
+        if r.get('qty'):
+            head += ' ×%s' % _num(r.get('qty'))
+        if r.get('positionPct') is not None:
+            head += '（%s%%）' % _num(r.get('positionPct'))
+        if k == 'lxs':
+            act = '明早 9:30 开盘无条件卖出'
+        elif k == 'zhuangzhu':
+            act = '明日收盘前卖出（D2）；今日收盘若破买入日低点则改明早开盘走'
+        elif k == 'xiaobing':
+            act = '明日收盘前卖出（D2 收盘卖）'
+        else:
+            act = '按教材卖点执行'
+        out.append('%s → %s' % (head, act))
+    if out:
+        return out
+    lk = (morning or {}).get('lock') or {}
+    n = len(lk.get('standby') or [])
+    return ['空仓 → 明早 9:25 竞价重新判定' + ('（今日观察 %d 只）' % n if n else '')]
+
+
 def four_pnl_lines(autotrack):
     """复盘口径。"""
     return four_lines(autotrack)
@@ -556,6 +593,12 @@ def build_recap(ctx, date=None):
     lines.append('**■ 四人选票与结果**')
     lines.extend(four_pnl_lines(ctx.get('autotrack')))
     lines.append('')
+    if str(today).replace('-', '') == time.strftime('%Y%m%d'):
+        ta = _tomorrow_actions(ctx.get('autotrack'), ctx.get('morning'))
+        if ta:
+            lines.append('**■ 明日动作**')
+            lines.extend(ta)
+            lines.append('')
     evs = _intraday_events(today)
     if evs:
         mg = ctx.get('morning') or {}
