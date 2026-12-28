@@ -20,6 +20,7 @@
 import argparse
 import json
 import os
+import re
 import sys
 import time
 import urllib.request
@@ -504,8 +505,12 @@ def _intraday_events(today):
                     continue
                 ps = [x.strip() for x in ln.split('|')]
                 if len(ps) >= 3:
-                    t_, code, ev = ps[0], ps[1], ps[2]
-                    px0 = ps[3] if len(ps) >= 4 else ''
+                    if re.match(r'^\d{1,2}:\d{2}$', ps[0]):   # HH:MM|code|event[|price]
+                        t_, code, ev = ps[0], ps[1], ps[2]
+                        px0 = ps[3] if len(ps) >= 4 else ''
+                    else:                                     # code|event|price（手工补录，无时间）
+                        t_, code, ev = '', ps[0], ps[1]
+                        px0 = ps[2]
                 elif len(ps) == 2:
                     t_, code, ev, px0 = '', ps[0], ps[1], ''
                 else:
@@ -514,6 +519,8 @@ def _intraday_events(today):
                     out.append((t_, code, ev, px0))
     except Exception:
         return []
+    # 按时间排；无时间的补录行排最前（它们本来就发生在当天最早）
+    out.sort(key=lambda r: (r[0] != '', r[0]))
     return out
 
 

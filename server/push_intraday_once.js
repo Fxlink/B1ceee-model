@@ -92,8 +92,13 @@ function readPushed(f) {
       const s = ln.trim();
       if (!s) continue;
       const ps = s.split('|').map(x => x.trim());
-      if (ps.length >= 3) keys.push(ps[1] + '|' + ps[2]);
-      else if (ps.length === 2) keys.push(ps[0] + '|' + ps[1]);
+      if (ps.length >= 3) {
+        // HH:MM|code|event[|price]  → 取 code|event；code|event|price（无时间）同理
+        const isTime = /^\d{1,2}:\d{2}$/.test(ps[0]);
+        keys.push(isTime ? (ps[1] + '|' + ps[2]) : (ps[0] + '|' + ps[1]));
+      } else if (ps.length === 2) {
+        keys.push(ps[0] + '|' + ps[1]);
+      }
     }
   } catch (e) {}
   return keys;
