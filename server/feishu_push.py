@@ -589,7 +589,7 @@ def build_recap(ctx, date=None):
             seg = '%s %s %s　%s' % (t_ or '早盘', code, names.get(code) or '', label.get(ev, ev))
             if px0:
                 seg += ' @' + str(px0)
-            if qq.get('price') is not None:
+            if qq.get('price') is not None and ev != 'miss':
                 # v2.3.116：here 的百分比必须是「相对触发价」的涨跌，不是个股当日涨跌幅。
                 # 否则 002439 从 18.15 跌到 17.26（实际 -4.9%）会被写成 -0.86%（当日跌幅），
                 # 严重低估破位幅度、误导「只跌一点点」。
