@@ -1,3 +1,16 @@
+## v2.3.121（2026-12-28）
+
+**S 级到位给出可买股数**
+- `push_intraday_once.js`：S 级票进买区时，额外拉 `/api/auto-track?date=YYYYMMDD` 取四户现金，按各户仓位比例 ÷ 现价、向下取整百，卡片里直接给出「按 N% 仓位可买：小冰 1500 ／ 庄主 1500 ／ 龙行刺 1700 ／ 周期女王 2100」，不用再自己算。
+
+**新增 15:05 收盘速览**
+- `feishu_push.py` 新增 `build_close()` 与 `--mode close`，三段内容：今日成交（含买入价/股数/盈亏）、四户权益（权益 vs 初始，精确到元 + 涨跌%）、明日动作（复用 `_tomorrow_actions`）。
+- 收盘速览自己按当日日期重取 `/api/auto-track`——`load_context(for_recap=False)` 返回的是 closed+skipped 那套，没有 holding，直接用会显示「无成交/空仓」。
+- 同一天只推一条（`data/live/feishu-close-YYYYMMDD.txt` 去重），手动验收跑过之后 15:05 定时不再重复。
+- 计划任务 `XB_FeishuClose` 每天 15:05 运行 `C:\xb\feishu_close.bat`，`/ru SYSTEM /rl HIGHEST`。
+
+**改动文件**：`server/push_intraday_once.js`、`server/feishu_push.py`、`VERSION`
+
 # 更新日志
 
 版本号规则：`主版本.次版本.修订号`。改功能升次版本，修 bug 升修订号，改数据结构升主版本。

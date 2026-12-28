@@ -561,6 +561,72 @@ def _intraday_events(today):
     return out
 
 
+def build_close(ctx):
+    """收盘速览（15:05）：比 15:45 的完整复盘早 40 分钟，只讲「今天打成了什么 + 明早怎么下手」。
+
+    数据全部来自 auto-track 账本，不等复盘落盘。ctx 里的 autotrack 在非复盘模式下可能是空的，
+    所以这里自己按当日日期再取一次。
+    """
+    today = str(ctx.get('today') or time.strftime('%Y%m%d')).replace('-', '')
+    at = {}
+    try:
+        q = _get('/api/auto-track?date=' + today) or {}
+        at = q.get('data') or {}
+    except Exception:
+        at = ctx.get('autotrack') or {}
+    recs = at.get('records') or []
+    accts = at.get('accounts') or {}
+    label = {'lxs': '龙行刺', 'zhuangzhu': '庄主', 'xiaobing': '小冰同学', 'zqnvwang': '周期女王'}
+    lines = []
+    lines.append('**■ 今日成交**')
+    trades = []
+    for r in recs:
+        d = str(r.get('date') or r.get('buyDate') or '').replace('-', '')
+        if str(r.get('status') or '') == 'holding' and d == today:
+            trades.append(r)
+    if trades:
+        for r in trades:
+            k = str(r.get('account') or r.get('strategy') or '')
+            seg = '%s %s %s 买 @%s ×%s' % (label.get(k, k), r.get('code') or '',
+                                           r.get('name') or '', _px(r.get('buyPrice')),
+                                           _num(r.get('qty')))
+            if r.get('positionPct') is not None:
+                seg += '（%s%%）' % _num(r.get('positionPct'))
+            if r.get('planStop'):
+                seg += ' 止损 %s' % _px(r.get('planStop'))
+            lines.append(seg)
+    else:
+        lines.append('无成交')
+    lines.append('')
+    bits = []
+    for k in ('xiaobing', 'zhuangzhu', 'lxs', 'zqnvwang'):
+        a = accts.get(k)
+        if not a:
+            continue
+        eq = a.get('equity')
+        ini = a.get('initial') or 100000
+        try:
+            pct = (float(eq) - float(ini)) / float(ini) * 100.0
+        except (TypeError, ValueError, ZeroDivisionError):
+            pct = None
+        try:
+            eqs = '{:,.0f}'.format(float(eq))
+        except (TypeError, ValueError):
+            eqs = '—'
+        bits.append('%s %s（%s）' % (label.get(k, k), eqs, _pct(pct)))
+    if bits:
+        lines.append('**■ 四户权益**')
+        lines.append('　'.join(bits))
+        lines.append('')
+    ta = _tomorrow_actions(at, ctx.get('morning'))
+    if ta:
+        lines.append('**■ 明日动作**')
+        lines.extend(ta)
+    lines.append('')
+    lines.append('数据：东财/同花顺多源兜底 · 规则化计算，不构成投资建议')
+    return lines
+
+
 def build_recap(ctx, date=None):
     today = date or ctx.get('today') or time.strftime('%Y%m%d')
     rec = ctx.get('recap') or {}
@@ -758,7 +824,7 @@ def _is_trading_day(ctx):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--mode', choices=['premarket', 'recap', 'fill'], default='premarket')
+    ap.add_argument('--mode', choices=['premarket', 'recap', 'fill', 'close'], default='premarket')
     ap.add_argument('--date', default=None, help='复盘模式指定日期 YYYYMMDD，默认今天')
     ap.add_argument('--code', default=None, help='fill 模式：成交的股票代码')
     ap.add_argument('--strategy', default=None, help='fill 模式：哪一门（zqnvwang/zhuangzhu/lxs/xiaobing）')
@@ -823,6 +889,22 @@ def main():
         if ok:
             _mark_pushed(d, args.strategy, args.code, side)
         return 0 if ok else 1
+    elif args.mode == 'close':
+        # v2.3.121：15:05 收盘速览。只依赖账本，不等复盘落盘。
+        if scheduled:
+            okday, why = _is_trading_day(ctx)
+            if not okday:
+                print('[skip] %s 非交易日（%s），本次不推送' % (ctx.get('today'), why))
+                return 0
+        title = '小冰 · 收盘速览 %s' % _date_cn(ctx.get('today'))
+        lines = build_close(ctx)
+        template = 'turquoise'
+        # 同一天只推一条：手动验收跑过一次，15:05 的定时就不再重复
+        d8 = str(ctx.get('today') or time.strftime('%Y%m%d')).replace('-', '')
+        flagf = os.path.join(os.path.dirname(WEBHOOK_FILE), 'feishu-close-%s.txt' % d8)
+        if (not args.dry) and os.path.exists(flagf):
+            print('[skip] %s 收盘速览已推过' % d8)
+            return 0
     else:
         # v2.3.102：当日复盘由服务端 15:32 后才构建（_recap_daily_loop），
         # 定时推送必须等它真正落盘再发，否则发出去是一张全是「—」的空卡。
@@ -848,6 +930,12 @@ def main():
 
     if args.tag:
         title = '%s（%s）' % (title, args.tag)
+    if args.mode == 'close':
+        try:
+            with open(flagf, 'w', encoding='utf-8') as f:
+                f.write(title + '\n')
+        except Exception:
+            pass
     payload = to_card(title, lines, template)
     if args.dry:
         print('=== %s ===' % title)

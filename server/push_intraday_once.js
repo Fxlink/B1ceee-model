@@ -165,6 +165,13 @@ async function main() {
     quotes = (q && q.data) || {};
   } catch (e) { log('intraday err: 取实时价失败 ' + e.message); return; }
 
+  // v2.3.121：S 级到位时要给「各户可买手数」，需要各账户可用现金
+  let accts = {};
+  try {
+    const at = await getJSON('/api/auto-track?date=' + today.replace(/-/g, ''), 20000);
+    accts = ((at && at.data) || {}).accounts || {};
+  } catch (e) { log('intraday warn: 取账户资金失败 ' + e.message); }
+
   // 3) 逐票判事件
   const f = path.join(LIVE, 'intraday-' + today.replace(/-/g, '') + '.txt');
   const pushed = readPushed(f);
@@ -209,10 +216,23 @@ async function main() {
       const tag = e.isS ? '**S 级可挂**' : '观察池到位（A 级，不挂单）';
       const zone = (o.orderLow != null && o.orderHigh != null && Number(o.orderLow) !== Number(o.orderHigh))
         ? money(o.orderLow) + '~' + money(o.orderHigh) : money(o.orderLow != null ? o.orderLow : o.orderHigh);
+      let sug = '';
+      if (e.isS) {
+        const pct = Number(o.positionPct || o.basePct || 20);
+        const lab = { xiaobing: '小冰', zhuangzhu: '庄主', lxs: '龙行刺', zqnvwang: '周期女王' };
+        const bits = [];
+        ['xiaobing', 'zhuangzhu', 'lxs', 'zqnvwang'].forEach(function (k) {
+          const a = accts[k];
+          if (!a || !e.px) return;
+          const q = Math.floor((Number(a.cash || 0) * pct / 100) / e.px / 100) * 100;
+          if (q >= 100) bits.push(lab[k] + ' ' + q);
+        });
+        if (bits.length) sug = '\n按 ' + pct + '% 仓位可买：' + bits.join(' ／ ');
+      }
       return '**' + o.code + ' ' + (o.name || '') + '** ' + tag +
         '\n实时 **' + money(e.px) + '**（' + pctText(e) + '）' +
         ' ｜ 买区 ' + zone + ' ｜ 止损 ' + money(o.stop) +
-        (o.score != null ? ' ｜ ' + o.score + '分' : '');
+        (o.score != null ? ' ｜ ' + o.score + '分' : '') + sug;
     }).join('\n\n'));
   }
   if (backs.length) {
