@@ -586,11 +586,24 @@ def build_recap(ctx, date=None):
             lines.append('共 %d 条：%s' % (len(evs), ' / '.join(bits)))
         for t_, code, ev, px0 in evs:
             qq = qs.get(code) or {}
-            seg = '%s %s %s　%s' % (t_ or '—', code, names.get(code) or '', label.get(ev, ev))
+            seg = '%s %s %s　%s' % (t_ or '早盘', code, names.get(code) or '', label.get(ev, ev))
             if px0:
                 seg += ' @' + str(px0)
             if qq.get('price') is not None:
-                seg += '　→ 现 %s（%s）' % (_px(qq.get('price')), _pct(qq.get('changePct')))
+                # v2.3.116：here 的百分比必须是「相对触发价」的涨跌，不是个股当日涨跌幅。
+                # 否则 002439 从 18.15 跌到 17.26（实际 -4.9%）会被写成 -0.86%（当日跌幅），
+                # 严重低估破位幅度、误导「只跌一点点」。
+                cur = qq.get('price')
+                rel = None
+                if px0:
+                    try:
+                        rel = (float(cur) - float(px0)) / float(px0) * 100.0
+                    except (TypeError, ValueError, ZeroDivisionError):
+                        rel = None
+                seg += '　→ 现 %s（%s）' % (
+                    _px(cur),
+                    _pct(rel if rel is not None else qq.get('changePct')),
+                )
             lines.append(seg)
         lines.append('')
     lines.append('数据：东财/同花顺多源兜底 · 规则化计算，不构成投资建议')
