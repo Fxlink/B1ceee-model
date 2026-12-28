@@ -182,6 +182,9 @@ async function main() {
     else if (lo != null && hi != null && px >= lo && px <= hi) ev = 'hit';
     else if (lo != null && hi == null && px <= lo) ev = 'hit';
     else if (hadHit && lo != null && px < lo * 0.99) ev = 'back';   // 到位后又跌回买区下沿 1% 以下
+    // v2.3.117：没到位过、直接高开或拉升越过买区上沿 1% 以上 → 推一次「已拉过」，
+    // 免得用户以为「群里没消息 = 没机会」，实际是这票已经走掉了（2026-12-28 600868/603906 就静默错过）。
+    else if (!hadHit && hi != null && px > hi * 1.01) ev = 'miss';
     if (!ev) continue;
     const key = o.code + '|' + ev;
     if (pushed.indexOf(key) >= 0) continue;
@@ -197,7 +200,8 @@ async function main() {
   const hits = events.filter(e => e.ev === 'hit');
   const backs = events.filter(e => e.ev === 'back');
   const breaks = events.filter(e => e.ev === 'break');
-  const pctText = e => (e.q.changePct != null ? Number(e.q.changePct).toFixed(2) : '-') + '%';
+  const misses = events.filter(e => e.ev === 'miss');
+  const pctText = e => (e.q.changePct != null ? (Number(e.q.changePct) > 0 ? '+' : '') + Number(e.q.changePct).toFixed(2) : '-') + '%';
   const parts = [];
   if (hits.length) {
     parts.push(hits.map(e => {
@@ -227,14 +231,29 @@ async function main() {
         ' ｜ 止损 ' + money(o.stop) + ' → 放弃，不接';
     }).join('\n\n'));
   }
+  if (misses.length) {
+    parts.push(misses.map(e => {
+      const o = e.o;
+      const hi = Number(o.orderHigh != null ? o.orderHigh : o.orderLow);
+      const over = isFinite(hi) && hi > 0 ? ((e.px - hi) / hi * 100) : null;
+      const zone = (o.orderLow != null && o.orderHigh != null && Number(o.orderLow) !== Number(o.orderHigh))
+        ? money(o.orderLow) + '~' + money(o.orderHigh) : money(hi);
+      return '**' + o.code + ' ' + (o.name || '') + '** 已拉过买区' +
+        '\n实时 **' + money(e.px) + '**（' + pctText(e) + '）' +
+        ' ｜ 买区 ' + zone +
+        (over != null ? ' ｜ 高出 ' + over.toFixed(1) + '%' : '') +
+        ' → 追进去是接盘，放弃';
+    }).join('\n\n'));
+  }
 
   const title = (hits.length ? '⚡ 小冰盘中提示 · 买区到位'
-    : (breaks.length ? '⚠ 小冰盘中提示 · 跌破止损' : '⚠ 小冰盘中提示 · 到位后回落'));
+    : (breaks.length ? '⚠ 小冰盘中提示 · 跌破止损'
+      : (backs.length ? '⚠ 小冰盘中提示 · 到位后回落' : '💤 小冰盘中提示 · 已拉过买区')));
   const payload = {
     msg_type: 'interactive',
     card: {
       config: { wide_screen_mode: true },
-      header: { template: hits.length ? 'orange' : 'red', title: { tag: 'plain_text', content: title + ' ' + hhmm } },
+      header: { template: hits.length ? 'orange' : ((misses.length && !breaks.length && !backs.length) ? 'grey' : 'red'), title: { tag: 'plain_text', content: title + ' ' + hhmm } },
       elements: [
         { tag: 'div', text: { tag: 'lark_md', content: parts.join('\n\n———\n\n') } },
         { tag: 'hr' },
@@ -242,6 +261,12 @@ async function main() {
       ]
     }
   };
+
+  if (process.argv.indexOf('--dry') >= 0) {
+    log('intraday DRY: ' + title + ' | ' + events.map(e => e.o.code + ' ' + e.ev + '@' + e.px).join('、'));
+    console.log(JSON.stringify(payload, null, 2));
+    return;
+  }
 
   const r = await postHook(hook, payload);
   if (r && r.code === 0) {
