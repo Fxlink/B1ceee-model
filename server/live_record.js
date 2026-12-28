@@ -797,6 +797,9 @@ async function tick(once) {
       return;
     }
 
+    // 周末写下的标记不能带进工作日，否则整个周一都显示「周末休市」
+    if (state.note === '周末休市') state.note = '';
+
     const canRun = await ensureService();
     if (!canRun) return;
 
